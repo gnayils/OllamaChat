@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Ollama Chat",
+  "version": "1.0.0",
+  "description": "Chat with local Ollama LLMs",
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://localhost:11434/*"
+  ]
+}

@@ -1,0 +1,154 @@
+// Ollama API Base URL
+const OLLAMA_BASE_URL = 'http://localhost:11434';
+
+export interface ChatMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+}
+
+export interface ChatRequest {
+  model: string;
+  messages: ChatMessage[];
+  stream?: boolean;
+}
+
+export interface ChatResponse {
+  model: string;
+  created_at: string;
+  message: ChatMessage;
+  done: boolean;
+}
+
+/**
+ * Fetch available models from Ollama
+ */
+export async function fetchModels(): Promise<Array<{ name: string; model: string; modified_at: string; size: number; digest: string; details: any }>> {
+  try {
+    const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.models || [];
+  } catch (error) {
+    console.error('Error fetching models:', error);
+    throw error;
+  }
+}
+
+/**
+ * Send chat message to Ollama with streaming support
+ */
+export async function* chatStream(
+  request: ChatRequest
+): AsyncGenerator<ChatResponse, void, unknown> {
+  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      ...request,
+      stream: true,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
+  }
+
+  if (!response.body) {
+    throw new Error('No response body');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+
+  try {
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        break;
+      }
+
+      buffer += decoder.decode(value, { stream: true });
+
+      // Process complete lines
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (line.trim()) {
+          try {
+            const parsed = JSON.parse(line);
+            yield parsed;
+
+            if (parsed.done) {
+              return;
+            }
+          } catch (e) {
+            console.error('Error parsing JSON:', e, line);
+          }
+        }
+      }
+    }
+
+    // Process any remaining buffer
+    if (buffer.trim()) {
+      try {
+        const parsed = JSON.parse(buffer);
+        yield parsed;
+      } catch (e) {
+        console.error('Error parsing final buffer:', e);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Send chat message to Ollama without streaming
+ */
+export async function chat(request: ChatRequest): Promise<ChatResponse> {
+  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      ...request,
+      stream: false,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
+  }
+
+  return await response.json();
+}
+
+/**
+ * Check if Ollama service is available
+ */
+export async function checkOllamaConnection(): Promise<boolean> {
+  try {
+    const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
+      method: 'GET',
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
