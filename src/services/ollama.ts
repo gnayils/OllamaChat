@@ -58,7 +58,6 @@ export async function* chatStream(
     body: JSON.stringify({
       ...request,
       stream: true,
-      think: true,
     }),
   });
 

@@ -6,9 +6,11 @@ interface HeaderProps {
   selectedModel: string;
   onModelChange: (model: string) => void;
   isLoading: boolean;
+  thinkingEnabled: boolean;
+  onThinkingToggle: (enabled: boolean) => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ models, selectedModel, onModelChange, isLoading }) => {
+const Header: React.FC<HeaderProps> = ({ models, selectedModel, onModelChange, isLoading, thinkingEnabled, onThinkingToggle }) => {
   return (
     <header className="w-full h-[60px] bg-[#fafafa] border-b border-[#e5e5e5] px-4 flex items-center justify-between sticky top-0 z-50">
       {/* Left: Logo */}
@@ -21,8 +23,30 @@ const Header: React.FC<HeaderProps> = ({ models, selectedModel, onModelChange, i
         <span className="text-lg font-semibold text-[#0d0d0d] tracking-tight">Ollama Chat</span>
       </div>
       
-      {/* Right: Model Selector */}
+      {/* Right: Thinking Toggle + Model Selector */}
       <div className="flex items-center gap-3">
+        {/* Thinking Toggle */}
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <div className="relative">
+              <input
+                type="checkbox"
+                checked={thinkingEnabled}
+                onChange={(e) => onThinkingToggle(e.target.checked)}
+                className="sr-only"
+              />
+              <div className={`block w-10 h-6 rounded-full transition-colors ${
+                thinkingEnabled ? 'bg-[#10a37f]' : 'bg-gray-300'
+              }`}></div>
+              <div className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${
+                thinkingEnabled ? 'translate-x-4' : 'translate-x-0'
+              }`}></div>
+            </div>
+            <span className="text-sm font-medium text-[#0d0d0d]">Thinking</span>
+          </label>
+        </div>
+        
+        {/* Model Selector */}
         <div className="relative">
           <select
             id="model-select"

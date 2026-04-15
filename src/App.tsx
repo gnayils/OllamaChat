@@ -10,6 +10,7 @@ function App() {
   const { models, isLoading: isModelsLoading, error: modelsError } = useOllamaModels();
   const { messages, isLoading: isChatLoading, error: chatError, sendMessage } = useChat();
   const [selectedModel, setSelectedModel] = useState<string>('');
+  const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(true);
 
   // Auto-select first model when models are loaded
   useEffect(() => {
@@ -23,11 +24,15 @@ function App() {
       console.error('No model selected');
       return;
     }
-    sendMessage(content, selectedModel);
+    sendMessage(content, selectedModel, thinkingEnabled);
   };
 
   const handleModelChange = (model: string) => {
     setSelectedModel(model);
+  };
+
+  const handleThinkingToggle = (enabled: boolean) => {
+    setThinkingEnabled(enabled);
   };
 
   return (
@@ -37,6 +42,8 @@ function App() {
         selectedModel={selectedModel}
         onModelChange={handleModelChange}
         isLoading={isModelsLoading}
+        thinkingEnabled={thinkingEnabled}
+        onThinkingToggle={handleThinkingToggle}
       />
       
       <main className="flex-1 flex flex-col overflow-hidden">

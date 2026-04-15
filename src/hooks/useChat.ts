@@ -7,7 +7,7 @@ interface UseChatReturn {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string, model: string) => Promise<void>;
+  sendMessage: (content: string, model: string, enableThinking: boolean) => Promise<void>;
   clearMessages: () => void;
 }
 
@@ -17,7 +17,7 @@ export function useChat(): UseChatReturn {
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const sendMessage = useCallback(async (content: string, model: string) => {
+  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean) => {
     if (!content.trim() || !model) {
       return;
     }
@@ -65,6 +65,7 @@ export function useChat(): UseChatReturn {
         model,
         messages: chatHistory,
         stream: true,
+        think: enableThinking,
       })) {
         // Capture thinking process
         if (response.message?.thinking) {
