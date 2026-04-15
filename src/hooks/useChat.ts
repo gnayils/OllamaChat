@@ -58,6 +58,7 @@ export function useChat(): UseChatReturn {
       abortControllerRef.current = new AbortController();
 
       let fullContent = '';
+      let fullThinking = '';
 
       // Stream response
       for await (const response of chatStream({
@@ -65,18 +66,28 @@ export function useChat(): UseChatReturn {
         messages: chatHistory,
         stream: true,
       })) {
+        // Capture thinking process
+        if (response.message?.thinking) {
+          fullThinking += response.message.thinking;
+        }
+        
+        // Capture response content
         if (response.message?.content) {
           fullContent += response.message.content;
-          
-          // Update assistant message with streaming content
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === assistantMessageId
-                ? { ...msg, content: fullContent }
-                : msg
-            )
-          );
         }
+        
+        // Update assistant message with streaming content and thinking
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantMessageId
+              ? { 
+                  ...msg, 
+                  content: fullContent,
+                  thinking: fullThinking || undefined
+                }
+              : msg
+          )
+        );
 
         if (response.done) {
           break;

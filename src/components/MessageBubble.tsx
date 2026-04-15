@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { Message } from '../types';
 
@@ -8,6 +8,9 @@ interface MessageBubbleProps {
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const isUser = message.role === 'user';
+  const [showThinking, setShowThinking] = useState(false);
+  const hasThinking = message.thinking && message.thinking.length > 0;
+  const isThinkingComplete = message.content && message.content.length > 0;
   
   const formatTime = (date: Date) => {
     return date.toLocaleTimeString('en-US', {
@@ -38,6 +41,40 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
               : 'bg-transparent text-[#0d0d0d] rounded-bl-md'
           }`}
         >
+          {/* Thinking Process Section */}
+          {!isUser && hasThinking && (
+            <div className="mb-4">
+              <button
+                onClick={() => setShowThinking(!showThinking)}
+                className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#10a37f] transition-colors cursor-pointer"
+              >
+                <svg
+                  className={`w-4 h-4 transition-transform ${showThinking ? 'rotate-90' : ''}`}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+                <span>
+                  {isThinkingComplete ? '思考过程' : '思考中...'}
+                </span>
+                {!isThinkingComplete && (
+                  <span className="inline-block w-2 h-2 bg-[#10a37f] rounded-full animate-pulse"></span>
+                )}
+              </button>
+              
+              {showThinking && (
+                <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
+                  <div className="text-[14px] leading-relaxed text-[#6e6e80] whitespace-pre-wrap">
+                    {message.thinking}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          
+          {/* Main Content */}
           <div className={`text-[15px] leading-relaxed ${isUser ? 'markdown-content' : 'markdown-content'}`}>
             {isUser ? (
               <p className="whitespace-pre-wrap">{message.content}</p>

@@ -10,12 +10,13 @@ export interface ChatRequest {
   model: string;
   messages: ChatMessage[];
   stream?: boolean;
+  think?: boolean | 'low' | 'medium' | 'high';
 }
 
 export interface ChatResponse {
   model: string;
   created_at: string;
-  message: ChatMessage;
+  message: ChatMessage & { thinking?: string };
   done: boolean;
 }
 
@@ -57,6 +58,7 @@ export async function* chatStream(
     body: JSON.stringify({
       ...request,
       stream: true,
+      think: true,
     }),
   });
 
