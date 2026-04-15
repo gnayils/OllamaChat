@@ -10,6 +10,10 @@ export default defineConfig({
       manifest: 'public/manifest.json',
     }),
   ],
+  define: {
+    'process.env.NODE_ENV': JSON.stringify('production'),
+    'process.env': JSON.stringify({}),
+  },
   build: {
     outDir: 'dist',
     rollupOptions: {
