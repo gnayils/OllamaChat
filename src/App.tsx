@@ -12,8 +12,8 @@ function App() {
   const { models, isLoading: isModelsLoading, error: modelsError } = useOllamaModels();
   const { messages, isLoading: isChatLoading, error: chatError, sendMessage } = useChat();
   const [selectedModel, setSelectedModel] = useState<string>('');
-  const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(true);
-  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(true);
+  const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
+  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
   const [modelCapabilities, setModelCapabilities] = useState<ModelCapabilities>({
     supportsImages: false,
     supportsTools: false,
