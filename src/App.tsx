@@ -4,6 +4,7 @@ import MessageList from './components/MessageList';
 import InputArea from './components/InputArea';
 import { useOllamaModels } from './hooks/useOllamaModels';
 import { useChat } from './hooks/useChat';
+import { getModelCapabilities } from './services/ollama';
 import './styles/globals.css';
 
 function App() {
@@ -11,6 +12,7 @@ function App() {
   const { messages, isLoading: isChatLoading, error: chatError, sendMessage } = useChat();
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(true);
+  const [supportsImages, setSupportsImages] = useState<boolean>(false);
 
   // Auto-select first model when models are loaded
   useEffect(() => {
@@ -19,12 +21,21 @@ function App() {
     }
   }, [models, selectedModel]);
 
-  const handleSendMessage = (content: string) => {
+  // Check model capabilities when model changes
+  useEffect(() => {
+    if (selectedModel) {
+      getModelCapabilities(selectedModel).then(capabilities => {
+        setSupportsImages(capabilities.supportsImages);
+      });
+    }
+  }, [selectedModel]);
+
+  const handleSendMessage = (content: string, images?: string[]) => {
     if (!selectedModel) {
       console.error('No model selected');
       return;
     }
-    sendMessage(content, selectedModel, thinkingEnabled);
+    sendMessage(content, selectedModel, thinkingEnabled, images);
   };
 
   const handleModelChange = (model: string) => {
@@ -70,7 +81,11 @@ function App() {
         )}
         
         <MessageList messages={messages} />
-        <InputArea onSendMessage={handleSendMessage} isLoading={isChatLoading} />
+        <InputArea 
+          onSendMessage={handleSendMessage} 
+          isLoading={isChatLoading}
+          supportsImages={supportsImages}
+        />
       </main>
     </div>
   );

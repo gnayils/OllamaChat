@@ -4,6 +4,7 @@ const OLLAMA_BASE_URL = 'http://localhost:11434';
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
+  images?: string[];
 }
 
 export interface ChatRequest {
@@ -151,5 +152,44 @@ export async function checkOllamaConnection(): Promise<boolean> {
     return response.ok;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Get model details and check if it supports images
+ */
+export async function getModelCapabilities(modelName: string): Promise<{
+  supportsImages: boolean;
+  template?: string;
+}> {
+  try {
+    const response = await fetch(`${OLLAMA_BASE_URL}/api/show`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: modelName,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch model details: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    
+    // Check if model supports images by looking at the capabilities array
+    const capabilities = data.capabilities || [];
+    const supportsImages = capabilities.includes('vision');
+
+    return {
+      supportsImages,
+    };
+  } catch (error) {
+    console.error('Error fetching model capabilities:', error);
+    return {
+      supportsImages: false,
+    };
   }
 }

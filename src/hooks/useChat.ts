@@ -7,7 +7,7 @@ interface UseChatReturn {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string, model: string, enableThinking: boolean) => Promise<void>;
+  sendMessage: (content: string, model: string, enableThinking: boolean, images?: string[]) => Promise<void>;
   clearMessages: () => void;
 }
 
@@ -17,7 +17,7 @@ export function useChat(): UseChatReturn {
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean) => {
+  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, images?: string[]) => {
     if (!content.trim() || !model) {
       return;
     }
@@ -27,6 +27,7 @@ export function useChat(): UseChatReturn {
       id: Date.now().toString(),
       role: 'user',
       content: content.trim(),
+      images: images && images.length > 0 ? images : undefined,
       timestamp: new Date(),
     };
 
@@ -51,6 +52,7 @@ export function useChat(): UseChatReturn {
       .map((msg) => ({
         role: msg.role,
         content: msg.content,
+        images: msg.images,
       }));
 
     try {

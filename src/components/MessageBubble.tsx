@@ -25,6 +25,20 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                   : 'bg-transparent text-[#0d0d0d] rounded-bl-md'
               }`}
             >
+            {/* Images for user messages */}
+            {isUser && message.images && message.images.length > 0 && (
+              <div className="mb-3 flex gap-2 flex-wrap">
+                {message.images.map((img, index) => (
+                  <img
+                    key={index}
+                    src={`data:image/jpeg;base64,${img}`}
+                    alt={`Uploaded image ${index + 1}`}
+                    className="max-w-[200px] max-h-[200px] rounded-lg object-cover border-2 border-white/30"
+                  />
+                ))}
+              </div>
+            )}
+            
             {/* Thinking Process Section */}
             {!isUser && hasThinking && (
               <div className="mb-4">
