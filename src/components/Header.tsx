@@ -46,23 +46,16 @@ const Header: React.FC<HeaderProps> = ({ models, selectedModel, onModelChange, i
       <div className="flex items-center gap-3">
         {/* Thinking Toggle */}
         <div className="flex items-center gap-2">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <div className="relative">
-              <input
-                type="checkbox"
-                checked={thinkingEnabled}
-                onChange={(e) => onThinkingToggle(e.target.checked)}
-                className="sr-only"
-              />
-              <div className={`block w-10 h-6 rounded-full transition-colors ${
-                thinkingEnabled ? 'bg-[#10a37f]' : 'bg-gray-300'
-              }`}></div>
-              <div className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${
-                thinkingEnabled ? 'translate-x-4' : 'translate-x-0'
-              }`}></div>
-            </div>
-            <span className="text-sm font-medium text-[#0d0d0d]">Thinking</span>
-          </label>
+          <button
+            onClick={() => onThinkingToggle(!thinkingEnabled)}
+            className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
+              ${thinkingEnabled 
+                ? 'bg-[#10a37f] text-white border-[#10a37f] hover:bg-[#0d8a6a]' 
+                : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
+              }`}
+          >
+            Thinking
+          </button>
         </div>
         
         {/* Model Selector */}

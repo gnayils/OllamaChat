@@ -11,13 +11,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const [showThinking, setShowThinking] = useState(false);
   const hasThinking = message.thinking && message.thinking.length > 0;
   const isThinkingComplete = message.content && message.content.length > 0;
-  
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-6 animate-fade-in`}>
@@ -90,14 +83,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
               )}
             </div>
             
-            {/* Timestamp */}
-            <div
-              className={`text-xs mt-2 ${
-                isUser ? 'text-[#e0f2fe] text-right' : 'text-[#6e6e80]'
-              }`}
-            >
-              {formatTime(message.timestamp)}
-            </div>
             </div>
           </div>
         </div>
