@@ -2,9 +2,11 @@
 const OLLAMA_BASE_URL = 'http://localhost:11434';
 
 export interface ChatMessage {
-  role: 'user' | 'assistant' | 'system';
+  role: 'user' | 'assistant' | 'system' | 'tool';
   content: string;
   images?: string[];
+  name?: string;
+  tool_calls?: ToolCall[];
 }
 
 export interface ChatRequest {
@@ -12,14 +14,17 @@ export interface ChatRequest {
   messages: ChatMessage[];
   stream?: boolean;
   think?: boolean | 'low' | 'medium' | 'high';
+  tools?: Tool[];
 }
 
 export interface ChatResponse {
   model: string;
   created_at: string;
-  message: ChatMessage & { thinking?: string };
+  message: ChatMessage & { thinking?: string; tool_calls?: ToolCall[] };
   done: boolean;
 }
+
+import type { Tool, ToolCall } from '../types';
 
 /**
  * Fetch available models from Ollama
@@ -160,6 +165,7 @@ export async function checkOllamaConnection(): Promise<boolean> {
  */
 export async function getModelCapabilities(modelName: string): Promise<{
   supportsImages: boolean;
+  supportsTools: boolean;
   template?: string;
 }> {
   try {
@@ -182,14 +188,49 @@ export async function getModelCapabilities(modelName: string): Promise<{
     // Check if model supports images by looking at the capabilities array
     const capabilities = data.capabilities || [];
     const supportsImages = capabilities.includes('vision');
+    
+    // Check if model supports tools by looking at capabilities or template
+    const supportsTools = capabilities.includes('tools') || 
+                         (data.template && data.template.includes('tools')) ||
+                         checkToolSupportByModelName(modelName);
 
     return {
       supportsImages,
+      supportsTools,
     };
   } catch (error) {
     console.error('Error fetching model capabilities:', error);
     return {
       supportsImages: false,
+      supportsTools: false,
     };
   }
+}
+
+/**
+ * Check if model supports tools based on known tool-capable models
+ */
+function checkToolSupportByModelName(modelName: string): boolean {
+  const toolCapableModels = [
+    'llama3.1', 'llama3.2', 'llama3.3',
+    'qwen2', 'qwen2.5',
+    'mistral', 'mistral-nemo',
+    'command-r', 'command-r-plus',
+    'firefunction-v2',
+    'granite3',
+    'athene-v2',
+    'openthinker',
+    'smallthinker',
+    'phi4',
+    'nemotron',
+    'hermes3',
+    'gemma3', 'gemma4', 'gemm4',
+    'deepseek',
+    'glm4',
+    'mistral-large',
+    'codestral',
+  ];
+  
+  const lowerModelName = modelName.toLowerCase();
+  return toolCapableModels.some(model => lowerModelName.includes(model));
 }

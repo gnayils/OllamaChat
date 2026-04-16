@@ -6,13 +6,18 @@ import { useOllamaModels } from './hooks/useOllamaModels';
 import { useChat } from './hooks/useChat';
 import { getModelCapabilities } from './services/ollama';
 import './styles/globals.css';
+import type { ModelCapabilities } from './types';
 
 function App() {
   const { models, isLoading: isModelsLoading, error: modelsError } = useOllamaModels();
   const { messages, isLoading: isChatLoading, error: chatError, sendMessage } = useChat();
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(true);
-  const [supportsImages, setSupportsImages] = useState<boolean>(false);
+  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
+  const [modelCapabilities, setModelCapabilities] = useState<ModelCapabilities>({
+    supportsImages: false,
+    supportsTools: false,
+  });
 
   // Auto-select first model when models are loaded
   useEffect(() => {
@@ -25,7 +30,11 @@ function App() {
   useEffect(() => {
     if (selectedModel) {
       getModelCapabilities(selectedModel).then(capabilities => {
-        setSupportsImages(capabilities.supportsImages);
+        setModelCapabilities(capabilities);
+        // Reset web search if model doesn't support tools
+        if (!capabilities.supportsTools) {
+          setWebSearchEnabled(false);
+        }
       });
     }
   }, [selectedModel]);
@@ -35,7 +44,7 @@ function App() {
       console.error('No model selected');
       return;
     }
-    sendMessage(content, selectedModel, thinkingEnabled, images);
+    sendMessage(content, selectedModel, thinkingEnabled, webSearchEnabled, images);
   };
 
   const handleModelChange = (model: string) => {
@@ -44,6 +53,10 @@ function App() {
 
   const handleThinkingToggle = (enabled: boolean) => {
     setThinkingEnabled(enabled);
+  };
+
+  const handleWebSearchToggle = (enabled: boolean) => {
+    setWebSearchEnabled(enabled);
   };
 
   return (
@@ -55,6 +68,9 @@ function App() {
         isLoading={isModelsLoading}
         thinkingEnabled={thinkingEnabled}
         onThinkingToggle={handleThinkingToggle}
+        webSearchEnabled={webSearchEnabled}
+        onWebSearchToggle={handleWebSearchToggle}
+        supportsTools={modelCapabilities.supportsTools}
       />
       
       <main className="flex-1 flex flex-col overflow-hidden">
@@ -84,7 +100,7 @@ function App() {
         <InputArea 
           onSendMessage={handleSendMessage} 
           isLoading={isChatLoading}
-          supportsImages={supportsImages}
+          supportsImages={modelCapabilities.supportsImages}
         />
       </main>
     </div>

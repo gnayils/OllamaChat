@@ -8,9 +8,22 @@ interface HeaderProps {
   isLoading: boolean;
   thinkingEnabled: boolean;
   onThinkingToggle: (enabled: boolean) => void;
+  webSearchEnabled: boolean;
+  onWebSearchToggle: (enabled: boolean) => void;
+  supportsTools: boolean;
 }
 
-const Header: React.FC<HeaderProps> = ({ models, selectedModel, onModelChange, isLoading, thinkingEnabled, onThinkingToggle }) => {
+const Header: React.FC<HeaderProps> = ({ 
+  models, 
+  selectedModel, 
+  onModelChange, 
+  isLoading, 
+  thinkingEnabled, 
+  onThinkingToggle,
+  webSearchEnabled,
+  onWebSearchToggle,
+  supportsTools,
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -42,7 +55,7 @@ const Header: React.FC<HeaderProps> = ({ models, selectedModel, onModelChange, i
         <span className="text-lg font-semibold text-[#0d0d0d] tracking-tight">Ollama Chat</span>
       </div>
       
-      {/* Right: Thinking Toggle + Model Selector */}
+      {/* Right: Thinking Toggle + Web Search Toggle + Model Selector */}
       <div className="flex items-center gap-3">
         {/* Thinking Toggle */}
         <div className="flex items-center gap-2">
@@ -57,6 +70,26 @@ const Header: React.FC<HeaderProps> = ({ models, selectedModel, onModelChange, i
             Thinking
           </button>
         </div>
+        
+        {/* Web Search Toggle - Only show if model supports tools */}
+        {supportsTools && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onWebSearchToggle(!webSearchEnabled)}
+              className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md flex items-center gap-1.5
+                ${webSearchEnabled 
+                  ? 'bg-[#10a37f] text-white border-[#10a37f] hover:bg-[#0d8a6a]' 
+                  : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
+                }`}
+              title="Enable web search to get up-to-date information"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              Web Search
+            </button>
+          </div>
+        )}
         
         {/* Model Selector */}
         <div className="relative" ref={dropdownRef}>

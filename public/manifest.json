@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ollama Chat",
   "version": "1.0.0",
-  "description": "Chat with local Ollama LLMs",
+  "description": "Chat with local Ollama LLMs with web search capabilities",
   "action": {
     "default_title": "Ollama Chat"
   },
@@ -11,7 +11,9 @@
     "tabs"
   ],
   "host_permissions": [
-    "http://localhost:11434/*"
+    "http://localhost:11434/*",
+    "https://www.bing.com/*",
+    "https://html.duckduckgo.com/*"
   ],
   "background": {
     "service_worker": "background.js"

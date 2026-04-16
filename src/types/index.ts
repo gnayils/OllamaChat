@@ -1,10 +1,47 @@
 export interface Message {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'tool';
   content: string;
   images?: string[];
   thinking?: string;
   timestamp: Date;
+  tool_calls?: ToolCall[];
+  name?: string;
+}
+
+export interface Tool {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: {
+      type: 'object';
+      properties: Record<string, {
+        type: string;
+        description: string;
+      }>;
+      required?: string[];
+    };
+  };
+}
+
+export interface ToolCall {
+  function: {
+    name: string;
+    arguments: Record<string, unknown>;
+  };
+}
+
+export interface ToolResult {
+  name: string;
+  content: string;
+  error?: string;
+}
+
+export interface SearchResult {
+  title: string;
+  url: string;
+  snippet: string;
 }
 
 export interface OllamaModel {
@@ -27,4 +64,10 @@ export interface ChatState {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
+}
+
+export interface ModelCapabilities {
+  supportsImages: boolean;
+  supportsTools: boolean;
+  template?: string;
 }

@@ -1,13 +1,15 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message } from '../types';
+import type { Message, Tool, ToolCall } from '../types';
 import type { ChatMessage } from '../services/ollama';
+import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
+import { webSearchToolDefinition } from '../services/webSearch';
 
 interface UseChatReturn {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string, model: string, enableThinking: boolean, images?: string[]) => Promise<void>;
+  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[]) => Promise<void>;
   clearMessages: () => void;
 }
 
@@ -17,7 +19,7 @@ export function useChat(): UseChatReturn {
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, images?: string[]) => {
+  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[]) => {
     if (!content.trim() || !model) {
       return;
     }
@@ -46,13 +48,17 @@ export function useChat(): UseChatReturn {
 
     setMessages((prev) => [...prev, assistantMessage]);
 
-    // Prepare chat history
-    const chatHistory: ChatMessage[] = messages
+    // Prepare tools if web search is enabled
+    const tools: Tool[] | undefined = enableWebSearch ? [webSearchToolDefinition] : undefined;
+
+    // Track conversation history for tool calling
+    let conversationHistory: ChatMessage[] = messages
       .concat(userMessage)
       .map((msg) => ({
         role: msg.role,
         content: msg.content,
         images: msg.images,
+        name: msg.name,
       }));
 
     try {
@@ -61,38 +67,109 @@ export function useChat(): UseChatReturn {
 
       let fullContent = '';
       let fullThinking = '';
+      let toolRound = 0;
+      let hasToolCalls = false;
 
-      // Stream response
-      for await (const response of chatStream({
-        model,
-        messages: chatHistory,
-        stream: true,
-        think: enableThinking,
-      })) {
-        // Capture thinking process
-        if (response.message?.thinking) {
-          fullThinking += response.message.thinking;
-        }
-        
-        // Capture response content
-        if (response.message?.content) {
-          fullContent += response.message.content;
-        }
-        
-        // Update assistant message with streaming content and thinking
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === assistantMessageId
-              ? { 
-                  ...msg, 
-                  content: fullContent,
-                  thinking: fullThinking || undefined
-                }
-              : msg
-          )
-        );
+      // Multi-round conversation loop for tool calling
+      while (toolRound <= getMaxToolRounds()) {
+        let toolCalls: ToolCall[] | undefined;
+        let isDone = false;
 
-        if (response.done) {
+        // Stream response
+        for await (const response of chatStream({
+          model,
+          messages: conversationHistory,
+          stream: true,
+          think: enableThinking,
+          tools,
+        })) {
+          // Capture thinking process
+          if (response.message?.thinking) {
+            fullThinking += response.message.thinking;
+          }
+          
+          // Capture response content
+          if (response.message?.content) {
+            fullContent += response.message.content;
+          }
+          
+          // Capture tool_calls from each response chunk
+          if (response.message?.tool_calls && response.message.tool_calls.length > 0) {
+            toolCalls = response.message.tool_calls;
+          }
+
+          // Update assistant message with streaming content and thinking
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMessageId
+                ? { 
+                    ...msg, 
+                    content: fullContent,
+                    thinking: fullThinking || undefined,
+                    tool_calls: hasToolCalls ? msg.tool_calls : undefined,
+                  }
+                : msg
+            )
+          );
+
+          if (response.done) {
+            isDone = true;
+            // On done, also check the final response for tool_calls
+            if (response.message?.tool_calls && response.message.tool_calls.length > 0) {
+              toolCalls = response.message.tool_calls;
+            }
+            break;
+          }
+        }
+
+        // Log for debugging
+        console.log('Stream ended. toolCalls:', toolCalls, 'isDone:', isDone);
+
+        // Check if model wants to call tools
+        if (toolCalls && toolCalls.length > 0 && shouldContinueToolCalling(toolRound)) {
+          console.log('Executing tool calls:', toolCalls);
+          hasToolCalls = true;
+          toolRound++;
+
+          // Add the assistant's response (with tool calls) to conversation history
+          conversationHistory.push({
+            role: 'assistant',
+            content: fullContent,
+            tool_calls: toolCalls,
+          });
+
+          // Execute tool calls
+          const toolResults = await executeToolCalls(toolCalls);
+
+          console.log('Tool results:', toolResults);
+
+          // Add tool results to conversation history
+          for (const result of toolResults) {
+            conversationHistory.push({
+              role: 'tool',
+              name: result.name,
+              content: result.error ? `Error: ${result.error}` : result.content,
+            });
+          }
+
+          // Clear content for next round
+          fullContent = '';
+          
+          // Update UI to show tool execution
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMessageId
+                ? { 
+                    ...msg, 
+                    content: fullContent,
+                    thinking: fullThinking || undefined,
+                    tool_calls: toolCalls,
+                  }
+                : msg
+            )
+          );
+        } else if (isDone) {
+          // Request completed without tool calls, exit the loop
           break;
         }
       }
