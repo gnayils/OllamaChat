@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall } from '../types';
+import type { Message, Tool, ToolCall, ToolProgress } from '../types';
 import type { ChatMessage } from '../services/ollama';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
@@ -69,6 +69,7 @@ export function useChat(): UseChatReturn {
       let fullThinking = '';
       let toolRound = 0;
       let hasToolCalls = false;
+      let toolProgress: ToolProgress[] = [];
 
       // Multi-round conversation loop for tool calling
       while (toolRound <= getMaxToolRounds()) {
@@ -138,10 +139,63 @@ export function useChat(): UseChatReturn {
             tool_calls: toolCalls,
           });
 
+          // Track tool progress
+          const currentToolProgress: ToolProgress[] = toolCalls.map(tc => ({
+            name: tc.function.name,
+            args: tc.function.arguments,
+            status: 'running',
+            timestamp: new Date(),
+          }));
+          
+          toolProgress = [...toolProgress, ...currentToolProgress];
+          
+          // Append tool progress to thinking content
+          const toolProgressText = currentToolProgress
+            .map(tp => `\n[Tool Call] Executing ${tp.name}: ${JSON.stringify(tp.args)}`)
+            .join('');
+          fullThinking += toolProgressText;
+
+          // Update UI to show tool execution started
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMessageId
+                ? { 
+                    ...msg, 
+                    content: fullContent,
+                    thinking: fullThinking || undefined,
+                    tool_calls: toolCalls,
+                    tool_progress: toolProgress,
+                  }
+                : msg
+            )
+          );
+
           // Execute tool calls
           const toolResults = await executeToolCalls(toolCalls);
 
           console.log('Tool results:', toolResults);
+
+          // Update tool progress status
+          toolProgress = toolProgress.map((tp, index) => {
+            const result = toolResults[index];
+            if (result) {
+              return {
+                ...tp,
+                status: result.error ? 'error' : 'completed',
+                timestamp: new Date(),
+              };
+            }
+            return tp;
+          });
+
+          // Append tool results to thinking content
+          const toolResultsText = toolResults
+            .map((result) => {
+              const status = result.error ? '❌ Error' : '✓ Completed';
+              return `\n[${status}] ${result.name}: ${result.error || result.content.substring(0, 100) + (result.content.length > 100 ? '...' : '')}`;
+            })
+            .join('');
+          fullThinking += toolResultsText;
 
           // Add tool results to conversation history
           for (const result of toolResults) {
@@ -155,7 +209,7 @@ export function useChat(): UseChatReturn {
           // Clear content for next round
           fullContent = '';
           
-          // Update UI to show tool execution
+          // Update UI with completed tool progress
           setMessages((prev) =>
             prev.map((msg) =>
               msg.id === assistantMessageId
@@ -164,6 +218,7 @@ export function useChat(): UseChatReturn {
                     content: fullContent,
                     thinking: fullThinking || undefined,
                     tool_calls: toolCalls,
+                    tool_progress: toolProgress,
                   }
                 : msg
             )
