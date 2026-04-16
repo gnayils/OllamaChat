@@ -11,6 +11,7 @@ interface HeaderProps {
   webSearchEnabled: boolean;
   onWebSearchToggle: (enabled: boolean) => void;
   supportsTools: boolean;
+  hasModels: boolean;
 }
 
 const Header: React.FC<HeaderProps> = ({ 
@@ -23,6 +24,7 @@ const Header: React.FC<HeaderProps> = ({
   webSearchEnabled,
   onWebSearchToggle,
   supportsTools,
+  hasModels,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -57,19 +59,21 @@ const Header: React.FC<HeaderProps> = ({
       
       {/* Right: Thinking Toggle + Web Search Toggle + Model Selector */}
       <div className="flex items-center gap-3">
-        {/* Thinking Toggle */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => onThinkingToggle(!thinkingEnabled)}
-            className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
-              ${thinkingEnabled 
-                ? 'bg-[#10a37f] text-white border-[#10a37f] hover:bg-[#0d8a6a]' 
-                : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
-              }`}
-          >
-            Thinking
-          </button>
-        </div>
+        {/* Thinking Toggle - Only show if models are available */}
+        {hasModels && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onThinkingToggle(!thinkingEnabled)}
+              className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
+                ${thinkingEnabled 
+                  ? 'bg-[#10a37f] text-white border-[#10a37f] hover:bg-[#0d8a6a]' 
+                  : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
+                }`}
+            >
+              Thinking
+            </button>
+          </div>
+        )}
         
         {/* Web Search Toggle - Only show if model supports tools */}
         {supportsTools && (
@@ -110,7 +114,7 @@ const Header: React.FC<HeaderProps> = ({
           </button>
           
           {/* Dropdown Menu */}
-          {isOpen && (
+          {isOpen && models.length > 0 && (
             <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-[#e5e5e5] rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
               <div className="max-h-60 overflow-y-auto py-1">
                 {isLoading ? (

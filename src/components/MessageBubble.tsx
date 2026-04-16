@@ -55,7 +55,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                   <span>
-                    {isThinkingComplete ? '思考过程' : '思考中...'}
+                    {isThinkingComplete ? 'Thought process' : 'Thinking...'}
                   </span>
                   {!isThinkingComplete && (
                     <span className="inline-block w-2 h-2 bg-[#10a37f] rounded-full animate-pulse"></span>

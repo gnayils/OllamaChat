@@ -4,9 +4,10 @@ interface InputAreaProps {
   onSendMessage: (message: string, images?: string[]) => void;
   isLoading: boolean;
   supportsImages: boolean;
+  hasModel: boolean;
 }
 
-const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, supportsImages }) => {
+const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, supportsImages, hasModel }) => {
   const [inputValue, setInputValue] = useState('');
   const [attachedImages, setAttachedImages] = useState<Array<{ name: string; base64: string }>>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -48,7 +49,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
 
   const handleSend = () => {
     const trimmedValue = inputValue.trim();
-    if ((trimmedValue || attachedImages.length > 0) && !isLoading) {
+    if ((trimmedValue || attachedImages.length > 0) && !isLoading && hasModel) {
       const images = attachedImages.map(img => img.base64);
       onSendMessage(trimmedValue || 'Describe this image', images);
       setInputValue('');
@@ -120,16 +121,16 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
               value={inputValue}
               onChange={handleChange}
               onKeyDown={handleKeyPress}
-              placeholder={supportsImages ? "Send a message or upload an image..." : "Send a message..."}
-              disabled={isLoading}
+              placeholder={hasModel ? (supportsImages ? "Send a message or upload an image..." : "Send a message...") : "No model available..."}
+              disabled={isLoading || !hasModel}
               rows={1}
-              className="flex-1 px-4 py-4 pr-14 bg-transparent text-[15px] text-[#0d0d0d] 
+              className="flex-1 py-4 pr-14 bg-transparent text-[15px] text-[#0d0d0d] 
                          placeholder-[#6e6e80]
                          focus:outline-none
                          disabled:opacity-50 disabled:cursor-not-allowed
                          resize-none min-h-[56px] max-h-[200px]
                          leading-relaxed"
-              style={{ height: 'auto' }}
+              style={{ height: 'auto', paddingLeft: supportsImages ? '8px' : '16px' }}
             />
             
             {/* Send Button */}
