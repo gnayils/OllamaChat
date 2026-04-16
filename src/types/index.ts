@@ -6,15 +6,16 @@ export interface Message {
   thinking?: string;
   timestamp: Date;
   tool_calls?: ToolCall[];
-  tool_progress?: ToolProgress[];
+  tool_progress?: ToolProgressEntry[];
   name?: string;
 }
 
-export interface ToolProgress {
-  name: string;
-  args: Record<string, unknown>;
-  status: 'running' | 'completed' | 'error';
-  timestamp: Date;
+export interface ToolProgressEntry {
+  type: 'call' | 'result';
+  toolName: string;
+  args?: Record<string, unknown>;
+  result?: string;
+  error?: string;
 }
 
 export interface Tool {

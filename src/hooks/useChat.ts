@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgress } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry } from '../types';
 import type { ChatMessage } from '../services/ollama';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
@@ -69,7 +69,7 @@ export function useChat(): UseChatReturn {
       let fullThinking = '';
       let toolRound = 0;
       let hasToolCalls = false;
-      let toolProgress: ToolProgress[] = [];
+      let toolProgress: ToolProgressEntry[] = [];
 
       // Multi-round conversation loop for tool calling
       while (toolRound <= getMaxToolRounds()) {
@@ -139,23 +139,17 @@ export function useChat(): UseChatReturn {
             tool_calls: toolCalls,
           });
 
-          // Track tool progress
-          const currentToolProgress: ToolProgress[] = toolCalls.map(tc => ({
-            name: tc.function.name,
-            args: tc.function.arguments,
-            status: 'running',
-            timestamp: new Date(),
-          }));
-          
-          toolProgress = [...toolProgress, ...currentToolProgress];
-          
-          // Append tool progress to thinking content
-          const toolProgressText = currentToolProgress
-            .map(tp => `\n[Tool Call] Executing ${tp.name}: ${JSON.stringify(tp.args)}`)
-            .join('');
-          fullThinking += toolProgressText;
+          // Record tool call progress
+          for (const toolCall of toolCalls) {
+            const progressEntry: ToolProgressEntry = {
+              type: 'call',
+              toolName: toolCall.function.name,
+              args: toolCall.function.arguments,
+            };
+            toolProgress.push(progressEntry);
+          }
 
-          // Update UI to show tool execution started
+          // Update UI to show tool calls being made
           setMessages((prev) =>
             prev.map((msg) =>
               msg.id === assistantMessageId
@@ -164,7 +158,7 @@ export function useChat(): UseChatReturn {
                     content: fullContent,
                     thinking: fullThinking || undefined,
                     tool_calls: toolCalls,
-                    tool_progress: toolProgress,
+                    tool_progress: [...toolProgress],
                   }
                 : msg
             )
@@ -175,30 +169,17 @@ export function useChat(): UseChatReturn {
 
           console.log('Tool results:', toolResults);
 
-          // Update tool progress status
-          toolProgress = toolProgress.map((tp, index) => {
-            const result = toolResults[index];
-            if (result) {
-              return {
-                ...tp,
-                status: result.error ? 'error' : 'completed',
-                timestamp: new Date(),
-              };
-            }
-            return tp;
-          });
-
-          // Append tool results to thinking content
-          const toolResultsText = toolResults
-            .map((result) => {
-              const status = result.error ? '❌ Error' : '✓ Completed';
-              return `\n[${status}] ${result.name}: ${result.error || result.content.substring(0, 100) + (result.content.length > 100 ? '...' : '')}`;
-            })
-            .join('');
-          fullThinking += toolResultsText;
-
-          // Add tool results to conversation history
+          // Record tool results
           for (const result of toolResults) {
+            const resultEntry: ToolProgressEntry = {
+              type: 'result',
+              toolName: result.name,
+              result: result.error ? undefined : result.content,
+              error: result.error,
+            };
+            toolProgress.push(resultEntry);
+
+            // Add tool results to conversation history
             conversationHistory.push({
               role: 'tool',
               name: result.name,
@@ -209,7 +190,7 @@ export function useChat(): UseChatReturn {
           // Clear content for next round
           fullContent = '';
           
-          // Update UI with completed tool progress
+          // Update UI to show tool execution results
           setMessages((prev) =>
             prev.map((msg) =>
               msg.id === assistantMessageId
@@ -218,7 +199,7 @@ export function useChat(): UseChatReturn {
                     content: fullContent,
                     thinking: fullThinking || undefined,
                     tool_calls: toolCalls,
-                    tool_progress: toolProgress,
+                    tool_progress: [...toolProgress],
                   }
                 : msg
             )
