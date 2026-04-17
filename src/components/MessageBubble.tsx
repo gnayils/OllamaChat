@@ -17,16 +17,15 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-6 animate-fade-in`}>
       {/* Message Content */}
-      <div className={`max-w-[75%] ${isUser ? 'order-1' : 'order-2'}`}>
+      <div className={`max-w-[100%] ${isUser ? 'order-1' : 'order-2'}`}>
         <div className={`${isUser ? 'ml-auto' : ''}`}>
-          <div className="w-fit">
-            <div
-              className={`rounded-2xl px-5 py-3.5 ${
-                isUser
-                  ? 'bg-[#10a37f] text-white rounded-br-md shadow-md'
-                  : 'bg-transparent text-[#0d0d0d] rounded-bl-md'
-              }`}
-            >
+          <div
+            className={`rounded-2xl px-5 py-3.5 ${
+              isUser
+                ? 'bg-[#10a37f] text-white rounded-br-md shadow-md'
+                : 'bg-transparent text-[#0d0d0d] rounded-bl-md'
+            }`}
+          >
             {/* Images for user messages */}
             {isUser && message.images && message.images.length > 0 && (
               <div className="mb-3 flex gap-2 flex-wrap">
@@ -96,13 +95,13 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 
                 {showToolCalls && (
                   <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
-                    <div className="text-[13px] leading-relaxed font-mono whitespace-pre-wrap text-[#6e6e80]">
+                    <div className="text-[13px] leading-relaxed font-mono whitespace-pre-wrap break-words text-[#6e6e80]">
                       {message.tool_progress!.map((entry, index) => {
                         if (entry.type === 'call') {
                           return (
                             <div key={index} className="mb-2">
                               <div className="text-[#10a37f] font-semibold">Perform tool call:</div>
-                              <div className="pl-2">{JSON.stringify({
+                              <div className="pl-2 break-all">{JSON.stringify({
                                 tool: entry.toolName,
                                 ...entry.args
                               }, null, 2)}</div>
@@ -113,9 +112,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                             <div key={index} className="mb-2">
                               <div className="text-[#10a37f] font-semibold">Tool call result:</div>
                               {entry.error ? (
-                                <div className="pl-2 text-red-600">Error: {entry.error}</div>
+                                <div className="pl-2 text-red-600 break-words">Error: {entry.error}</div>
                               ) : (
-                                <div className="pl-2">{entry.result}</div>
+                                <div className="pl-2 break-words">{entry.result}</div>
                               )}
                             </div>
                           );
@@ -154,7 +153,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             </div>
             
             </div>
-          </div>
         </div>
       </div>
     </div>
