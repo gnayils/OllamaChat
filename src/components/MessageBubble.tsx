@@ -8,11 +8,151 @@ interface MessageBubbleProps {
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const isUser = message.role === 'user';
-  const [showThinking, setShowThinking] = useState(false);
-  const [showToolCalls, setShowToolCalls] = useState(false);
-  const hasThinking = message.thinking && message.thinking.length > 0;
-  const isThinkingComplete = message.content && message.content.length > 0;
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+  const hasThinkingBlocks = message.thinkingBlocks && message.thinkingBlocks.length > 0;
   const hasToolProgress = message.tool_progress && message.tool_progress.length > 0;
+
+  const toggleSection = (key: string) => {
+    setExpandedSections(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
+
+  // Build timeline-ordered sections
+  const renderSections = () => {
+    if (isUser || (!hasThinkingBlocks && !hasToolProgress)) {
+      return null;
+    }
+
+    const sections: Array<{ type: 'thinking' | 'tool', round: number, subOrder: number, content: any }> = [];
+    
+    // Add thinking blocks
+    if (hasThinkingBlocks) {
+      for (const block of message.thinkingBlocks!) {
+        // Thinking blocks come before tool calls in the same round
+        sections.push({ type: 'thinking', round: block.round, subOrder: 0, content: block });
+      }
+    }
+    
+    // Add tool progress blocks - tool calls happen after thinking in each round
+    if (hasToolProgress) {
+      for (const toolBlock of message.tool_progress!) {
+        // Tool calls occur after thinking in the same round, so subOrder = 1
+        sections.push({ type: 'tool', round: toolBlock.round, subOrder: 1, content: toolBlock });
+      }
+    }
+    
+    // Sort by round number first, then subOrder to maintain timeline order
+    sections.sort((a, b) => {
+      if (a.round !== b.round) return a.round - b.round;
+      return a.subOrder - b.subOrder;
+    });
+    
+    return sections.map((section) => {
+      if (section.type === 'thinking') {
+        const block = section.content;
+        const key = `thinking-${block.round}`;
+        const isExpanded = expandedSections.has(key);
+        const isStreaming = !block.isComplete;
+        
+        return (
+          <div key={key} className="mb-4">
+            <button
+              onClick={() => toggleSection(key)}
+              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#10a37f] transition-colors cursor-pointer"
+            >
+              <svg
+                className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+              <span>
+                {block.round === 0 ? 'Thought process' : `Thought process (round ${block.round + 1})`}
+              </span>
+              {isStreaming && (
+                <span className="inline-block w-2 h-2 bg-[#10a37f] rounded-full animate-pulse"></span>
+              )}
+            </button>
+            
+            {isExpanded && (
+              <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
+                <div className="text-[14px] leading-relaxed text-[#6e6e80] whitespace-pre-wrap">
+                  {block.content}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      } else if (section.type === 'tool') {
+        const toolBlock = section.content;
+        const key = `tool-calls-${toolBlock.round}`;
+        const isExpanded = expandedSections.has(key);
+        
+        return (
+          <div key={key} className="mb-4">
+            <button
+              onClick={() => toggleSection(key)}
+              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#10a37f] transition-colors cursor-pointer"
+            >
+              <svg
+                className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+              <span>
+                {toolBlock.round === 0 ? 'Tool Calls' : `Tool Calls (round ${toolBlock.round + 1})`}
+              </span>
+            </button>
+            
+            {isExpanded && (
+              <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
+                <div className="text-[13px] leading-relaxed font-mono whitespace-pre-wrap break-words text-[#6e6e80]">
+                  {toolBlock.entries.map((entry: any, idx: number) => {
+                    if (entry.type === 'call') {
+                      return (
+                        <div key={idx} className="mb-2">
+                          <div className="text-[#10a37f] font-semibold">Perform tool call:</div>
+                          <div className="pl-2 break-all">{JSON.stringify({
+                            tool: entry.toolName,
+                            ...entry.args
+                          }, null, 2)}</div>
+                        </div>
+                      );
+                    } else if (entry.type === 'result') {
+                      return (
+                        <div key={idx} className="mb-2">
+                          <div className="text-[#10a37f] font-semibold">Tool call result:</div>
+                          {entry.error ? (
+                            <div className="pl-2 text-red-600 break-words">Error: {entry.error}</div>
+                          ) : (
+                            <div className="pl-2 break-words">{entry.result}</div>
+                          )}
+                        </div>
+                      );
+                    }
+                    return null;
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+      return null;
+    });
+  };
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-6 animate-fade-in`}>
@@ -40,92 +180,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
               </div>
             )}
             
-            {/* Thinking Process Section */}
-            {!isUser && hasThinking && (
-              <div className="mb-4">
-                <button
-                  onClick={() => setShowThinking(!showThinking)}
-                  className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#10a37f] transition-colors cursor-pointer"
-                >
-                  <svg
-                    className={`w-4 h-4 transition-transform ${showThinking ? 'rotate-90' : ''}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                  <span>
-                    {isThinkingComplete ? 'Thought process' : 'Thinking...'}
-                  </span>
-                  {!isThinkingComplete && (
-                    <span className="inline-block w-2 h-2 bg-[#10a37f] rounded-full animate-pulse"></span>
-                  )}
-                </button>
-                
-                {showThinking && (
-                  <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
-                    <div className="text-[14px] leading-relaxed text-[#6e6e80] whitespace-pre-wrap">
-                      {message.thinking}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-            
-            {/* Tool Call Progress Section */}
-            {!isUser && hasToolProgress && (
-              <div className="mb-4">
-                <button
-                  onClick={() => setShowToolCalls(!showToolCalls)}
-                  className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#10a37f] transition-colors cursor-pointer"
-                >
-                  <svg
-                    className={`w-4 h-4 transition-transform ${showToolCalls ? 'rotate-90' : ''}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                  <span>
-                    Tool Calls
-                  </span>
-                </button>
-                
-                {showToolCalls && (
-                  <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
-                    <div className="text-[13px] leading-relaxed font-mono whitespace-pre-wrap break-words text-[#6e6e80]">
-                      {message.tool_progress!.map((entry, index) => {
-                        if (entry.type === 'call') {
-                          return (
-                            <div key={index} className="mb-2">
-                              <div className="text-[#10a37f] font-semibold">Perform tool call:</div>
-                              <div className="pl-2 break-all">{JSON.stringify({
-                                tool: entry.toolName,
-                                ...entry.args
-                              }, null, 2)}</div>
-                            </div>
-                          );
-                        } else if (entry.type === 'result') {
-                          return (
-                            <div key={index} className="mb-2">
-                              <div className="text-[#10a37f] font-semibold">Tool call result:</div>
-                              {entry.error ? (
-                                <div className="pl-2 text-red-600 break-words">Error: {entry.error}</div>
-                              ) : (
-                                <div className="pl-2 break-words">{entry.result}</div>
-                              )}
-                            </div>
-                          );
-                        }
-                        return null;
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Timeline-ordered sections (thinking and tool calls) */}
+            {!isUser && renderSections()}
             
             {/* Main Content */}
             <div className={`text-[15px] leading-relaxed ${isUser ? 'markdown-content' : 'markdown-content'}`}>

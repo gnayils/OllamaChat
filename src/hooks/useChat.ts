@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock } from '../types';
 import type { ChatMessage } from '../services/ollama';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
@@ -65,16 +65,18 @@ export function useChat(): UseChatReturn {
       // Create abort controller for cancellation
       abortControllerRef.current = new AbortController();
 
-      let fullContent = '';
-      let fullThinking = '';
       let toolRound = 0;
-      let hasToolCalls = false;
-      let toolProgress: ToolProgressEntry[] = [];
+      let toolProgressBlocks: ToolProgressBlock[] = [];
+      let thinkingBlocks: ThinkingBlock[] = [];
 
       // Multi-round conversation loop for tool calling
       while (toolRound <= getMaxToolRounds()) {
         let toolCalls: ToolCall[] | undefined;
         let isDone = false;
+        let currentThinking = '';
+        let currentContent = '';
+        const currentRound = toolRound;
+        let currentToolEntries: ToolProgressEntry[] = [];
 
         // Stream response
         for await (const response of chatStream({
@@ -84,14 +86,14 @@ export function useChat(): UseChatReturn {
           think: enableThinking,
           tools,
         })) {
-          // Capture thinking process
+          // Capture thinking process for current round
           if (response.message?.thinking) {
-            fullThinking += response.message.thinking;
+            currentThinking += response.message.thinking;
           }
           
-          // Capture response content
+          // Capture response content for current round
           if (response.message?.content) {
-            fullContent += response.message.content;
+            currentContent += response.message.content;
           }
           
           // Capture tool_calls from each response chunk
@@ -105,9 +107,9 @@ export function useChat(): UseChatReturn {
               msg.id === assistantMessageId
                 ? { 
                     ...msg, 
-                    content: fullContent,
-                    thinking: fullThinking || undefined,
-                    tool_calls: hasToolCalls ? msg.tool_calls : undefined,
+                    content: currentContent,
+                    thinkingBlocks: [...thinkingBlocks.filter(b => b.round !== currentRound), { round: currentRound, content: currentThinking, isComplete: false }],
+                    tool_progress: toolProgressBlocks.length > 0 ? [...toolProgressBlocks] : undefined,
                   }
                 : msg
             )
@@ -129,25 +131,33 @@ export function useChat(): UseChatReturn {
         // Check if model wants to call tools
         if (toolCalls && toolCalls.length > 0 && shouldContinueToolCalling(toolRound)) {
           console.log('Executing tool calls:', toolCalls);
-          hasToolCalls = true;
-          toolRound++;
-
-          // Add the assistant's response (with tool calls) to conversation history
-          conversationHistory.push({
-            role: 'assistant',
-            content: fullContent,
-            tool_calls: toolCalls,
-          });
-
-          // Record tool call progress
+          
+          // Save completed thinking block for this round
+          thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
+          thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
+          
+          // Save tool call entries for this round
           for (const toolCall of toolCalls) {
             const progressEntry: ToolProgressEntry = {
               type: 'call',
               toolName: toolCall.function.name,
               args: toolCall.function.arguments,
             };
-            toolProgress.push(progressEntry);
+            currentToolEntries.push(progressEntry);
           }
+          
+          // Save tool progress block for this round
+          toolProgressBlocks = toolProgressBlocks.filter(b => b.round !== currentRound);
+          toolProgressBlocks.push({ round: currentRound, entries: [...currentToolEntries] });
+          
+          toolRound++;
+
+          // Add the assistant's response (with tool calls) to conversation history
+          conversationHistory.push({
+            role: 'assistant',
+            content: currentContent,
+            tool_calls: toolCalls,
+          });
 
           // Update UI to show tool calls being made
           setMessages((prev) =>
@@ -155,10 +165,10 @@ export function useChat(): UseChatReturn {
               msg.id === assistantMessageId
                 ? { 
                     ...msg, 
-                    content: fullContent,
-                    thinking: fullThinking || undefined,
+                    content: currentContent,
+                    thinkingBlocks: [...thinkingBlocks],
+                    tool_progress: [...toolProgressBlocks],
                     tool_calls: toolCalls,
-                    tool_progress: [...toolProgress],
                   }
                 : msg
             )
@@ -177,7 +187,7 @@ export function useChat(): UseChatReturn {
               result: result.error ? undefined : result.content,
               error: result.error,
             };
-            toolProgress.push(resultEntry);
+            currentToolEntries.push(resultEntry);
 
             // Add tool results to conversation history
             conversationHistory.push({
@@ -186,9 +196,15 @@ export function useChat(): UseChatReturn {
               content: result.error ? `Error: ${result.error}` : result.content,
             });
           }
+          
+          // Update tool progress block with results
+          toolProgressBlocks = toolProgressBlocks.filter(b => b.round !== currentRound);
+          toolProgressBlocks.push({ round: currentRound, entries: [...currentToolEntries] });
 
-          // Clear content for next round
-          fullContent = '';
+          // Clear content and thinking for next round
+          currentContent = '';
+          currentThinking = '';
+          currentToolEntries = [];
           
           // Update UI to show tool execution results
           setMessages((prev) =>
@@ -196,19 +212,38 @@ export function useChat(): UseChatReturn {
               msg.id === assistantMessageId
                 ? { 
                     ...msg, 
-                    content: fullContent,
-                    thinking: fullThinking || undefined,
+                    content: currentContent,
+                    thinkingBlocks: [...thinkingBlocks],
+                    tool_progress: [...toolProgressBlocks],
                     tool_calls: toolCalls,
-                    tool_progress: [...toolProgress],
                   }
                 : msg
             )
           );
         } else if (isDone) {
+          // Save final thinking block if any
+          if (currentThinking) {
+            thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
+            thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
+          }
           // Request completed without tool calls, exit the loop
           break;
         }
       }
+      
+      // Update final message with all thinking blocks and tool progress
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === assistantMessageId
+            ? { 
+                ...msg, 
+                content: msg.content,
+                thinkingBlocks: thinkingBlocks.length > 0 ? thinkingBlocks : undefined,
+                tool_progress: toolProgressBlocks.length > 0 ? toolProgressBlocks : undefined,
+              }
+            : msg
+        )
+      );
     } catch (err) {
       const errorMessage = err instanceof Error 
         ? err.message 

@@ -1,12 +1,19 @@
+export interface ThinkingBlock {
+  round: number;
+  content: string;
+  isComplete: boolean;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'tool';
   content: string;
   images?: string[];
   thinking?: string;
+  thinkingBlocks?: ThinkingBlock[];
   timestamp: Date;
   tool_calls?: ToolCall[];
-  tool_progress?: ToolProgressEntry[];
+  tool_progress?: ToolProgressBlock[];
   name?: string;
 }
 
@@ -16,6 +23,11 @@ export interface ToolProgressEntry {
   args?: Record<string, unknown>;
   result?: string;
   error?: string;
+}
+
+export interface ToolProgressBlock {
+  round: number;
+  entries: ToolProgressEntry[];
 }
 
 export interface Tool {
