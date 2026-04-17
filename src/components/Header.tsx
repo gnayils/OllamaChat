@@ -11,6 +11,7 @@ interface HeaderProps {
   webSearchEnabled: boolean;
   onWebSearchToggle: (enabled: boolean) => void;
   supportsTools: boolean;
+  supportsThinking: boolean;
   hasModels: boolean;
 }
 
@@ -24,6 +25,7 @@ const Header: React.FC<HeaderProps> = ({
   webSearchEnabled,
   onWebSearchToggle,
   supportsTools,
+  supportsThinking,
   hasModels,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -59,8 +61,8 @@ const Header: React.FC<HeaderProps> = ({
       
       {/* Right: Thinking Toggle + Web Search Toggle + Model Selector */}
       <div className="flex items-center gap-3">
-        {/* Thinking Toggle - Only show if models are available */}
-        {hasModels && (
+        {/* Thinking Toggle - Only show if model supports thinking */}
+        {hasModels && supportsThinking && (
           <div className="flex items-center gap-2">
             <button
               onClick={() => onThinkingToggle(!thinkingEnabled)}

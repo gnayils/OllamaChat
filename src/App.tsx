@@ -17,6 +17,7 @@ function App() {
   const [modelCapabilities, setModelCapabilities] = useState<ModelCapabilities>({
     supportsImages: false,
     supportsTools: false,
+    supportsThinking: false,
   });
 
   // Auto-select first model when models are loaded
@@ -35,6 +36,10 @@ function App() {
         if (!capabilities.supportsTools) {
           setWebSearchEnabled(false);
         }
+        // Reset thinking if model doesn't support thinking
+        if (!capabilities.supportsThinking) {
+          setThinkingEnabled(false);
+        }
       });
     }
   }, [selectedModel]);
@@ -42,6 +47,11 @@ function App() {
   const handleSendMessage = (content: string, images?: string[]) => {
     if (!selectedModel) {
       console.error('No model selected');
+      return;
+    }
+    // Don't send images if model doesn't support vision
+    if (images && images.length > 0 && !modelCapabilities.supportsImages) {
+      console.error('Selected model does not support image processing');
       return;
     }
     sendMessage(content, selectedModel, thinkingEnabled, webSearchEnabled, images);
@@ -71,6 +81,7 @@ function App() {
         webSearchEnabled={webSearchEnabled}
         onWebSearchToggle={handleWebSearchToggle}
         supportsTools={modelCapabilities.supportsTools}
+        supportsThinking={modelCapabilities.supportsThinking}
         hasModels={models.length > 0}
       />
       

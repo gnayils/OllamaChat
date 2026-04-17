@@ -166,6 +166,7 @@ export async function checkOllamaConnection(): Promise<boolean> {
 export async function getModelCapabilities(modelName: string): Promise<{
   supportsImages: boolean;
   supportsTools: boolean;
+  supportsThinking: boolean;
   template?: string;
 }> {
   try {
@@ -194,15 +195,21 @@ export async function getModelCapabilities(modelName: string): Promise<{
                          (data.template && data.template.includes('tools')) ||
                          checkToolSupportByModelName(modelName);
 
+    // Check if model supports thinking by looking at capabilities array
+    const supportsThinking = capabilities.includes('thinking') || 
+                            checkThinkingSupportByModelName(modelName);
+
     return {
       supportsImages,
       supportsTools,
+      supportsThinking,
     };
   } catch (error) {
     console.error('Error fetching model capabilities:', error);
     return {
       supportsImages: false,
       supportsTools: false,
+      supportsThinking: false,
     };
   }
 }
@@ -233,4 +240,20 @@ function checkToolSupportByModelName(modelName: string): boolean {
   
   const lowerModelName = modelName.toLowerCase();
   return toolCapableModels.some(model => lowerModelName.includes(model));
+}
+
+/**
+ * Check if model supports thinking based on known thinking-capable models
+ */
+function checkThinkingSupportByModelName(modelName: string): boolean {
+  const thinkingCapableModels = [
+    'deepseek-r1',
+    'qwen2.5-coder', 'qwq', 'qwq-32b',
+    'openthinker',
+    'smallthinker',
+    'thinking',
+  ];
+  
+  const lowerModelName = modelName.toLowerCase();
+  return thinkingCapableModels.some(model => lowerModelName.includes(model));
 }

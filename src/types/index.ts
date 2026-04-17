@@ -78,5 +78,6 @@ export interface ChatState {
 export interface ModelCapabilities {
   supportsImages: boolean;
   supportsTools: boolean;
+  supportsThinking: boolean;
   template?: string;
 }

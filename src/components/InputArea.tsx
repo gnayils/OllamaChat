@@ -20,6 +20,13 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
     }
   }, [inputValue]);
 
+  // Clear attached images when switching to a model that doesn't support images
+  useEffect(() => {
+    if (!supportsImages && attachedImages.length > 0) {
+      setAttachedImages([]);
+    }
+  }, [supportsImages, attachedImages.length]);
+
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
