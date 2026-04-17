@@ -135,7 +135,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                          placeholder-[#6e6e80]
                          focus:outline-none
                          disabled:opacity-50 disabled:cursor-not-allowed
-                         resize-none min-h-[px] max-h-[200px]
+                         resize-none min-h-[56px] max-h-[200px]
                          leading-relaxed"
               style={{ height: 'auto', paddingLeft: supportsImages ? '8px' : '16px' }}
             />
