@@ -76,7 +76,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
               <span>
-                {block.round === 0 ? 'Thought process' : `Thought process (round ${block.round + 1})`}
+                Thinking
               </span>
               {isStreaming && (
                 <span className="inline-block w-2 h-2 bg-[#10a37f] rounded-full animate-pulse"></span>
@@ -112,7 +112,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
               <span>
-                {toolBlock.round === 0 ? 'Tool Calls' : `Tool Calls (round ${toolBlock.round + 1})`}
+                Tooling
               </span>
             </button>
             
@@ -123,7 +123,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                     if (entry.type === 'call') {
                       return (
                         <div key={idx} className="mb-2">
-                          <div className="text-[#10a37f] font-semibold">Perform tool call:</div>
                           <div className="pl-2 break-all">{JSON.stringify({
                             tool: entry.toolName,
                             ...entry.args
@@ -133,7 +132,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                     } else if (entry.type === 'result') {
                       return (
                         <div key={idx} className="mb-2">
-                          <div className="text-[#10a37f] font-semibold">Tool call result:</div>
                           {entry.error ? (
                             <div className="pl-2 text-red-600 break-words">Error: {entry.error}</div>
                           ) : (
