@@ -108,7 +108,9 @@ export function useChat(): UseChatReturn {
                 ? { 
                     ...msg, 
                     content: currentContent,
-                    thinkingBlocks: [...thinkingBlocks.filter(b => b.round !== currentRound), { round: currentRound, content: currentThinking, isComplete: false }],
+                    thinkingBlocks: currentThinking
+                      ? [...thinkingBlocks.filter(b => b.round !== currentRound), { round: currentRound, content: currentThinking, isComplete: false }]
+                      : [...thinkingBlocks.filter(b => b.round !== currentRound)],
                     tool_progress: toolProgressBlocks.length > 0 ? [...toolProgressBlocks] : undefined,
                   }
                 : msg
