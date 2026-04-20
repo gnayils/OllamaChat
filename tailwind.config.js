@@ -12,7 +12,7 @@ export default {
         'chat-llm': '#ffffff',
         'chat-primary': '#212121',
         'chat-secondary': '#757575',
-        'chat-accent': '#1976d2',
+        'chat-accent': '#0d0d0d',
         'chat-border': '#e0e0e0',
       },
     },

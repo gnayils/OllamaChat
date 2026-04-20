@@ -112,7 +112,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                 disabled={isLoading}
                 className="ml-3 mb-3 p-2 rounded-xl
                            bg-transparent text-[#6e6e80]
-                           hover:bg-gray-100 hover:text-[#10a37f]
+                           hover:bg-gray-100 hover:text-[#0d0d0d]
                            disabled:opacity-30 disabled:cursor-not-allowed
                            transition-all duration-200"
                 title="Upload image"
@@ -145,9 +145,9 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
               onClick={handleSend}
               disabled={(!inputValue.trim() && attachedImages.length === 0) || isLoading}
               className="absolute right-3 bottom-3 p-2 rounded-xl
-                         bg-[#10a37f] text-white
-                         hover:bg-[#0d8a6a] 
-                         disabled:opacity-30 disabled:hover:bg-[#10a37f] disabled:cursor-not-allowed
+                         bg-[#0d0d0d] text-white
+                         hover:bg-[#1a1a1a] 
+                         disabled:opacity-30 disabled:hover:bg-[#0d0d0d] disabled:cursor-not-allowed
                          transition-all duration-200 
                          shadow-sm hover:shadow-md"
             >

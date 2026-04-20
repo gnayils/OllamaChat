@@ -65,7 +65,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
           <div key={key} className="mb-4">
             <button
               onClick={() => toggleSection(key)}
-              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#10a37f] transition-colors cursor-pointer"
+              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#0d0d0d] transition-colors cursor-pointer"
             >
               <svg
                 className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -79,7 +79,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 Thinking
               </span>
               {isStreaming && (
-                <span className="inline-block w-2 h-2 bg-[#10a37f] rounded-full animate-pulse"></span>
+                <span className="inline-block w-2 h-2 bg-[#0d0d0d] rounded-full animate-pulse"></span>
               )}
             </button>
             
@@ -101,7 +101,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
           <div key={key} className="mb-4">
             <button
               onClick={() => toggleSection(key)}
-              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#10a37f] transition-colors cursor-pointer"
+              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#0d0d0d] transition-colors cursor-pointer"
             >
               <svg
                 className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -160,7 +160,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
           <div
             className={`rounded-2xl px-5 py-3.5 ${
               isUser
-                ? 'bg-[#10a37f] text-white rounded-br-md shadow-md'
+                ? 'bg-[#0d0d0d] text-white rounded-br-md shadow-md'
                 : 'bg-transparent text-[#0d0d0d] rounded-bl-md'
             }`}
           >

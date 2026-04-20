@@ -68,7 +68,7 @@ const Header: React.FC<HeaderProps> = ({
               onClick={() => onThinkingToggle(!thinkingEnabled)}
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
                 ${thinkingEnabled 
-                  ? 'bg-[#10a37f] text-white border-[#10a37f] hover:bg-[#0d8a6a]' 
+                  ? 'bg-[#0d0d0d] text-white border-[#0d0d0d] hover:bg-[#1a1a1a]' 
                   : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
                 }`}
             >
@@ -84,7 +84,7 @@ const Header: React.FC<HeaderProps> = ({
               onClick={() => onWebSearchToggle(!webSearchEnabled)}
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md flex items-center gap-1.5
                 ${webSearchEnabled 
-                  ? 'bg-[#10a37f] text-white border-[#10a37f] hover:bg-[#0d8a6a]' 
+                  ? 'bg-[#0d0d0d] text-white border-[#0d0d0d] hover:bg-[#1a1a1a]' 
                   : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
                 }`}
               title="Enable web search to get up-to-date information"
@@ -128,7 +128,7 @@ const Header: React.FC<HeaderProps> = ({
                       onClick={() => handleSelect(model.name)}
                       className={`w-full text-left px-3 py-2 text-sm transition-colors ${
                         selectedModel === model.name
-                          ? 'bg-[#10a37f] text-white'
+                          ? 'bg-[#0d0d0d] text-white'
                           : 'text-[#0d0d0d] hover:bg-gray-50'
                       }`}
                     >
