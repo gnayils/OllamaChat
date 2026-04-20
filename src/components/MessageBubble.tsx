@@ -9,7 +9,7 @@ interface MessageBubbleProps {
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const isUser = message.role === 'user';
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
-  const hasThinkingBlocks = message.thinkingBlocks && message.thinkingBlocks.length > 0;
+  const hasThinkingBlocks = message.thinkingBlocks && message.thinkingBlocks.filter(b => b.content.trim()).length > 0;
   const hasToolProgress = message.tool_progress && message.tool_progress.length > 0;
 
   const toggleSection = (key: string) => {
@@ -35,6 +35,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
     // Add thinking blocks
     if (hasThinkingBlocks) {
       for (const block of message.thinkingBlocks!) {
+        // Skip empty thinking blocks
+        if (!block.content.trim()) continue;
         // Thinking blocks come before tool calls in the same round
         sections.push({ type: 'thinking', round: block.round, subOrder: 0, content: block });
       }

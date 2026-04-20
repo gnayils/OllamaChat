@@ -136,7 +136,9 @@ export function useChat(): UseChatReturn {
           
           // Save completed thinking block for this round
           thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
-          thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
+          if (currentThinking.trim()) {
+            thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
+          }
           
           // Save tool call entries for this round
           for (const toolCall of toolCalls) {
