@@ -102,7 +102,7 @@ const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 bg-transparent border border-[#e5e5e5] rounded-lg text-sm font-medium text-[#0d0d0d]
                        hover:border-[#d0d0d0] hover:bg-white/50 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="max-w-[120px] truncate">
+            <span className="max-w-min truncate">
               {isLoading ? 'Loading...' : selectedModel || 'Select model'}
             </span>
             <svg 
@@ -117,7 +117,7 @@ const Header: React.FC<HeaderProps> = ({
           
           {/* Dropdown Menu */}
           {isOpen && models.length > 0 && (
-            <div className="absolute right-0 top-full mt-1 min-w-48 max-w-64 bg-white border border-[#e5e5e5] rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
+            <div className="absolute right-0 top-full mt-1 min-w-max max-w-min bg-white border border-[#e5e5e5] rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
               <div className="max-h-60 overflow-y-auto py-1">
                 {isLoading ? (
                   <div className="px-3 py-2 text-sm text-[#6e6e80]">Loading models...</div>
