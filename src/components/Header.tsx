@@ -69,7 +69,7 @@ const Header: React.FC<HeaderProps> = ({
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
                 ${thinkingEnabled 
                   ? 'bg-[#0d0d0d] text-white border-[#0d0d0d] hover:bg-[#1a1a1a]' 
-                  : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
+                  : 'bg-transparent text-[#212121] border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
                 }`}
             >
               Thinking
@@ -85,7 +85,7 @@ const Header: React.FC<HeaderProps> = ({
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md flex items-center gap-1.5
                 ${webSearchEnabled 
                   ? 'bg-[#0d0d0d] text-white border-[#0d0d0d] hover:bg-[#1a1a1a]' 
-                  : 'bg-transparent text-[#6e6e80] border-[#e5e5e5] hover:bg-gray-50'
+                  : 'bg-transparent text-[#212121] border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
                 }`}
               title="Enable web search to get up-to-date information"
             >
