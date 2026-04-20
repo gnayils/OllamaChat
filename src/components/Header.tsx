@@ -68,8 +68,8 @@ const Header: React.FC<HeaderProps> = ({
               onClick={() => onThinkingToggle(!thinkingEnabled)}
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
                 ${thinkingEnabled 
-                  ? 'bg-[#0d0d0d] text-white border-[#0d0d0d] hover:bg-[#1a1a1a]' 
-                  : 'bg-transparent text-[#212121] border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
+                  ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90' 
+                  : 'bg-transparent text-chat-accent border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
                 }`}
             >
               Thinking
@@ -84,8 +84,8 @@ const Header: React.FC<HeaderProps> = ({
               onClick={() => onWebSearchToggle(!webSearchEnabled)}
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md flex items-center gap-1.5
                 ${webSearchEnabled 
-                  ? 'bg-[#0d0d0d] text-white border-[#0d0d0d] hover:bg-[#1a1a1a]' 
-                  : 'bg-transparent text-[#212121] border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
+                  ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90' 
+                  : 'bg-transparent text-chat-accent border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
                 }`}
               title="Enable web search to get up-to-date information"
             >
@@ -117,7 +117,7 @@ const Header: React.FC<HeaderProps> = ({
           
           {/* Dropdown Menu */}
           {isOpen && models.length > 0 && (
-            <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-[#e5e5e5] rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
+            <div className="absolute right-0 top-full mt-1 min-w-48 max-w-64 bg-white border border-[#e5e5e5] rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
               <div className="max-h-60 overflow-y-auto py-1">
                 {isLoading ? (
                   <div className="px-3 py-2 text-sm text-[#6e6e80]">Loading models...</div>
@@ -126,7 +126,7 @@ const Header: React.FC<HeaderProps> = ({
                     <button
                       key={model.name}
                       onClick={() => handleSelect(model.name)}
-                      className={`w-full text-left px-3 py-2 text-sm transition-colors ${
+                      className={`block w-full text-left px-3 py-2 text-sm transition-colors ${
                         selectedModel === model.name
                           ? 'bg-[#0d0d0d] text-white'
                           : 'text-[#0d0d0d] hover:bg-gray-50'
