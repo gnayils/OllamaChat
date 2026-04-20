@@ -13,6 +13,11 @@ interface HeaderProps {
   supportsTools: boolean;
   supportsThinking: boolean;
   hasModels: boolean;
+  hostUrl: string;
+  onHostUrlChange: (url: string) => void;
+  isConnected: boolean;
+  isConnecting: boolean;
+  onConnect: () => void;
 }
 
 const Header: React.FC<HeaderProps> = ({ 
@@ -27,6 +32,11 @@ const Header: React.FC<HeaderProps> = ({
   supportsTools,
   supportsThinking,
   hasModels,
+  hostUrl,
+  onHostUrlChange,
+  isConnected,
+  isConnecting,
+  onConnect,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -46,6 +56,16 @@ const Header: React.FC<HeaderProps> = ({
   const handleSelect = (model: string) => {
     onModelChange(model);
     setIsOpen(false);
+  };
+
+  const handleConnectClick = () => {
+    onConnect();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      onConnect();
+    }
   };
   return (
     <header className="w-full h-[60px] bg-[#fafafa] border-b border-[#e5e5e5] px-4 flex items-center justify-between sticky top-0 z-50">
@@ -139,6 +159,31 @@ const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
           )}
+        </div>
+
+        {/* Host Connection */}
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={hostUrl}
+            onChange={(e) => onHostUrlChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="localhost:11434"
+            className="w-48 px-2 py-1.5 text-sm border border-[#e5e5e5] rounded-lg bg-transparent text-[#0d0d0d]
+                       placeholder:text-[#9ca3af] focus:outline-none focus:border-[#0d0d0d] transition-all"
+          />
+          <button
+            onClick={handleConnectClick}
+            disabled={isConnecting}
+            className={`px-3 py-1.5 text-sm font-medium border rounded-md transition-all
+              ${isConnected
+                ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90'
+                : 'bg-transparent text-[#0d0d0d] border-[#e5e5e5] hover:bg-gray-50 hover:border-[#d0d0d0]'
+              } disabled:opacity-50 disabled:cursor-not-allowed`}
+            title={isConnected ? 'Connected' : 'Connect to Ollama'}
+          >
+            {isConnecting ? 'Connecting...' : isConnected ? 'Connected' : 'Connect'}
+          </button>
         </div>
       </div>
     </header>

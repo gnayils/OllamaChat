@@ -1,5 +1,5 @@
-// Ollama API Base URL
-const OLLAMA_BASE_URL = 'http://localhost:11434';
+// Ollama API Base URL - can be overridden by passing hostUrl parameter
+const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
 
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'system' | 'tool';
@@ -29,9 +29,10 @@ import type { Tool, ToolCall } from '../types';
 /**
  * Fetch available models from Ollama
  */
-export async function fetchModels(): Promise<Array<{ name: string; model: string; modified_at: string; size: number; digest: string; details: any }>> {
+export async function fetchModels(hostUrl?: string): Promise<Array<{ name: string; model: string; modified_at: string; size: number; digest: string; details: any }>> {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
   try {
-    const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
+    const response = await fetch(`${baseUrl}/api/tags`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -54,9 +55,11 @@ export async function fetchModels(): Promise<Array<{ name: string; model: string
  * Send chat message to Ollama with streaming support
  */
 export async function* chatStream(
-  request: ChatRequest
+  request: ChatRequest,
+  hostUrl?: string
 ): AsyncGenerator<ChatResponse, void, unknown> {
-  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const response = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -127,8 +130,9 @@ export async function* chatStream(
 /**
  * Send chat message to Ollama without streaming
  */
-export async function chat(request: ChatRequest): Promise<ChatResponse> {
-  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+export async function chat(request: ChatRequest, hostUrl?: string): Promise<ChatResponse> {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const response = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -149,11 +153,24 @@ export async function chat(request: ChatRequest): Promise<ChatResponse> {
 /**
  * Check if Ollama service is available
  */
-export async function checkOllamaConnection(): Promise<boolean> {
+export async function checkOllamaConnection(hostUrl?: string): Promise<boolean> {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  
+  // Create a timeout promise
+  const timeout = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error('Connection timeout (5s)')),
+    5000);
+  });
+  
   try {
-    const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
-      method: 'GET',
-    });
+    // Race between the fetch and the timeout
+    const response = await Promise.race([
+      fetch(`${baseUrl}/api/tags`, {
+        method: 'GET',
+      }),
+      timeout,
+    ]);
+    
     return response.ok;
   } catch {
     return false;
@@ -163,14 +180,16 @@ export async function checkOllamaConnection(): Promise<boolean> {
 /**
  * Get model details and check if it supports images
  */
-export async function getModelCapabilities(modelName: string): Promise<{
+export async function getModelCapabilities(modelName: string, hostUrl?: string): Promise<{
   supportsImages: boolean;
   supportsTools: boolean;
   supportsThinking: boolean;
   template?: string;
 }> {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  console.log('getModelCapabilities called with:', { modelName, hostUrl, baseUrl });
   try {
-    const response = await fetch(`${OLLAMA_BASE_URL}/api/show`, {
+    const response = await fetch(`${baseUrl}/api/show`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -180,11 +199,17 @@ export async function getModelCapabilities(modelName: string): Promise<{
       }),
     });
 
+    console.log('Response status:', response.status);
+
     if (!response.ok) {
       throw new Error(`Failed to fetch model details: ${response.status} ${response.statusText}`);
     }
 
     const data = await response.json();
+    console.log('Model data received:', { 
+      capabilities: data.capabilities,
+      hasTemplate: !!data.template 
+    });
     
     // Check if model supports images by looking at the capabilities array
     const capabilities = data.capabilities || [];
@@ -198,6 +223,8 @@ export async function getModelCapabilities(modelName: string): Promise<{
     // Check if model supports thinking by looking at capabilities array
     const supportsThinking = capabilities.includes('thinking') || 
                             checkThinkingSupportByModelName(modelName);
+
+    console.log('Final capabilities:', { supportsImages, supportsTools, supportsThinking });
 
     return {
       supportsImages,

@@ -13,7 +13,7 @@ interface UseChatReturn {
   clearMessages: () => void;
 }
 
-export function useChat(): UseChatReturn {
+export function useChat(hostUrl?: string): UseChatReturn {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export function useChat(): UseChatReturn {
           stream: true,
           think: enableThinking,
           tools,
-        })) {
+        }, hostUrl)) {
           // Capture thinking process for current round
           if (response.message?.thinking) {
             currentThinking += response.message.thinking;
