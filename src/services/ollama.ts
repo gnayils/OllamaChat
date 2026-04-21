@@ -30,25 +30,22 @@ import type { Tool, ToolCall } from '../types';
  * Fetch available models from Ollama
  */
 export async function fetchModels(hostUrl?: string): Promise<Array<{ name: string; model: string; modified_at: string; size: number; digest: string; details: any }>> {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
-  try {
-    const response = await fetch(`${baseUrl}/api/tags`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    return data.models || [];
-  } catch (error) {
-    console.error('Error fetching models:', error);
-    throw error;
-  }
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      { type: 'OLLAMA_FETCH_MODELS', hostUrl },
+      (response: { models?: any[]; error?: string }) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+        if (response?.error) {
+          reject(new Error(response.error));
+          return;
+        }
+        resolve(response.models || []);
+      }
+    );
+  });
 }
 
 /**
@@ -58,72 +55,84 @@ export async function* chatStream(
   request: ChatRequest,
   hostUrl?: string
 ): AsyncGenerator<ChatResponse, void, unknown> {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
-  const response = await fetch(`${baseUrl}/api/chat`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      ...request,
-      stream: true,
-    }),
+  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  
+  // Create a queue to buffer incoming chunks
+  const chunkQueue: Array<ChatResponse | { done: true }> = [];
+  const yieldedChunks = new Set<string>(); // Track yielded chunk IDs to avoid duplicates
+  let error: Error | null = null;
+  let isComplete = false;
+
+  // Set up listener for streaming responses
+  const messageListener = (message: any) => {
+    if (message.requestId !== requestId) return;
+
+    if (message.type === 'OLLAMA_STREAM_CHUNK') {
+      chunkQueue.push(message.response);
+      if (message.response.done) {
+        isComplete = true;
+      }
+    } else if (message.type === 'OLLAMA_STREAM_ERROR') {
+      error = new Error(message.error);
+      isComplete = true;
+    } else if (message.type === 'OLLAMA_STREAM_COMPLETE') {
+      isComplete = true;
+    }
+  };
+
+  chrome.runtime.onMessage.addListener(messageListener);
+
+  // Start the stream via background worker (no callback needed for streaming)
+  chrome.runtime.sendMessage({
+    type: 'OLLAMA_CHAT_STREAM',
+    request,
+    hostUrl,
+    requestId,
+  }, () => {
+    // Ignore errors from initial message - streaming errors are handled separately
   });
 
-  if (!response.ok) {
-    throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
-  }
-
-  if (!response.body) {
-    throw new Error('No response body');
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-
   try {
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-
-      if (done) {
-        break;
-      }
-
-      buffer += decoder.decode(value, { stream: true });
-
-      // Process complete lines
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (line.trim()) {
-          try {
-            const parsed = JSON.parse(line);
-            yield parsed;
-
-            if (parsed.done) {
-              return;
-            }
-          } catch (e) {
-            console.error('Error parsing JSON:', e, line);
-          }
+    // Poll for chunks until complete
+    while (!isComplete) {
+      if (chunkQueue.length > 0) {
+        const chunk = chunkQueue.shift()!;
+        // Skip done marker
+        if ('done' in chunk && chunk.done) {
+          break;
         }
+        const chatChunk = chunk as ChatResponse;
+        // Skip if already yielded
+        const chunkId = `${chatChunk.model}-${chatChunk.created_at}-${chatChunk.message?.content?.length || 0}`;
+        if (yieldedChunks.has(chunkId)) {
+          continue;
+        }
+        yieldedChunks.add(chunkId);
+        yield chatChunk;
+      } else if (error) {
+        throw error;
+      } else {
+        // Wait a bit before checking again
+        await new Promise(resolve => setTimeout(resolve, 10));
       }
     }
 
-    // Process any remaining buffer
-    if (buffer.trim()) {
-      try {
-        const parsed = JSON.parse(buffer);
-        yield parsed;
-      } catch (e) {
-        console.error('Error parsing final buffer:', e);
+    // Yield any remaining chunks
+    for (const chunk of chunkQueue) {
+      // Skip done marker
+      if ('done' in chunk && chunk.done) {
+        continue;
+      }
+      const chatChunk = chunk as ChatResponse;
+      const chunkId = `${chatChunk.model}-${chatChunk.created_at}-${chatChunk.message?.content?.length || 0}`;
+      if (!yieldedChunks.has(chunkId)) {
+        yieldedChunks.add(chunkId);
+        yield chatChunk;
       }
     }
   } finally {
-    reader.releaseLock();
+    // Clean up listener
+    chrome.runtime.onMessage.removeListener(messageListener);
   }
 }
 
@@ -154,27 +163,29 @@ export async function chat(request: ChatRequest, hostUrl?: string): Promise<Chat
  * Check if Ollama service is available
  */
 export async function checkOllamaConnection(hostUrl?: string): Promise<boolean> {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
-  
-  // Create a timeout promise
-  const timeout = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error('Connection timeout (5s)')),
-    5000);
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'OLLAMA_CHECK_CONNECTION', hostUrl },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            console.error('Connection check failed:', chrome.runtime.lastError.message);
+            resolve(false);
+            return;
+          }
+          if (response?.error) {
+            console.error('Connection check error:', response.error);
+            resolve(false);
+            return;
+          }
+          resolve(response?.isConnected || false);
+        }
+      );
+    } catch (error) {
+      console.error('Failed to send connection check message:', error);
+      resolve(false);
+    }
   });
-  
-  try {
-    // Race between the fetch and the timeout
-    const response = await Promise.race([
-      fetch(`${baseUrl}/api/tags`, {
-        method: 'GET',
-      }),
-      timeout,
-    ]);
-    
-    return response.ok;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -186,101 +197,24 @@ export async function getModelCapabilities(modelName: string, hostUrl?: string):
   supportsThinking: boolean;
   template?: string;
 }> {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
-  console.log('getModelCapabilities called with:', { modelName, hostUrl, baseUrl });
-  try {
-    const response = await fetch(`${baseUrl}/api/show`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        name: modelName,
-      }),
-    });
-
-    console.log('Response status:', response.status);
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch model details: ${response.status} ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    console.log('Model data received:', { 
-      capabilities: data.capabilities,
-      hasTemplate: !!data.template 
-    });
-    
-    // Check if model supports images by looking at the capabilities array
-    const capabilities = data.capabilities || [];
-    const supportsImages = capabilities.includes('vision');
-    
-    // Check if model supports tools by looking at capabilities or template
-    const supportsTools = capabilities.includes('tools') || 
-                         (data.template && data.template.includes('tools')) ||
-                         checkToolSupportByModelName(modelName);
-
-    // Check if model supports thinking by looking at capabilities array
-    const supportsThinking = capabilities.includes('thinking') || 
-                            checkThinkingSupportByModelName(modelName);
-
-    console.log('Final capabilities:', { supportsImages, supportsTools, supportsThinking });
-
-    return {
-      supportsImages,
-      supportsTools,
-      supportsThinking,
-    };
-  } catch (error) {
-    console.error('Error fetching model capabilities:', error);
-    return {
-      supportsImages: false,
-      supportsTools: false,
-      supportsThinking: false,
-    };
-  }
-}
-
-/**
- * Check if model supports tools based on known tool-capable models
- */
-function checkToolSupportByModelName(modelName: string): boolean {
-  const toolCapableModels = [
-    'llama3.1', 'llama3.2', 'llama3.3',
-    'qwen2', 'qwen2.5',
-    'mistral', 'mistral-nemo',
-    'command-r', 'command-r-plus',
-    'firefunction-v2',
-    'granite3',
-    'athene-v2',
-    'openthinker',
-    'smallthinker',
-    'phi4',
-    'nemotron',
-    'hermes3',
-    'gemma3', 'gemma4', 'gemm4',
-    'deepseek',
-    'glm4',
-    'mistral-large',
-    'codestral',
-  ];
-  
-  const lowerModelName = modelName.toLowerCase();
-  return toolCapableModels.some(model => lowerModelName.includes(model));
-}
-
-/**
- * Check if model supports thinking based on known thinking-capable models
- */
-function checkThinkingSupportByModelName(modelName: string): boolean {
-  const thinkingCapableModels = [
-    'deepseek-r1',
-    'qwen2.5-coder', 'qwq', 'qwq-32b',
-    'openthinker',
-    'smallthinker',
-    'thinking',
-  ];
-  
-  const lowerModelName = modelName.toLowerCase();
-  return thinkingCapableModels.some(model => lowerModelName.includes(model));
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      { type: 'OLLAMA_GET_MODEL_CAPABILITIES', modelName, hostUrl },
+      (response: { capabilities?: { supportsImages: boolean; supportsTools: boolean; supportsThinking: boolean }; error?: string }) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+        if (response?.error) {
+          reject(new Error(response.error));
+          return;
+        }
+        resolve(response.capabilities || {
+          supportsImages: false,
+          supportsTools: false,
+          supportsThinking: false,
+        });
+      }
+    );
+  });
 }

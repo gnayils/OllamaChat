@@ -130,8 +130,19 @@ export function useChat(hostUrl?: string): UseChatReturn {
         // Log for debugging
         console.log('Stream ended. toolCalls:', toolCalls, 'isDone:', isDone);
 
+        // Always break if stream ended without tool calls to prevent infinite loop
+        if (!toolCalls || toolCalls.length === 0) {
+          // Save final thinking block if any
+          if (currentThinking) {
+            thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
+            thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
+          }
+          // Request completed without tool calls, exit the loop
+          break;
+        }
+
         // Check if model wants to call tools
-        if (toolCalls && toolCalls.length > 0 && shouldContinueToolCalling(toolRound)) {
+        if (shouldContinueToolCalling(toolRound)) {
           console.log('Executing tool calls:', toolCalls);
           
           // Save completed thinking block for this round
@@ -209,28 +220,8 @@ export function useChat(hostUrl?: string): UseChatReturn {
           currentContent = '';
           currentThinking = '';
           currentToolEntries = [];
-          
-          // Update UI to show tool execution results
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === assistantMessageId
-                ? { 
-                    ...msg, 
-                    content: currentContent,
-                    thinkingBlocks: [...thinkingBlocks],
-                    tool_progress: [...toolProgressBlocks],
-                    tool_calls: toolCalls,
-                  }
-                : msg
-            )
-          );
-        } else if (isDone) {
-          // Save final thinking block if any
-          if (currentThinking) {
-            thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
-            thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
-          }
-          // Request completed without tool calls, exit the loop
+        } else {
+          // Tool calls exist but we're not continuing, break the loop
           break;
         }
       }

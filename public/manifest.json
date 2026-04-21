@@ -13,10 +13,12 @@
   },
   "permissions": [
     "activeTab",
-    "tabs"
+    "tabs",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "http://localhost:11434/*",
+    "http://127.0.0.1:11434/*",
     "https://www.bing.com/*",
     "https://html.duckduckgo.com/*"
   ],

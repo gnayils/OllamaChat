@@ -1,6 +1,313 @@
+// Remove Origin and Referer headers for Ollama requests to bypass 403 Forbidden
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [1, 2],
+    addRules: [
+      {
+        id: 1,
+        priority: 1,
+        action: {
+          type: "modifyHeaders",
+          requestHeaders: [
+            { header: "Origin", operation: "remove" },
+            { header: "Referer", operation: "remove" }
+          ]
+        },
+        condition: {
+          urlFilter: "http://127.0.0.1:11434/*",
+          resourceTypes: ["xmlhttprequest"]
+        }
+      },
+      {
+        id: 2,
+        priority: 1,
+        action: {
+          type: "modifyHeaders",
+          requestHeaders: [
+            { header: "Origin", operation: "remove" },
+            { header: "Referer", operation: "remove" }
+          ]
+        },
+        condition: {
+          urlFilter: "http://localhost:11434/*",
+          resourceTypes: ["xmlhttprequest"]
+        }
+      }
+    ]
+  });
+});
+
 chrome.action.onClicked.addListener((tab) => {
   chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });
 });
+
+const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
+
+/**
+ * Message Handler for Extension API Calls
+ * Routes requests through background service worker to avoid CORS issues
+ */
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.type === 'WEB_SEARCH') {
+    handleWebSearch(request.query, request.maxResults, request.engine)
+      .then(results => {
+        sendResponse({ results });
+      })
+      .catch(error => {
+        console.error('Web search error:', error);
+        sendResponse({ error: error.message });
+      });
+    return true; // Keep message channel open for async response
+  }
+
+  if (request.type === 'OLLAMA_FETCH_MODELS') {
+    handleFetchModels(request.hostUrl)
+      .then(models => {
+        sendResponse({ models });
+      })
+      .catch(error => {
+        console.error('Ollama fetch models error:', error);
+        sendResponse({ error: error.message });
+      });
+    return true;
+  }
+
+  if (request.type === 'OLLAMA_CHECK_CONNECTION') {
+    handleCheckConnection(request.hostUrl)
+      .then(isConnected => {
+        sendResponse({ isConnected });
+      })
+      .catch(error => {
+        console.error('Ollama connection check error:', error);
+        sendResponse({ error: error.message, isConnected: false });
+      });
+    return true;
+  }
+
+  if (request.type === 'OLLAMA_GET_MODEL_CAPABILITIES') {
+    handleGetModelCapabilities(request.modelName, request.hostUrl)
+      .then(capabilities => {
+        sendResponse({ capabilities });
+      })
+      .catch(error => {
+        console.error('Ollama model capabilities error:', error);
+        sendResponse({ error: error.message });
+      });
+    return true;
+  }
+
+  if (request.type === 'OLLAMA_CHAT_STREAM') {
+    handleChatStream(request.request, request.hostUrl, sender.tab?.id, request.requestId)
+      .catch(error => {
+        console.error('Ollama chat stream error:', error);
+        if (sender.tab?.id) {
+          chrome.tabs.sendMessage(sender.tab.id, {
+            type: 'OLLAMA_STREAM_ERROR',
+            requestId: request.requestId,
+            error: error.message,
+          });
+        }
+      });
+    // Immediately acknowledge receipt
+    sendResponse({ started: true });
+    return true;
+  }
+});
+
+/**
+ * Fetch available models from Ollama
+ */
+async function handleFetchModels(hostUrl) {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const response = await fetch(`${baseUrl}/api/tags`, {
+    method: 'GET',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  return data.models || [];
+}
+
+/**
+ * Check if Ollama service is available
+ */
+async function handleCheckConnection(hostUrl) {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    
+    const response = await fetch(`${baseUrl}/api/tags`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    
+    clearTimeout(timeoutId);
+    return response.ok;
+  } catch (error) {
+    console.error('Connection check failed:', error);
+    return false;
+  }
+}
+
+/**
+ * Get model capabilities
+ */
+async function handleGetModelCapabilities(modelName, hostUrl) {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const response = await fetch(`${baseUrl}/api/show`, {
+    method: 'POST',
+    body: JSON.stringify({ name: modelName }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch model details: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  const capabilities = data.capabilities || [];
+  const supportsImages = capabilities.includes('vision');
+  const supportsTools = capabilities.includes('tools') || 
+                       (data.template && data.template.includes('tools')) ||
+                       checkToolSupportByModelName(modelName);
+  const supportsThinking = capabilities.includes('thinking') || 
+                          checkThinkingSupportByModelName(modelName);
+
+  return { supportsImages, supportsTools, supportsThinking };
+}
+
+function checkToolSupportByModelName(modelName) {
+  const toolCapableModels = [
+    'llama3.1', 'llama3.2', 'llama3.3',
+    'qwen2', 'qwen2.5',
+    'mistral', 'mistral-nemo',
+    'command-r', 'command-r-plus',
+    'firefunction-v2',
+    'granite3',
+    'athene-v2',
+    'openthinker',
+    'smallthinker',
+    'phi4',
+    'nemotron',
+    'hermes3',
+    'gemma3', 'gemma4', 'gemm4',
+    'deepseek',
+    'glm4',
+    'mistral-large',
+    'codestral',
+  ];
+  
+  const lowerModelName = modelName.toLowerCase();
+  return toolCapableModels.some(model => lowerModelName.includes(model));
+}
+
+function checkThinkingSupportByModelName(modelName) {
+  const thinkingCapableModels = [
+    'deepseek-r1',
+    'qwen2.5-coder', 'qwq', 'qwq-32b',
+    'openthinker',
+    'smallthinker',
+    'thinking',
+  ];
+  
+  const lowerModelName = modelName.toLowerCase();
+  return thinkingCapableModels.some(model => lowerModelName.includes(model));
+}
+
+/**
+ * Handle chat streaming via background service worker
+ * Streams response chunks back to the content script via chrome.tabs.sendMessage
+ */
+async function handleChatStream(request, hostUrl, tabId, requestId) {
+  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const response = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    body: JSON.stringify({
+      ...request,
+      stream: true,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
+  }
+
+  if (!response.body) {
+    throw new Error('No response body');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+
+  try {
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        break;
+      }
+
+      buffer += decoder.decode(value, { stream: true });
+
+      // Process complete lines
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (line.trim()) {
+          try {
+            const parsed = JSON.parse(line);
+            // Send chunk to the tab
+            chrome.tabs.sendMessage(tabId, {
+              type: 'OLLAMA_STREAM_CHUNK',
+              requestId: requestId,
+              response: parsed,
+            });
+
+            if (parsed.done) {
+              // Send completion signal
+              chrome.tabs.sendMessage(tabId, {
+                type: 'OLLAMA_STREAM_COMPLETE',
+                requestId: requestId,
+              });
+              return;
+            }
+          } catch (e) {
+            console.error('Error parsing JSON:', e, line);
+          }
+        }
+      }
+    }
+
+    // Process any remaining buffer
+    if (buffer.trim()) {
+      try {
+        const parsed = JSON.parse(buffer);
+        chrome.tabs.sendMessage(tabId, {
+          type: 'OLLAMA_STREAM_CHUNK',
+          requestId: requestId,
+          response: parsed,
+        });
+      } catch (e) {
+        console.error('Error parsing final buffer:', e);
+      }
+    }
+    
+    // Send completion signal when stream ends naturally
+    chrome.tabs.sendMessage(tabId, {
+      type: 'OLLAMA_STREAM_COMPLETE',
+      requestId: requestId,
+    });
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 /**
  * Web Search Handler
