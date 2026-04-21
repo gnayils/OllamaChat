@@ -1,7 +1,8 @@
 // Remove Origin and Referer headers for Ollama requests to bypass 403 Forbidden
+// This rule applies to ANY IP address connecting to Ollama's port 11434 API
 chrome.runtime.onInstalled.addListener(() => {
   chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [1, 2],
+    removeRuleIds: [1, 2], // Clear old rules
     addRules: [
       {
         id: 1,
@@ -14,23 +15,9 @@ chrome.runtime.onInstalled.addListener(() => {
           ]
         },
         condition: {
-          urlFilter: "http://127.0.0.1:11434/*",
-          resourceTypes: ["xmlhttprequest"]
-        }
-      },
-      {
-        id: 2,
-        priority: 1,
-        action: {
-          type: "modifyHeaders",
-          requestHeaders: [
-            { header: "Origin", operation: "remove" },
-            { header: "Referer", operation: "remove" }
-          ]
-        },
-        condition: {
-          urlFilter: "http://localhost:11434/*",
-          resourceTypes: ["xmlhttprequest"]
+          // Matches ANY IP address connecting to Ollama's port and API path
+          urlFilter: ":11434/api/",
+          resourceTypes: ["xmlhttprequest", "other"]
         }
       }
     ]
