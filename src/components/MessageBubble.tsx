@@ -67,7 +67,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
           <div key={key} className="mb-4">
             <button
               onClick={() => toggleSection(key)}
-              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#0d0d0d] transition-colors cursor-pointer"
+              className={`flex items-center gap-2 text-sm font-medium transition-colors cursor-pointer
+                ${isStreaming ? 'text-[#0d0d0d] animate-pulse' : 'text-[#6e6e80] hover:text-[#0d0d0d]'}`}
             >
               <svg
                 className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -80,9 +81,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
               <span>
                 Thinking
               </span>
-              {isStreaming && (
-                <span className="inline-block w-2 h-2 bg-[#0d0d0d] rounded-full animate-pulse"></span>
-              )}
             </button>
             
             {isExpanded && (
@@ -98,12 +96,22 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
         const toolBlock = section.content;
         const key = `tool-calls-${toolBlock.round}`;
         const isExpanded = expandedSections.has(key);
+        // Check if any tool call is still in progress (has call but no result yet)
+        const isStreaming = toolBlock.entries.some((entry: any, idx: number, arr: any[]) => {
+          if (entry.type === 'call') {
+            // Check if there's a corresponding result entry after this call
+            const hasResult = arr.slice(idx).some((e: any) => e.type === 'result' && e.toolName === entry.toolName);
+            return !hasResult;
+          }
+          return false;
+        });
         
         return (
           <div key={key} className="mb-4">
             <button
               onClick={() => toggleSection(key)}
-              className="flex items-center gap-2 text-sm font-medium text-[#6e6e80] hover:text-[#0d0d0d] transition-colors cursor-pointer"
+              className={`flex items-center gap-2 text-sm font-medium transition-colors cursor-pointer
+                ${isStreaming ? 'text-[#0d0d0d] animate-pulse' : 'text-[#6e6e80] hover:text-[#0d0d0d]'}`}
             >
               <svg
                 className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -114,7 +122,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
               <span>
-                Tooling
+                Searching
               </span>
             </button>
             
