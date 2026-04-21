@@ -255,7 +255,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
       setIsLoading(false);
       abortControllerRef.current = null;
     }
-  }, [messages]);
+  }, [messages, hostUrl]);
 
   const clearMessages = useCallback(() => {
     setMessages([]);

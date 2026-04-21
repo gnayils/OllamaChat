@@ -1,6 +1,6 @@
 // Remove Origin and Referer headers for Ollama requests to bypass 403 Forbidden
-// This rule applies to ANY IP address connecting to Ollama's port 11434 API
-chrome.runtime.onInstalled.addListener(() => {
+// This rule applies to ANY IP address connecting to Ollama's API
+function setupOllamaRules() {
   chrome.declarativeNetRequest.updateDynamicRules({
     removeRuleIds: [1, 2], // Clear old rules
     addRules: [
@@ -15,20 +15,40 @@ chrome.runtime.onInstalled.addListener(() => {
           ]
         },
         condition: {
-          // Matches ANY IP address connecting to Ollama's port and API path
-          urlFilter: ":11434/api/",
+          // Matches any request to Ollama's API path regardless of host or port
+          urlFilter: "/api/",
           resourceTypes: ["xmlhttprequest", "other"]
         }
       }
     ]
-  });
-});
+  }).catch(err => console.error('Failed to setup Ollama rules:', err));
+}
+
+// Setup rules immediately when service worker starts
+setupOllamaRules();
+
+// Also setup on install/update
+chrome.runtime.onInstalled.addListener(setupOllamaRules);
+
+// And on browser startup
+chrome.runtime.onStartup.addListener(setupOllamaRules);
 
 chrome.action.onClicked.addListener((tab) => {
   chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });
 });
 
-const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
+const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
+
+/**
+ * Normalize URL by converting localhost to 127.0.0.1
+ * Chrome extensions can have DNS resolution issues with localhost
+ */
+function normalizeHostUrl(url) {
+  if (!url) return DEFAULT_OLLAMA_BASE_URL;
+  const normalized = url.replace(/localhost/i, '127.0.0.1');
+  console.log('[Background] Normalizing URL:', url, '->', normalized);
+  return normalized;
+}
 
 /**
  * Message Handler for Extension API Calls
@@ -105,7 +125,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
  * Fetch available models from Ollama
  */
 async function handleFetchModels(hostUrl) {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const baseUrl = normalizeHostUrl(hostUrl);
   const response = await fetch(`${baseUrl}/api/tags`, {
     method: 'GET',
   });
@@ -122,7 +142,7 @@ async function handleFetchModels(hostUrl) {
  * Check if Ollama service is available
  */
 async function handleCheckConnection(hostUrl) {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const baseUrl = normalizeHostUrl(hostUrl);
   
   try {
     const controller = new AbortController();
@@ -145,7 +165,7 @@ async function handleCheckConnection(hostUrl) {
  * Get model capabilities
  */
 async function handleGetModelCapabilities(modelName, hostUrl) {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
+  const baseUrl = normalizeHostUrl(hostUrl);
   const response = await fetch(`${baseUrl}/api/show`, {
     method: 'POST',
     body: JSON.stringify({ name: modelName }),
@@ -210,90 +230,109 @@ function checkThinkingSupportByModelName(modelName) {
  * Streams response chunks back to the content script via chrome.tabs.sendMessage
  */
 async function handleChatStream(request, hostUrl, tabId, requestId) {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
-  const response = await fetch(`${baseUrl}/api/chat`, {
-    method: 'POST',
-    body: JSON.stringify({
-      ...request,
-      stream: true,
-    }),
-  });
+  const baseUrl = normalizeHostUrl(hostUrl);
+  console.log('[Background] handleChatStream fetching from:', baseUrl);
+  
+  // Retry logic for first request after service worker wake-up
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        body: JSON.stringify({
+          ...request,
+          stream: true,
+        }),
+      });
 
-  if (!response.ok) {
-    throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
-  }
-
-  if (!response.body) {
-    throw new Error('No response body');
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-
-  try {
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-
-      if (done) {
-        break;
+      if (!response.ok) {
+        throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
       }
 
-      buffer += decoder.decode(value, { stream: true });
+      if (!response.body) {
+        throw new Error('No response body');
+      }
 
-      // Process complete lines
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
 
-      for (const line of lines) {
-        if (line.trim()) {
+      try {
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+
+          if (done) {
+            break;
+          }
+
+          buffer += decoder.decode(value, { stream: true });
+
+          // Process complete lines
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            if (line.trim()) {
+              try {
+                const parsed = JSON.parse(line);
+                // Send chunk to the tab
+                chrome.tabs.sendMessage(tabId, {
+                  type: 'OLLAMA_STREAM_CHUNK',
+                  requestId: requestId,
+                  response: parsed,
+                });
+
+                if (parsed.done) {
+                  // Send completion signal
+                  chrome.tabs.sendMessage(tabId, {
+                    type: 'OLLAMA_STREAM_COMPLETE',
+                    requestId: requestId,
+                  });
+                  return;
+                }
+              } catch (e) {
+                console.error('Error parsing JSON:', e, line);
+              }
+            }
+          }
+        }
+
+        // Process any remaining buffer
+        if (buffer.trim()) {
           try {
-            const parsed = JSON.parse(line);
-            // Send chunk to the tab
+            const parsed = JSON.parse(buffer);
             chrome.tabs.sendMessage(tabId, {
               type: 'OLLAMA_STREAM_CHUNK',
               requestId: requestId,
               response: parsed,
             });
-
-            if (parsed.done) {
-              // Send completion signal
-              chrome.tabs.sendMessage(tabId, {
-                type: 'OLLAMA_STREAM_COMPLETE',
-                requestId: requestId,
-              });
-              return;
-            }
           } catch (e) {
-            console.error('Error parsing JSON:', e, line);
+            console.error('Error parsing final buffer:', e);
           }
         }
-      }
-    }
-
-    // Process any remaining buffer
-    if (buffer.trim()) {
-      try {
-        const parsed = JSON.parse(buffer);
+        
+        // Send completion signal when stream ends naturally
         chrome.tabs.sendMessage(tabId, {
-          type: 'OLLAMA_STREAM_CHUNK',
+          type: 'OLLAMA_STREAM_COMPLETE',
           requestId: requestId,
-          response: parsed,
         });
-      } catch (e) {
-        console.error('Error parsing final buffer:', e);
+        return; // Success, exit function
+      } finally {
+        reader.releaseLock();
+      }
+    } catch (error) {
+      lastError = error;
+      console.log(`[Background] Chat attempt ${attempt + 1} failed:`, error.message);
+      if (attempt === 0) {
+        // Wait a bit before retry (service worker might need to warm up)
+        await new Promise(resolve => setTimeout(resolve, 100));
       }
     }
-    
-    // Send completion signal when stream ends naturally
-    chrome.tabs.sendMessage(tabId, {
-      type: 'OLLAMA_STREAM_COMPLETE',
-      requestId: requestId,
-    });
-  } finally {
-    reader.releaseLock();
   }
+  
+  // All retries failed
+  throw lastError;
 }
 
 /**
