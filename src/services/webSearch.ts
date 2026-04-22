@@ -3,10 +3,8 @@ import type { SearchResult } from '../types';
 
 // Web search configuration
 const SEARCH_CONFIG = {
-  // Primary: Bing search (user preference)
-  primaryEngine: 'bing' as const,
-  // Fallback: SearXNG instance (can be configured)
-  searxngUrl: 'https://search.brave.com/search', // Using Brave as fallback
+  // Search engine: DuckDuckGo (HTML scraping)
+  primaryEngine: 'duckduckgo' as const,
   // Maximum results to return
   maxResults: 5,
   // Request timeout in milliseconds
@@ -21,7 +19,7 @@ export async function performWebSearch(query: string, numResults?: number): Prom
   const maxResults = numResults ?? SEARCH_CONFIG.maxResults;
   
   try {
-    // Try primary search engine (Bing via background worker)
+    // Try search engine via background worker
     const results = await searchViaBackgroundWorker(query, maxResults);
     
     if (results.length > 0) {
@@ -29,7 +27,7 @@ export async function performWebSearch(query: string, numResults?: number): Prom
     }
     
     // Fallback to alternative search if primary fails
-    console.warn('Primary search returned no results, trying fallback...');
+    console.warn('Search returned no results, trying fallback...');
     return await searchViaFallback(query, maxResults);
   } catch (error) {
     console.error('Web search failed:', error);

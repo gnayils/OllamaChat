@@ -336,31 +336,14 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
 }
 
 /**
- * Web Search Handler
- * Performs web searches via background service worker to avoid CORS issues
+ * Perform web search using DuckDuckGo
  */
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.type === 'WEB_SEARCH') {
-    handleWebSearch(request.query, request.maxResults, request.engine)
-      .then(results => {
-        sendResponse({ results });
-      })
-      .catch(error => {
-        console.error('Web search error:', error);
-        sendResponse({ error: error.message });
-      });
-    return true; // Keep message channel open for async response
-  }
-});
-
-/**
- * Perform web search using Bing
- */
-async function handleWebSearch(query, maxResults = 5, engine = 'bing') {
+async function handleWebSearch(query, maxResults = 5, engine = 'duckduckgo') {
   try {
-    // Use Bing search via HTML scraping (since we don't have API key)
-    // This is a simplified implementation that fetches Bing search results
-    const searchUrl = `https://www.bing.com/search?q=${encodeURIComponent(query)}&count=${maxResults}`;
+    // Use DuckDuckGo HTML version (no JS required)
+    const searchUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
+    
+    console.log(`search url: ${searchUrl}`)
     
     const response = await fetch(searchUrl, {
       headers: {
@@ -375,76 +358,9 @@ async function handleWebSearch(query, maxResults = 5, engine = 'bing') {
     }
 
     const html = await response.text();
-    const results = parseBingResults(html, maxResults);
-    
-    if (results.length === 0) {
-      console.warn('No results found from Bing, trying alternative...');
-      return await searchViaDuckDuckGo(query, maxResults);
-    }
+    const results = parseDuckDuckGoResults(html, maxResults);
     
     return results;
-  } catch (error) {
-    console.error('Bing search failed:', error);
-    // Fallback to DuckDuckGo
-    return await searchViaDuckDuckGo(query, maxResults);
-  }
-}
-
-/**
- * Parse Bing search results from HTML
- */
-function parseBingResults(html, maxResults) {
-  const results = [];
-  
-  // Bing result selectors
-  const resultRegex = /<li class="b_algo"[^>]*>([\s\S]*?)<\/li>/g;
-  const titleRegex = /<h2[^>]*>(?:<a[^>]*>)?([^<]+)(?:<\/a>)?<\/h2>/i;
-  const urlRegex = /<cite[^>]*>([^<]+)<\/cite>/i;
-  const snippetRegex = /<p[^>]*>([\s\S]*?)<\/p>/i;
-  
-  let match;
-  let count = 0;
-  
-  while ((match = resultRegex.exec(html)) !== null && count < maxResults) {
-    const resultHtml = match[1];
-    
-    const titleMatch = resultHtml.match(titleRegex);
-    const urlMatch = resultHtml.match(urlRegex);
-    const snippetMatch = resultHtml.match(snippetRegex);
-    
-    if (titleMatch && urlMatch) {
-      results.push({
-        title: cleanHtmlText(titleMatch[1]),
-        url: cleanHtmlText(urlMatch[1]),
-        snippet: snippetMatch ? cleanHtmlText(snippetMatch[1]) : '',
-      });
-      count++;
-    }
-  }
-  
-  return results;
-}
-
-/**
- * Fallback search using DuckDuckGo HTML
- */
-async function searchViaDuckDuckGo(query, maxResults) {
-  try {
-    // DuckDuckGo HTML version (no JS required)
-    const searchUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-    
-    const response = await fetch(searchUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`DuckDuckGo search failed: ${response.status}`);
-    }
-
-    const html = await response.text();
-    return parseDuckDuckGoResults(html, maxResults);
   } catch (error) {
     console.error('DuckDuckGo search failed:', error);
     return [];
@@ -458,10 +374,11 @@ function parseDuckDuckGoResults(html, maxResults) {
   const results = [];
   
   // DuckDuckGo result selectors
-  const resultRegex = /<div class="result results_links[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/g;
+  const resultRegex = /<div class="result[^"]*"[^>]*>([\s\S]*?)<div class="clear"><\/div>/g;
   const titleRegex = /<a[^>]*class="result__a"[^>]*>([\s\S]*?)<\/a>/i;
-  const urlRegex = /<a[^>]*class="result__url"[^>]*href="([^"]+)"[^>]*>/i;
-  const snippetRegex = /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/i;
+  const urlRegex = /<a[^>]*class="result__url"[^>]*>([\s\S]*?)<\/a>/i;
+  // Snippet can be in <a> or other elements with result__snippet class
+  const snippetRegex = /class="result__snippet[^"]*"[^>]*>([\s\S]*?)<\/[^>]+>/i;
   
   let match;
   let count = 0;
@@ -474,15 +391,22 @@ function parseDuckDuckGoResults(html, maxResults) {
     const snippetMatch = resultHtml.match(snippetRegex);
     
     if (titleMatch) {
+      const title = cleanHtmlText(titleMatch[1]);
+      const url = urlMatch ? cleanHtmlText(urlMatch[1]) : '';
+      const snippet = snippetMatch ? cleanHtmlText(snippetMatch[1]) : '';
+      
+      console.log(`[Search] Parsed result ${count + 1}:`, { title, url, snippetLength: snippet.length });
+      
       results.push({
-        title: cleanHtmlText(titleMatch[1]),
-        url: urlMatch ? cleanHtmlText(urlMatch[1]) : '',
-        snippet: snippetMatch ? cleanHtmlText(snippetMatch[1]) : '',
+        title,
+        url,
+        snippet,
       });
       count++;
     }
   }
   
+  console.log(`[Search] Total results parsed: ${results.length}`);
   return results;
 }
 
