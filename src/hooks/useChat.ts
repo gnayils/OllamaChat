@@ -18,8 +18,12 @@ export function useChat(hostUrl?: string): UseChatReturn {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const isCancelledRef = useRef<boolean>(false);
 
   const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[]) => {
+    // Reset cancellation flag at the start of a new message
+    isCancelledRef.current = false;
+    
     if (!content.trim() || !model) {
       return;
     }
@@ -101,6 +105,11 @@ export function useChat(hostUrl?: string): UseChatReturn {
             toolCalls = response.message.tool_calls;
           }
 
+          // Check if cancelled
+          if (isCancelledRef.current) {
+            break;
+          }
+
           // Update assistant message with streaming content and thinking
           setMessages((prev) =>
             prev.map((msg) =>
@@ -141,6 +150,11 @@ export function useChat(hostUrl?: string): UseChatReturn {
           break;
         }
 
+        // Check if cancelled
+        if (isCancelledRef.current) {
+          break;
+        }
+
         // Check if model wants to call tools
         if (shouldContinueToolCalling(toolRound)) {
           console.log('Executing tool calls:', toolCalls);
@@ -175,6 +189,11 @@ export function useChat(hostUrl?: string): UseChatReturn {
           });
 
           // Update UI to show tool calls being made
+          // Skip if cancelled
+          if (isCancelledRef.current) {
+            break;
+          }
+          
           setMessages((prev) =>
             prev.map((msg) =>
               msg.id === assistantMessageId
@@ -227,18 +246,21 @@ export function useChat(hostUrl?: string): UseChatReturn {
       }
       
       // Update final message with all thinking blocks and tool progress
-      setMessages((prev) =>
-        prev.map((msg) =>
-          msg.id === assistantMessageId
-            ? { 
-                ...msg, 
-                content: msg.content,
-                thinkingBlocks: thinkingBlocks.length > 0 ? thinkingBlocks : undefined,
-                tool_progress: toolProgressBlocks.length > 0 ? toolProgressBlocks : undefined,
-              }
-            : msg
-        )
-      );
+      // Skip if cancelled
+      if (!isCancelledRef.current) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantMessageId
+              ? { 
+                  ...msg, 
+                  content: msg.content,
+                  thinkingBlocks: thinkingBlocks.length > 0 ? thinkingBlocks : undefined,
+                  tool_progress: toolProgressBlocks.length > 0 ? toolProgressBlocks : undefined,
+                }
+              : msg
+          )
+        );
+      }
     } catch (err) {
       const errorMessage = err instanceof Error 
         ? err.message 
@@ -258,8 +280,16 @@ export function useChat(hostUrl?: string): UseChatReturn {
   }, [messages, hostUrl]);
 
   const clearMessages = useCallback(() => {
+    // Set cancellation flag to stop ongoing streams
+    isCancelledRef.current = true;
+    
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
     setMessages([]);
     setError(null);
+    setIsLoading(false);
   }, []);
 
   return {

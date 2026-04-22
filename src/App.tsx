@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Header from './components/Header';
 import MessageList from './components/MessageList';
 import InputArea from './components/InputArea';
@@ -23,7 +23,7 @@ function App() {
     clearConnectionError,
   } = useHostConnection();
   
-  const { messages, isLoading: isChatLoading, error: chatError, sendMessage } = useChat(isConnected ? fullHostUrl : undefined);
+  const { messages, isLoading: isChatLoading, error: chatError, sendMessage, clearMessages } = useChat(isConnected ? fullHostUrl : undefined);
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
@@ -102,6 +102,10 @@ function App() {
     connect();
   };
 
+  const handleNewChat = useCallback(() => {
+    clearMessages();
+  }, [clearMessages]);
+
   return (
     <div className="w-screen h-screen flex flex-col bg-white">
       <Header
@@ -121,6 +125,8 @@ function App() {
         isConnected={isConnected}
         isConnecting={isConnecting}
         onConnect={handleConnect}
+        hasMessages={messages.length > 0}
+        onNewChat={handleNewChat}
       />
       
       <main className="flex-1 flex flex-col overflow-hidden">

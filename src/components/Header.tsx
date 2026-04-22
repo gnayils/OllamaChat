@@ -18,6 +18,8 @@ interface HeaderProps {
   isConnected: boolean;
   isConnecting: boolean;
   onConnect: () => void;
+  hasMessages: boolean;
+  onNewChat: () => void;
 }
 
 const Header: React.FC<HeaderProps> = ({ 
@@ -37,6 +39,8 @@ const Header: React.FC<HeaderProps> = ({
   isConnected,
   isConnecting,
   onConnect,
+  hasMessages,
+  onNewChat,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -62,6 +66,10 @@ const Header: React.FC<HeaderProps> = ({
     onConnect();
   };
 
+  const handleNewChatClick = () => {
+    onNewChat();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       onConnect();
@@ -69,7 +77,7 @@ const Header: React.FC<HeaderProps> = ({
   };
   return (
     <header className="w-full h-[60px] bg-[#fafafa] border-b border-[#e5e5e5] px-4 flex items-center justify-between sticky top-0 z-50">
-      {/* Left: Logo */}
+      {/* Left: Logo + New Chat Button */}
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 rounded-lg flex items-center justify-center">
           <svg className="w-8 h-8" viewBox="0 0 1024 1024" fill="currentColor">
@@ -77,6 +85,16 @@ const Header: React.FC<HeaderProps> = ({
           </svg>
         </div>
         <span className="text-lg font-semibold text-[#0d0d0d] tracking-tight">Ollama Chat</span>
+        <button
+          onClick={handleNewChatClick}
+          disabled={!hasMessages}
+          className="px-3 py-1.5 text-sm font-medium border rounded-md transition-all
+            bg-transparent text-[#0d0d0d] border-[#e5e5e5] hover:bg-gray-50 hover:border-[#d0d0d0]
+            disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-[#e5e5e5]"
+          title="Start a new chat"
+        >
+          New Chat
+        </button>
       </div>
       
       {/* Right: Thinking Toggle + Web Search Toggle + Model Selector */}
