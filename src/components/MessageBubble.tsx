@@ -131,12 +131,10 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 <div className="text-[13px] leading-relaxed font-mono whitespace-pre-wrap break-words text-[#6e6e80]">
                   {toolBlock.entries.map((entry: any, idx: number) => {
                     if (entry.type === 'call') {
+                      const query = entry.args?.query as string || '';
                       return (
                         <div key={idx} className="mb-2">
-                          <div className="pl-2 break-all">{JSON.stringify({
-                            tool: entry.toolName,
-                            ...entry.args
-                          }, null, 2)}</div>
+                          <div className="pl-2 break-all">Search : {query}</div>
                         </div>
                       );
                     } else if (entry.type === 'result') {
