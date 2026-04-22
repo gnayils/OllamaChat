@@ -170,7 +170,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
           <div
             className={`rounded-2xl px-5 py-3.5 ${
               isUser
-                ? 'bg-[#0d0d0d] text-white rounded-br-md shadow-md'
+                ? 'bg-[#f4f4f4] text-[#0d0d0d] rounded-br-md shadow-md'
                 : 'bg-transparent text-[#0d0d0d] rounded-bl-md'
             }`}
           >
