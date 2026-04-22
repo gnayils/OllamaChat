@@ -20,6 +20,13 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
     }
   }, [inputValue]);
 
+  // Auto-focus textarea when loading completes
+  useEffect(() => {
+    if (!isLoading && textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, [isLoading]);
+
   // Clear attached images when switching to a model that doesn't support images
   useEffect(() => {
     if (!supportsImages && attachedImages.length > 0) {
