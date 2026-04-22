@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import type { Message } from '../types';
 
 interface MessageBubbleProps {
@@ -195,8 +196,28 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 <p className="whitespace-pre-wrap mb-2">{message.content}</p>
               ) : (
                 <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
                   components={{
                     p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+                    table: ({ children }) => (
+                      <div className="overflow-x-auto my-4">
+                        <table className="border-collapse border border-[#d1d5db] min-w-full">
+                          {children}
+                        </table>
+                      </div>
+                    ),
+                    thead: ({ children }) => (
+                      <thead className="bg-[#f3f4f6]">{children}</thead>
+                    ),
+                    th: ({ children }) => (
+                      <th className="border border-[#d1d5db] px-4 py-2 text-left font-semibold">{children}</th>
+                    ),
+                    tr: ({ children }) => (
+                      <tr className="hover:bg-[#f9fafb]">{children}</tr>
+                    ),
+                    td: ({ children }) => (
+                      <td className="border border-[#d1d5db] px-4 py-2">{children}</td>
+                    ),
                     code: ({ children }) => (
                       <code className="bg-[rgba(0,0,0,0.06)] px-1.5 py-0.5 rounded-md text-sm font-mono inline-block">
                         {children}
