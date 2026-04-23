@@ -69,7 +69,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             <button
               onClick={() => toggleSection(key)}
               className={`flex items-center gap-2 text-sm font-medium transition-colors cursor-pointer
-                ${isStreaming ? 'text-[#0d0d0d] animate-pulse' : 'text-[#6e6e80] hover:text-[#0d0d0d]'}`}
+                ${isStreaming ? 'text-chat-accent animate-pulse' : 'text-chat-secondary hover:text-chat-accent'}`}
             >
               <svg
                 className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -85,8 +85,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             </button>
             
             {isExpanded && (
-              <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
-                <div className="text-[14px] leading-relaxed text-[#6e6e80] whitespace-pre-wrap">
+              <div className="mt-3 pl-4 border-l-2 border-chat-border ml-2">
+                <div className="text-[14px] leading-relaxed text-chat-secondary whitespace-pre-wrap">
                   {block.content}
                 </div>
               </div>
@@ -112,7 +112,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             <button
               onClick={() => toggleSection(key)}
               className={`flex items-center gap-2 text-sm font-medium transition-colors cursor-pointer
-                ${isStreaming ? 'text-[#0d0d0d] animate-pulse' : 'text-[#6e6e80] hover:text-[#0d0d0d]'}`}
+                ${isStreaming ? 'text-chat-accent animate-pulse' : 'text-chat-secondary hover:text-chat-accent'}`}
             >
               <svg
                 className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -128,8 +128,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             </button>
             
             {isExpanded && (
-              <div className="mt-3 pl-4 border-l-2 border-[#e5e5e5] ml-2">
-                <div className="text-[13px] leading-relaxed font-mono whitespace-pre-wrap break-words text-[#6e6e80]">
+              <div className="mt-3 pl-4 border-l-2 border-chat-border ml-2">
+                <div className="text-[13px] leading-relaxed font-mono whitespace-pre-wrap break-words text-chat-secondary">
                   {toolBlock.entries.map((entry: any, idx: number) => {
                     if (entry.type === 'call') {
                       const query = entry.args?.query as string || '';
@@ -169,8 +169,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
           <div
             className={`rounded-2xl px-5 py-3.5 ${
               isUser
-                ? 'bg-[#f4f4f4] text-[#0d0d0d] rounded-br-md shadow-md'
-                : 'bg-transparent text-[#0d0d0d] rounded-bl-md'
+                ? 'bg-chat-bg text-chat-accent rounded-br-md shadow-md'
+                : 'bg-transparent text-chat-accent rounded-bl-md'
             }`}
           >
             {/* Images for user messages */}
@@ -201,22 +201,22 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                     p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
                     table: ({ children }) => (
                       <div className="overflow-x-auto my-4">
-                        <table className="border-collapse border border-[#d1d5db] min-w-full">
+                        <table className="border-collapse border border-chat-border min-w-full">
                           {children}
                         </table>
                       </div>
                     ),
                     thead: ({ children }) => (
-                      <thead className="bg-[#f3f4f6]">{children}</thead>
+                      <thead className="bg-gray-100">{children}</thead>
                     ),
                     th: ({ children }) => (
-                      <th className="border border-[#d1d5db] px-4 py-2 text-left font-semibold">{children}</th>
+                      <th className="border border-chat-border px-4 py-2 text-left font-semibold">{children}</th>
                     ),
                     tr: ({ children }) => (
-                      <tr className="hover:bg-[#f9fafb]">{children}</tr>
+                      <tr className="hover:bg-gray-50">{children}</tr>
                     ),
                     td: ({ children }) => (
-                      <td className="border border-[#d1d5db] px-4 py-2">{children}</td>
+                      <td className="border border-chat-border px-4 py-2">{children}</td>
                     ),
                     code: ({ children }) => (
                       <code className="bg-[rgba(0,0,0,0.06)] px-1.5 py-0.5 rounded-md text-sm font-mono inline-block">
@@ -224,7 +224,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                       </code>
                     ),
                     pre: ({ children }) => (
-                      <pre className="bg-[#f7f7f8] p-4 rounded-xl my-3 overflow-x-auto border border-[rgba(0,0,0,0.05)]">
+                      <pre className="bg-gray-50 p-4 rounded-xl my-3 overflow-x-auto border border-black/5">
                         {children}
                       </pre>
                     ),

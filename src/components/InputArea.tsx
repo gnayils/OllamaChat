@@ -118,8 +118,8 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isLoading}
                 className="ml-3 mb-3 p-2 rounded-xl
-                           bg-transparent text-[#6e6e80]
-                           hover:bg-gray-100 hover:text-[#0d0d0d]
+                           bg-transparent text-chat-secondary
+                           hover:bg-gray-100 hover:text-chat-accent
                            disabled:opacity-30 disabled:cursor-not-allowed
                            transition-all duration-200"
                 title="Upload image"
@@ -138,8 +138,8 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
               placeholder={hasModel ? (supportsImages ? "Send a message or upload an image..." : "Send a message...") : "No model available..."}
               disabled={isLoading || !hasModel}
               rows={1}
-              className="flex-1 py-4 pr-14 bg-transparent text-[15px] text-[#0d0d0d] 
-                         placeholder-[#6e6e80]
+              className="flex-1 py-4 pr-14 bg-transparent text-[15px] text-chat-accent 
+                         placeholder-chat-secondary
                          focus:outline-none
                          disabled:opacity-50 disabled:cursor-not-allowed
                          resize-none min-h-[56px] max-h-[200px]
@@ -152,9 +152,9 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
               onClick={handleSend}
               disabled={(!inputValue.trim() && attachedImages.length === 0) || isLoading}
               className="absolute right-3 bottom-3 p-2 rounded-xl
-                         bg-[#0d0d0d] text-white
+                         bg-chat-accent text-white
                          hover:bg-[#1a1a1a] 
-                         disabled:opacity-30 disabled:hover:bg-[#0d0d0d] disabled:cursor-not-allowed
+                         disabled:opacity-30 disabled:hover:bg-chat-accent disabled:cursor-not-allowed
                          transition-all duration-200 
                          shadow-sm hover:shadow-md"
             >
@@ -200,7 +200,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
         </div>
         
         {/* Footer hint */}
-        <p className="text-xs text-[#6e6e80] text-center mt-3">
+        <p className="text-xs text-chat-secondary text-center mt-3">
           Ollama Chat can make mistakes. Consider checking important information.
         </p>
       </div>
