@@ -8,18 +8,12 @@ export default defineConfig({
     react(),
     webExtension({
       manifest: 'public/manifest.json',
+      additionalInputs: ['index.html'],
     }),
   ],
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
     'process.env': JSON.stringify({}),
   },
-  build: {
-    outDir: 'dist',
-    rollupOptions: {
-      input: {
-        index: 'index.html',
-      },
-    },
-  },
+  base: './',
 })
