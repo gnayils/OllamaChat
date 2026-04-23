@@ -81,12 +81,6 @@ export interface OllamaModel {
   };
 }
 
-export interface ChatState {
-  messages: Message[];
-  isLoading: boolean;
-  error: string | null;
-}
-
 export interface ModelCapabilities {
   supportsImages: boolean;
   supportsTools: boolean;

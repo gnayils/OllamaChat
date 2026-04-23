@@ -363,7 +363,7 @@ async function handleWebSearch(query, maxResults = 5, engine = 'duckduckgo') {
     return results;
   } catch (error) {
     console.error('DuckDuckGo search failed:', error);
-    return [];
+    throw new Error(`Web search failed: ${error.message}. DuckDuckGo may be blocking automated requests. Please try again later or use a different search query.`);
   }
 }
 

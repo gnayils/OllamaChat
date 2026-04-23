@@ -1,6 +1,3 @@
-// Ollama API Base URL - can be overridden by passing hostUrl parameter
-const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
-
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'system' | 'tool';
   content: string;
@@ -136,28 +133,7 @@ export async function* chatStream(
   }
 }
 
-/**
- * Send chat message to Ollama without streaming
- */
-export async function chat(request: ChatRequest, hostUrl?: string): Promise<ChatResponse> {
-  const baseUrl = hostUrl || DEFAULT_OLLAMA_BASE_URL;
-  const response = await fetch(`${baseUrl}/api/chat`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      ...request,
-      stream: false,
-    }),
-  });
 
-  if (!response.ok) {
-    throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
-  }
-
-  return await response.json();
-}
 
 /**
  * Check if Ollama service is available

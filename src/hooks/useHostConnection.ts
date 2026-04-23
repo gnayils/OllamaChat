@@ -10,8 +10,6 @@ interface UseHostConnectionReturn {
   isConnecting: boolean;
   connectionError: string | null;
   models: OllamaModel[];
-  isLoadingModels: boolean;
-  modelsError: string | null;
   connect: () => Promise<void>;
   clearConnectionError: () => void;
 }
@@ -24,8 +22,6 @@ export function useHostConnection(): UseHostConnectionReturn {
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [models, setModels] = useState<OllamaModel[]>([]);
-  const [isLoadingModels, setIsLoadingModels] = useState<boolean>(false);
-  const modelsError: string | null = null;
 
   const handleSetHostUrl = (url: string) => {
     setHostUrl(url);
@@ -54,7 +50,6 @@ export function useHostConnection(): UseHostConnectionReturn {
     try {
       setIsConnecting(true);
       setConnectionError(null);
-      setIsLoadingModels(true);
 
       const isConnected = await checkOllamaConnection(finalUrl);
       
@@ -80,7 +75,6 @@ export function useHostConnection(): UseHostConnectionReturn {
       console.error('Connection error:', err);
     } finally {
       setIsConnecting(false);
-      setIsLoadingModels(false);
     }
   };
 
@@ -96,8 +90,6 @@ export function useHostConnection(): UseHostConnectionReturn {
     isConnecting,
     connectionError,
     models,
-    isLoadingModels,
-    modelsError,
     connect,
     clearConnectionError,
   };

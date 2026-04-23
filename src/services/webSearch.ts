@@ -19,16 +19,7 @@ export async function performWebSearch(query: string, numResults?: number): Prom
   const maxResults = numResults ?? SEARCH_CONFIG.maxResults;
   
   try {
-    // Try search engine via background worker
-    const results = await searchViaBackgroundWorker(query, maxResults);
-    
-    if (results.length > 0) {
-      return results;
-    }
-    
-    // Fallback to alternative search if primary fails
-    console.warn('Search returned no results, trying fallback...');
-    return await searchViaFallback(query, maxResults);
+    return await searchViaBackgroundWorker(query, maxResults);
   } catch (error) {
     console.error('Web search failed:', error);
     throw new Error(`Web search failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -80,20 +71,7 @@ async function searchViaBackgroundWorker(query: string, maxResults: number): Pro
   });
 }
 
-/**
- * Fallback search using alternative methods
- * Note: This is a simplified fallback that may not work due to CORS
- */
-async function searchViaFallback(_query: string, _maxResults: number): Promise<SearchResult[]> {
-  // In a real implementation, this could use:
-  // 1. A different search API
-  // 2. A proxy server
-  // 3. Cached results
-  
-  // For now, return empty results to indicate fallback also failed
-  console.warn('Fallback search not implemented');
-  return [];
-}
+
 
 /**
  * Format search results into a text format suitable for LLM consumption
