@@ -107,13 +107,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handleChatStream(request.request, request.hostUrl, sender.tab?.id, request.requestId)
       .catch(error => {
         console.error('Ollama chat stream error:', error);
-        if (sender.tab?.id) {
-          chrome.tabs.sendMessage(sender.tab.id, {
-            type: 'OLLAMA_STREAM_ERROR',
-            requestId: request.requestId,
-            error: error.message,
-          });
-        }
+        chrome.runtime.sendMessage({
+          type: 'OLLAMA_STREAM_ERROR',
+          requestId: request.requestId,
+          error: error.message,
+        }).catch(err => {
+          console.error('Failed to send final error:', err);
+        });
       });
     // Immediately acknowledge receipt
     sendResponse({ started: true });
@@ -162,7 +162,8 @@ async function handleCheckConnection(hostUrl) {
 }
 
 /**
- * Get model capabilities
+ * Get model capabilities using Ollama API
+ * Uses the /api/show endpoint to determine actual model capabilities
  */
 async function handleGetModelCapabilities(modelName, hostUrl) {
   const baseUrl = normalizeHostUrl(hostUrl);
@@ -176,53 +177,16 @@ async function handleGetModelCapabilities(modelName, hostUrl) {
   }
 
   const data = await response.json();
+  
+  // Get capabilities from Ollama API response
   const capabilities = data.capabilities || [];
   const supportsImages = capabilities.includes('vision');
-  const supportsTools = capabilities.includes('tools') || 
-                       (data.template && data.template.includes('tools')) ||
-                       checkToolSupportByModelName(modelName);
-  const supportsThinking = capabilities.includes('thinking') || 
-                          checkThinkingSupportByModelName(modelName);
+  const supportsTools = capabilities.includes('tools');
+  const supportsThinking = capabilities.includes('thinking');
+
+  console.log(`[Background] Model capabilities for ${modelName}:`, { supportsImages, supportsTools, supportsThinking });
 
   return { supportsImages, supportsTools, supportsThinking };
-}
-
-function checkToolSupportByModelName(modelName) {
-  const toolCapableModels = [
-    'llama3.1', 'llama3.2', 'llama3.3',
-    'qwen2', 'qwen2.5',
-    'mistral', 'mistral-nemo',
-    'command-r', 'command-r-plus',
-    'firefunction-v2',
-    'granite3',
-    'athene-v2',
-    'openthinker',
-    'smallthinker',
-    'phi4',
-    'nemotron',
-    'hermes3',
-    'gemma3', 'gemma4', 'gemm4',
-    'deepseek',
-    'glm4',
-    'mistral-large',
-    'codestral',
-  ];
-  
-  const lowerModelName = modelName.toLowerCase();
-  return toolCapableModels.some(model => lowerModelName.includes(model));
-}
-
-function checkThinkingSupportByModelName(modelName) {
-  const thinkingCapableModels = [
-    'deepseek-r1',
-    'qwen2.5-coder', 'qwq', 'qwq-32b',
-    'openthinker',
-    'smallthinker',
-    'thinking',
-  ];
-  
-  const lowerModelName = modelName.toLowerCase();
-  return thinkingCapableModels.some(model => lowerModelName.includes(model));
 }
 
 /**
@@ -235,7 +199,15 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
   
   // Retry logic for first request after service worker wake-up
   let lastError;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const timeoutDuration = 60000; // Timeout in milliseconds
+  for (let attempt = 0; attempt < 1; attempt++) {
+    // Create abort controller with extended timeout for model loading
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      console.log(`[Background] Chat request timeout after ${timeoutDuration / 1000}s`);
+      controller.abort();
+    }, timeoutDuration);
+    
     try {
       const response = await fetch(`${baseUrl}/api/chat`, {
         method: 'POST',
@@ -243,10 +215,25 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
           ...request,
           stream: true,
         }),
+        signal: controller.signal,
       });
+      
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
-        throw new Error(`Chat request failed: ${response.status} ${response.statusText}`);
+        const errorText = `${response.status} ${response.statusText}`;
+        console.error('[Background] Chat request failed:', errorText);
+        
+        // Send error to content script
+        chrome.runtime.sendMessage({
+          type: 'OLLAMA_STREAM_ERROR',
+          requestId: requestId,
+          error: `Ollama server error: ${errorText}`,
+        }).catch(err => {
+          console.error('[Background] Failed to send error message:', err);
+        });
+        
+        throw new Error(`Chat request failed: ${errorText}`);
       }
 
       if (!response.body) {
@@ -276,18 +263,25 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
             if (line.trim()) {
               try {
                 const parsed = JSON.parse(line);
-                // Send chunk to the tab
-                chrome.tabs.sendMessage(tabId, {
+                // Send chunk to the content script
+                chrome.runtime.sendMessage({
                   type: 'OLLAMA_STREAM_CHUNK',
                   requestId: requestId,
                   response: parsed,
+                }).catch(err => {
+                  // Tab might be closed, ignore errors
+                  if (!err.message.includes('could not establish connection')) {
+                    console.error('Error sending chunk:', err);
+                  }
                 });
 
                 if (parsed.done) {
                   // Send completion signal
-                  chrome.tabs.sendMessage(tabId, {
+                  chrome.runtime.sendMessage({
                     type: 'OLLAMA_STREAM_COMPLETE',
                     requestId: requestId,
+                  }).catch(err => {
+                    console.error('Error sending completion signal:', err);
                   });
                   return;
                 }
@@ -302,10 +296,12 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
         if (buffer.trim()) {
           try {
             const parsed = JSON.parse(buffer);
-            chrome.tabs.sendMessage(tabId, {
+            chrome.runtime.sendMessage({
               type: 'OLLAMA_STREAM_CHUNK',
               requestId: requestId,
               response: parsed,
+            }).catch(err => {
+              console.error('Error sending final chunk:', err);
             });
           } catch (e) {
             console.error('Error parsing final buffer:', e);
@@ -313,17 +309,36 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
         }
         
         // Send completion signal when stream ends naturally
-        chrome.tabs.sendMessage(tabId, {
+        chrome.runtime.sendMessage({
           type: 'OLLAMA_STREAM_COMPLETE',
           requestId: requestId,
+        }).catch(err => {
+          console.error('Error sending completion signal:', err);
         });
         return; // Success, exit function
       } finally {
         reader.releaseLock();
       }
     } catch (error) {
+      clearTimeout(timeoutId);
       lastError = error;
       console.log(`[Background] Chat attempt ${attempt + 1} failed:`, error.message);
+      
+      // Check if this was a timeout (AbortError from our timeout controller)
+      const isTimeout = error.name === 'AbortError';
+      const errorMessage = isTimeout 
+        ? `Request timed out after ${timeoutDuration / 1000}s while waiting for Ollama` 
+        : error.message || 'Chat request failed';
+      
+      // Send error to content script immediately
+      chrome.runtime.sendMessage({
+        type: 'OLLAMA_STREAM_ERROR',
+        requestId: requestId,
+        error: errorMessage,
+      }).catch(err => {
+        console.error('[Background] Failed to send error message:', err);
+      });
+      
       if (attempt === 0) {
         // Wait a bit before retry (service worker might need to warm up)
         await new Promise(resolve => setTimeout(resolve, 100));
@@ -331,7 +346,23 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
     }
   }
   
-  // All retries failed
+  // All retries failed - send final error
+  if (lastError) {
+    // Check if this was a timeout
+    const isTimeout = lastError.name === 'AbortError';
+    const errorMessage = isTimeout 
+      ? `Request timed out after ${timeoutDuration / 1000}s while waiting for Ollama` 
+      : lastError.message || 'Chat request failed after retries';
+    
+    chrome.runtime.sendMessage({
+      type: 'OLLAMA_STREAM_ERROR',
+      requestId: requestId,
+      error: errorMessage,
+    }).catch(err => {
+      console.error('[Background] Failed to send final error message:', err);
+    });
+  }
+  
   throw lastError;
 }
 

@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     webExtension({
       manifest: 'public/manifest.json',
-      additionalInputs: ['index.html', 'public/background.js'],
+      additionalInputs: ['index.html'],
     }),
   ],
   define: {

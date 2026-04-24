@@ -71,7 +71,7 @@ export async function* chatStream(
       }
     } else if (message.type === 'OLLAMA_STREAM_ERROR') {
       error = new Error(message.error);
-      isComplete = true;
+      // Don't set isComplete here - let the loop throw the error on next iteration
     } else if (message.type === 'OLLAMA_STREAM_COMPLETE') {
       isComplete = true;
     }
@@ -92,6 +92,11 @@ export async function* chatStream(
   try {
     // Poll for chunks until complete
     while (!isComplete) {
+      // Check for error first before waiting for chunks
+      if (error) {
+        throw error;
+      }
+      
       if (chunkQueue.length > 0) {
         const chunk = chunkQueue.shift()!;
         // Skip done marker
@@ -106,8 +111,6 @@ export async function* chatStream(
         }
         yieldedChunks.add(chunkId);
         yield chatChunk;
-      } else if (error) {
-        throw error;
       } else {
         // Wait a bit before checking again
         await new Promise(resolve => setTimeout(resolve, 10));
@@ -126,6 +129,11 @@ export async function* chatStream(
         yieldedChunks.add(chunkId);
         yield chatChunk;
       }
+    }
+    
+    // If an error was received after the loop exited, throw it now
+    if (error) {
+      throw error;
     }
   } finally {
     // Clean up listener
