@@ -162,7 +162,8 @@ async function handleCheckConnection(hostUrl) {
 }
 
 /**
- * Get model capabilities
+ * Get model capabilities using Ollama API
+ * Uses the /api/show endpoint to determine actual model capabilities
  */
 async function handleGetModelCapabilities(modelName, hostUrl) {
   const baseUrl = normalizeHostUrl(hostUrl);
@@ -176,54 +177,19 @@ async function handleGetModelCapabilities(modelName, hostUrl) {
   }
 
   const data = await response.json();
+  
+  // Get capabilities from Ollama API response
   const capabilities = data.capabilities || [];
   const supportsImages = capabilities.includes('vision');
-  const supportsTools = capabilities.includes('tools') || 
-                       (data.template && data.template.includes('tools')) ||
-                       checkToolSupportByModelName(modelName);
-  const supportsThinking = capabilities.includes('thinking') || 
-                          checkThinkingSupportByModelName(modelName);
+  const supportsTools = capabilities.includes('tools');
+  const supportsThinking = capabilities.includes('thinking');
+
+  console.log(`[Background] Model capabilities for ${modelName}:`, { supportsImages, supportsTools, supportsThinking });
 
   return { supportsImages, supportsTools, supportsThinking };
 }
 
-function checkToolSupportByModelName(modelName) {
-  const toolCapableModels = [
-    'llama3.1', 'llama3.2', 'llama3.3',
-    'qwen2', 'qwen2.5',
-    'mistral', 'mistral-nemo',
-    'command-r', 'command-r-plus',
-    'firefunction-v2',
-    'granite3',
-    'athene-v2',
-    'openthinker',
-    'smallthinker',
-    'phi4',
-    'nemotron',
-    'hermes3',
-    'gemma3', 'gemma4', 'gemm4',
-    'deepseek',
-    'glm4',
-    'mistral-large',
-    'codestral',
-  ];
-  
-  const lowerModelName = modelName.toLowerCase();
-  return toolCapableModels.some(model => lowerModelName.includes(model));
-}
 
-function checkThinkingSupportByModelName(modelName) {
-  const thinkingCapableModels = [
-    'deepseek-r1',
-    'qwen2.5-coder', 'qwq', 'qwq-32b',
-    'openthinker',
-    'smallthinker',
-    'thinking',
-  ];
-  
-  const lowerModelName = modelName.toLowerCase();
-  return thinkingCapableModels.some(model => lowerModelName.includes(model));
-}
 
 /**
  * Handle chat streaming via background service worker
