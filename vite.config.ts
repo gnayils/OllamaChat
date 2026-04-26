@@ -9,6 +9,7 @@ export default defineConfig({
     webExtension({
       manifest: 'public/manifest.json',
       additionalInputs: ['index.html'],
+      skipManifestValidation: true,
     }),
   ],
   define: {
