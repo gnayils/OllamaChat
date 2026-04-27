@@ -142,7 +142,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                       return (
                         <div key={idx} className="mb-2">
                           {entry.error ? (
-                            <div className="pl-2 text-red-600 break-words">Error: {entry.error}</div>
+                            <div className="pl-2 text-red-600 dark:text-red-400 break-words">Error: {entry.error}</div>
                           ) : (
                             <div className="pl-2 break-words">{entry.result}</div>
                           )}
@@ -181,7 +181,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                     key={index}
                     src={`data:image/jpeg;base64,${img}`}
                     alt={`Uploaded image ${index + 1}`}
-                    className="max-w-[200px] max-h-[200px] rounded-lg object-cover border-2 border-white/30"
+                    className="max-w-[200px] max-h-[200px] rounded-lg object-cover border-2 border-white/30 dark:border-gray-700"
                   />
                 ))}
               </div>
@@ -207,24 +207,24 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                       </div>
                     ),
                     thead: ({ children }) => (
-                      <thead className="bg-gray-100">{children}</thead>
+                      <thead className="bg-gray-100 dark:bg-gray-700">{children}</thead>
                     ),
                     th: ({ children }) => (
                       <th className="border border-chat-border px-4 py-2 text-left font-semibold">{children}</th>
                     ),
                     tr: ({ children }) => (
-                      <tr className="hover:bg-gray-50">{children}</tr>
+                      <tr className="hover:bg-gray-50 dark:hover:bg-gray-800">{children}</tr>
                     ),
                     td: ({ children }) => (
                       <td className="border border-chat-border px-4 py-2">{children}</td>
                     ),
                     code: ({ children }) => (
-                      <code className="bg-[rgba(0,0,0,0.06)] px-1.5 py-0.5 rounded-md text-sm font-mono inline-block">
+                      <code className="bg-black/[0.06] dark:bg-white/[0.1] px-1.5 py-0.5 rounded-md text-sm font-mono inline-block">
                         {children}
                       </code>
                     ),
                     pre: ({ children }) => (
-                      <pre className="bg-gray-50 p-4 rounded-xl my-3 overflow-x-auto border border-black/5">
+                      <pre className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl my-3 overflow-x-auto border border-black/5 dark:border-white/10">
                         {children}
                       </pre>
                     ),

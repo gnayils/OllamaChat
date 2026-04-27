@@ -89,7 +89,7 @@ const Header: React.FC<HeaderProps> = ({
           onClick={handleNewChatClick}
           disabled={!hasMessages}
           className="px-3 py-1.5 text-sm font-medium border rounded-md transition-all
-            bg-transparent text-chat-accent border-chat-border hover:bg-gray-50 hover:border-[#d0d0d0]
+            bg-transparent text-chat-accent border-chat-border hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600
             disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-chat-border"
           title="Start a new chat"
         >
@@ -106,8 +106,8 @@ const Header: React.FC<HeaderProps> = ({
               onClick={() => onThinkingToggle(!thinkingEnabled)}
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
                 ${thinkingEnabled 
-                  ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90' 
-                  : 'bg-transparent text-chat-accent border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
+                  ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90 dark:bg-[#38393B] dark:border-[#38393B]'
+                  : 'bg-transparent text-chat-accent border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#38393B] hover:border-gray-400 dark:hover:border-gray-500'
                 }`}
             >
               Thinking
@@ -122,8 +122,8 @@ const Header: React.FC<HeaderProps> = ({
               onClick={() => onWebSearchToggle(!webSearchEnabled)}
               className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md flex items-center gap-1.5
                 ${webSearchEnabled 
-                  ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90' 
-                  : 'bg-transparent text-chat-accent border-[#d1d5db] hover:bg-gray-50 hover:border-[#9ca3af]'
+                  ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90 dark:bg-[#38393B] dark:border-[#38393B]'
+                  : 'bg-transparent text-chat-accent border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#38393B] hover:border-gray-400 dark:hover:border-gray-500'
                 }`}
               title="Enable web search to get up-to-date information"
             >
@@ -138,7 +138,7 @@ const Header: React.FC<HeaderProps> = ({
             onClick={() => !isLoading && setIsOpen(!isOpen)}
             disabled={isLoading}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-transparent border border-chat-border rounded-lg text-sm font-medium text-chat-accent
-                       hover:border-[#d0d0d0] hover:bg-white/50 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                       hover:border-gray-300 dark:hover:border-gray-600 hover:bg-white/50 dark:hover:bg-gray-800/50 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="max-w-min truncate">
               {isLoading ? 'Loading...' : selectedModel || 'Select model'}
@@ -155,7 +155,7 @@ const Header: React.FC<HeaderProps> = ({
           
           {/* Dropdown Menu */}
           {isOpen && models.length > 0 && (
-            <div className="absolute right-0 top-full mt-1 min-w-max max-w-min bg-white border border-chat-border rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
+            <div className="absolute right-0 top-full mt-1 min-w-max max-w-min bg-chat-bg border border-chat-border rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
               <div className="max-h-60 overflow-y-auto py-1">
                 {isLoading ? (
                   <div className="px-3 py-2 text-sm text-chat-secondary">Loading models...</div>
@@ -166,8 +166,8 @@ const Header: React.FC<HeaderProps> = ({
                       onClick={() => handleSelect(model.name)}
                       className={`block w-full text-left px-3 py-2 text-sm transition-colors ${
                         selectedModel === model.name
-                          ? 'bg-chat-accent text-white'
-                          : 'text-chat-accent hover:bg-gray-50'
+                          ? 'bg-chat-accent text-white dark:bg-[#38393B]'
+                          : 'text-chat-accent hover:bg-gray-50 dark:hover:bg-[#38393B]'
                       }`}
                     >
                       {model.name}
@@ -188,15 +188,15 @@ const Header: React.FC<HeaderProps> = ({
             onKeyDown={handleKeyDown}
             placeholder="localhost:11434"
             className="w-48 px-2 py-1.5 text-sm border border-chat-border rounded-lg bg-transparent text-chat-accent
-                       placeholder:text-[#9ca3af] focus:outline-none focus:border-chat-accent transition-all"
+                       placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-chat-accent transition-all"
           />
           <button
             onClick={handleConnectClick}
             disabled={isConnecting}
             className={`px-3 py-1.5 text-sm font-medium border rounded-md transition-all
               ${isConnected
-                ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90'
-                : 'bg-transparent text-chat-accent border-chat-border hover:bg-gray-50 hover:border-[#d0d0d0]'
+                ? 'bg-chat-accent text-white border-chat-accent hover:opacity-90 dark:bg-[#38393B] dark:border-[#38393B]'
+                : 'bg-transparent text-chat-accent border-chat-border hover:bg-gray-50 dark:hover:bg-[#38393B] hover:border-gray-300 dark:hover:border-gray-600'
               } disabled:opacity-50 disabled:cursor-not-allowed`}
             title={isConnected ? 'Connected' : 'Connect to Ollama'}
           >

@@ -83,10 +83,10 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
   };
 
   return (
-    <div className="w-full bg-gradient-to-t from-white via-white to-transparent px-4 py-4 pt-8">
+    <div className="w-full bg-gradient-to-t from-white via-white to-transparent dark:from-[#202124] dark:via-[#202124] dark:to-transparent px-4 py-4 pt-8">
       <div className="max-w-4xl mx-auto">
-        <div className="relative bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.08)] 
-                         hover:shadow-[0_2px_12px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.12)] 
+        <div className="relative bg-white dark:bg-[#292A2D] rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),0_0_0_1px_rgba(255,255,255,0.08)]
+                         hover:shadow-[0_2px_12px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_2px_12px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.12)]
                          transition-all duration-200">
           {/* Attached images preview */}
           {attachedImages.length > 0 && (
@@ -96,7 +96,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                   <img 
                     src={`data:image/jpeg;base64,${img.base64}`} 
                     alt={img.name}
-                    className="w-16 h-16 object-cover rounded-lg border border-gray-200"
+                    className="w-16 h-16 object-cover rounded-lg border border-gray-200 dark:border-gray-600"
                   />
                   <button
                     onClick={() => removeImage(index)}
@@ -119,7 +119,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                 disabled={isLoading}
                 className="ml-3 mb-3 p-2 rounded-xl
                            bg-transparent text-chat-secondary
-                           hover:bg-gray-100 hover:text-chat-accent
+                           hover:bg-gray-100 dark:hover:bg-[#38393B] hover:text-chat-accent
                            disabled:opacity-30 disabled:cursor-not-allowed
                            transition-all duration-200"
                 title="Upload image"
@@ -153,7 +153,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
               disabled={(!inputValue.trim() && attachedImages.length === 0) || isLoading}
               className="absolute right-3 bottom-3 p-2 rounded-xl
                          bg-chat-accent text-white
-                         hover:bg-[#1a1a1a] 
+                         hover:bg-[#1a1a1a] dark:bg-[#38393B] dark:hover:bg-[#4a4b4d] 
                          disabled:opacity-30 disabled:hover:bg-chat-accent disabled:cursor-not-allowed
                          transition-all duration-200 
                          shadow-sm hover:shadow-md"
