@@ -1,21 +1,54 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import MessageBubble from './MessageBubble';
 import type { Message } from '../types';
 
 interface MessageListProps {
   messages: Message[];
+  isLoading?: boolean;
 }
 
-const MessageList: React.FC<MessageListProps> = ({ messages }) => {
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+const BOTTOM_THRESHOLD = 100;
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isAtBottomRef = useRef(true);
+  const [showScrollButton, setShowScrollButton] = useState(false);
+
+  const checkIsAtBottom = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
+    isAtBottomRef.current = atBottom;
+    setShowScrollButton(!atBottom && !!isLoading);
+  }, [isLoading]);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
+    messagesEndRef.current?.scrollIntoView({ behavior });
+  }, []);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    const el = containerRef.current;
+    if (!el) return;
+    const handleScroll = () => checkIsAtBottom();
+    el.addEventListener('scroll', handleScroll);
+    return () => el.removeEventListener('scroll', handleScroll);
+  }, [checkIsAtBottom]);
+
+  useEffect(() => {
+    if (isAtBottomRef.current) {
+      scrollToBottom('auto');
+    }
+    requestAnimationFrame(() => {
+      checkIsAtBottom();
+    });
+  }, [messages, scrollToBottom, checkIsAtBottom]);
+
+  const handleScrollToBottom = () => {
+    isAtBottomRef.current = true;
+    setShowScrollButton(false);
+    scrollToBottom('smooth');
+  };
 
   if (messages.length === 0) {
     return (
@@ -36,13 +69,28 @@ const MessageList: React.FC<MessageListProps> = ({ messages }) => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto py-6">
+    <div ref={containerRef} className="flex-1 overflow-y-auto py-6 relative">
       <div className="max-w-4xl mx-auto px-6 space-y-2">
         {messages.map((message) => (
           <MessageBubble key={message.id} message={message} />
         ))}
         <div ref={messagesEndRef} />
       </div>
+
+      {showScrollButton && (
+        <div className="sticky bottom-4 flex justify-center pointer-events-none">
+          <button
+            onClick={handleScrollToBottom}
+            className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 bg-surface-active text-text-on-active rounded-full shadow-card hover:bg-accent-hover transition-colors text-sm font-medium"
+            aria-label="Scroll to bottom"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+            <span>New message</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

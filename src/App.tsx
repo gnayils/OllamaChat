@@ -150,7 +150,7 @@ function App() {
           </div>
         )}
         
-        <MessageList messages={messages} />
+        <MessageList messages={messages} isLoading={isChatLoading} />
         <InputArea 
           onSendMessage={handleSendMessage} 
           isLoading={isChatLoading}
