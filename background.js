@@ -199,8 +199,14 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
   
   // Retry logic for first request after service worker wake-up
   let lastError;
-  const timeoutDuration = 60000; // Timeout in milliseconds
-  for (let attempt = 0; attempt < 1; attempt++) {
+  const timeoutDuration = 120000; // Extended timeout for model loading (2 minutes)
+  
+  // Keepalive interval to prevent service worker from sleeping during long requests
+  const keepaliveInterval = setInterval(() => {
+    console.log('[Background] Keepalive ping for requestId:', requestId);
+  }, 15000);
+  
+  for (let attempt = 0; attempt < 2; attempt++) {
     // Create abort controller with extended timeout for model loading
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
@@ -318,6 +324,7 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
         }).catch(err => {
           console.error('Error sending completion signal:', err);
         });
+        clearInterval(keepaliveInterval);
         return; // Success, exit function
       } finally {
         reader.releaseLock();
@@ -333,13 +340,16 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
         ? `Request timed out after ${timeoutDuration / 1000}s while waiting for Ollama` 
         : error.message || 'Chat request failed';
       
-      // Send error to content script immediately
-      chrome.runtime.sendMessage({
+      // Send error to content script and wait for delivery
+      console.log('[Background] Sending OLLAMA_STREAM_ERROR (catch block), requestId:', requestId);
+      await chrome.runtime.sendMessage({
         type: 'OLLAMA_STREAM_ERROR',
         requestId: requestId,
         error: errorMessage,
+      }).then(() => {
+        console.log('[Background] OLLAMA_STREAM_ERROR (catch block) delivered successfully');
       }).catch(err => {
-        console.error('[Background] Failed to send error message:', err);
+        console.error('[Background] Failed to send error message in catch block:', err);
       });
       
       if (attempt === 0) {
@@ -348,6 +358,8 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
       }
     }
   }
+  
+  clearInterval(keepaliveInterval);
   
   // All retries failed - send final error
   if (lastError) {
