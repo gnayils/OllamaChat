@@ -224,11 +224,14 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
         const errorText = `${response.status} ${response.statusText}`;
         console.error('[Background] Chat request failed:', errorText);
         
-        // Send error to content script
-        chrome.runtime.sendMessage({
+        // Send error to content script and wait for delivery before throwing
+        console.log('[Background] Sending OLLAMA_STREAM_ERROR to content script, requestId:', requestId);
+        await chrome.runtime.sendMessage({
           type: 'OLLAMA_STREAM_ERROR',
           requestId: requestId,
           error: `Ollama server error: ${errorText}`,
+        }).then(() => {
+          console.log('[Background] OLLAMA_STREAM_ERROR delivered successfully');
         }).catch(err => {
           console.error('[Background] Failed to send error message:', err);
         });

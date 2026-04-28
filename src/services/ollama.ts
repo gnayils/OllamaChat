@@ -70,9 +70,11 @@ export async function* chatStream(
         isComplete = true;
       }
     } else if (message.type === 'OLLAMA_STREAM_ERROR') {
+      console.log('[Ollama] Received OLLAMA_STREAM_ERROR:', message.error);
       error = new Error(message.error);
       // Don't set isComplete here - let the loop throw the error on next iteration
     } else if (message.type === 'OLLAMA_STREAM_COMPLETE') {
+      console.log('[Ollama] Received OLLAMA_STREAM_COMPLETE');
       isComplete = true;
     }
   };
@@ -93,8 +95,10 @@ export async function* chatStream(
     // Poll for chunks until complete
     while (!isComplete) {
       // Check for error first before waiting for chunks
-      if (error) {
-        throw error;
+      if (error !== null) {
+        const err = error as Error;
+        console.log('[Ollama] Throwing error from polling loop:', err.message);
+        throw err;
       }
       
       if (chunkQueue.length > 0) {
