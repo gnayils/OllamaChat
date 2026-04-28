@@ -83,11 +83,9 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
   };
 
   return (
-    <div className="w-full bg-gradient-to-t from-white via-white to-transparent dark:from-[#202124] dark:via-[#202124] dark:to-transparent px-4 py-4 pt-8">
+    <div className="w-full bg-gradient-to-t from-surface-app via-surface-app to-transparent px-4 py-4 pt-8">
       <div className="max-w-4xl mx-auto">
-        <div className="relative bg-white dark:bg-[#292A2D] rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),0_0_0_1px_rgba(255,255,255,0.08)]
-                         hover:shadow-[0_2px_12px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_2px_12px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.12)]
-                         transition-all duration-200">
+        <div className="relative bg-surface-card rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-200">
           {/* Attached images preview */}
           {attachedImages.length > 0 && (
             <div className="flex gap-2 px-4 pt-3 flex-wrap">
@@ -96,7 +94,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                   <img 
                     src={`data:image/jpeg;base64,${img.base64}`} 
                     alt={img.name}
-                    className="w-16 h-16 object-cover rounded-lg border border-gray-200 dark:border-gray-600"
+                    className="w-16 h-16 object-cover rounded-lg border border-border-primary"
                   />
                   <button
                     onClick={() => removeImage(index)}
@@ -118,8 +116,8 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isLoading}
                 className="ml-3 mb-3 p-2 rounded-xl
-                           bg-transparent text-chat-secondary
-                           hover:bg-gray-100 dark:hover:bg-[#38393B] hover:text-chat-accent
+                           bg-transparent text-text-secondary
+                           hover:bg-surface-hover hover:text-text-primary
                            disabled:opacity-30 disabled:cursor-not-allowed
                            transition-all duration-200"
                 title="Upload image"
@@ -138,8 +136,8 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
               placeholder={hasModel ? (supportsImages ? "Send a message or upload an image..." : "Send a message...") : "No model available..."}
               disabled={isLoading || !hasModel}
               rows={1}
-              className="flex-1 py-4 pr-14 bg-transparent text-[15px] text-chat-accent 
-                         placeholder-chat-secondary
+              className="flex-1 py-4 pr-14 bg-transparent text-[15px] text-text-primary 
+                         placeholder-text-muted
                          focus:outline-none
                          disabled:opacity-50 disabled:cursor-not-allowed
                          resize-none min-h-[56px] max-h-[200px]
@@ -152,9 +150,9 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
               onClick={handleSend}
               disabled={(!inputValue.trim() && attachedImages.length === 0) || isLoading}
               className="absolute right-3 bottom-3 p-2 rounded-xl
-                         bg-chat-accent text-white
-                         hover:bg-[#1a1a1a] dark:bg-[#38393B] dark:hover:bg-[#4a4b4d] 
-                         disabled:opacity-30 disabled:hover:bg-chat-accent disabled:cursor-not-allowed
+                         bg-surface-active text-text-on-active
+                         hover:bg-accent-hover
+                         disabled:opacity-30 disabled:hover:bg-surface-active disabled:cursor-not-allowed
                          transition-all duration-200 
                          shadow-sm hover:shadow-md"
             >
@@ -200,7 +198,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
         </div>
         
         {/* Footer hint */}
-        <p className="text-xs text-chat-secondary text-center mt-3">
+        <p className="text-xs text-text-secondary text-center mt-3">
           Ollama Chat can make mistakes. Consider checking important information.
         </p>
       </div>
