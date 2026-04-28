@@ -105,9 +105,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   if (request.type === 'OLLAMA_CHAT_STREAM') {
     handleChatStream(request.request, request.hostUrl, sender.tab?.id, request.requestId)
-      .catch(error => {
+      .catch(async error => {
         console.error('Ollama chat stream error:', error);
-        chrome.runtime.sendMessage({
+        await chrome.runtime.sendMessage({
           type: 'OLLAMA_STREAM_ERROR',
           requestId: request.requestId,
           error: error.message,
@@ -369,10 +369,14 @@ async function handleChatStream(request, hostUrl, tabId, requestId) {
       ? `Request timed out after ${timeoutDuration / 1000}s while waiting for Ollama` 
       : lastError.message || 'Chat request failed after retries';
     
-    chrome.runtime.sendMessage({
+    // Await delivery before throwing
+    console.log('[Background] Sending OLLAMA_STREAM_ERROR (final), requestId:', requestId);
+    await chrome.runtime.sendMessage({
       type: 'OLLAMA_STREAM_ERROR',
       requestId: requestId,
       error: errorMessage,
+    }).then(() => {
+      console.log('[Background] OLLAMA_STREAM_ERROR (final) delivered successfully');
     }).catch(err => {
       console.error('[Background] Failed to send final error message:', err);
     });
