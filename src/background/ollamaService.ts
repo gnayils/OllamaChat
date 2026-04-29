@@ -155,6 +155,7 @@ export async function handleChatStream(
     }, TIMEOUTS.CHAT_REQUEST);
     
     try {
+      console.log('[Ollama Service] Starting fetch request to:', url);
       const response = await fetch(url, {
         method: 'POST',
         body: JSON.stringify({
@@ -165,10 +166,11 @@ export async function handleChatStream(
       });
       
       clearTimeout(timeoutId);
+      console.log('[Ollama Service] Fetch response received, status:', response.status);
 
       if (!response.ok) {
         const errorText = `${response.status} ${response.statusText}`;
-        console.error('[Ollama Service] Chat request failed:', errorText);
+        console.error('[Ollama Service] Chat request failed with status:', errorText);
         
         // Send error to content script and wait for delivery before throwing
         console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR to content script, requestId:', requestId);
@@ -187,6 +189,7 @@ export async function handleChatStream(
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
+      let receivedAnyData = false;
 
       try {
         let buffer = '';
@@ -195,9 +198,15 @@ export async function handleChatStream(
           const { done, value } = await reader.read();
 
           if (done) {
+            console.log('[Ollama Service] Stream ended, receivedAnyData:', receivedAnyData);
+            // If stream ended without any data, it means connection was closed
+            if (!receivedAnyData) {
+              throw new Error('Connection closed before receiving any data. The Ollama server may have rejected the request or the connection was terminated.');
+            }
             break;
           }
 
+          receivedAnyData = true;
           buffer += decoder.decode(value, { stream: true });
 
           // Process complete lines
@@ -208,6 +217,7 @@ export async function handleChatStream(
             if (line.trim()) {
               try {
                 const parsed = JSON.parse(line);
+                console.log('[Ollama Service] Received chunk, done:', parsed.done);
                 // Send chunk to the content script
                 chrome.runtime.sendMessage({
                   type: 'OLLAMA_STREAM_CHUNK',
@@ -222,10 +232,12 @@ export async function handleChatStream(
 
                 if (parsed.done) {
                   // Send completion signal
+                  console.log('[Ollama Service] Stream complete received from server');
                   await sendMessageWithErrorHandling({
                     type: 'OLLAMA_STREAM_COMPLETE',
                     requestId: requestId,
                   });
+                  clearInterval(keepaliveInterval);
                   return;
                 }
               } catch (e) {
@@ -264,13 +276,23 @@ export async function handleChatStream(
     } catch (error) {
       clearTimeout(timeoutId);
       lastError = error instanceof Error ? error : new Error(String(error));
-      console.log(`[Ollama Service] Chat attempt ${attempt + 1} failed:`, lastError.message);
+      console.error(`[Ollama Service] Chat attempt ${attempt + 1} failed:`, lastError);
+      console.error(`[Ollama Service] Error name:`, lastError.name);
+      console.error(`[Ollama Service] Error message:`, lastError.message);
+      console.error(`[Ollama Service] Error stack:`, lastError.stack);
       
       // Check if this was a timeout (AbortError from our timeout controller)
       const isTimeout = lastError.name === 'AbortError';
-      const errorMessage = isTimeout 
-        ? `Request timed out after ${TIMEOUTS.CHAT_REQUEST / 1000}s while waiting for Ollama` 
-        : lastError.message || 'Chat request failed';
+      const isNetworkError = lastError.message.includes('fetch') || lastError.message.includes('network');
+      
+      let errorMessage: string;
+      if (isTimeout) {
+        errorMessage = `Request timed out after ${TIMEOUTS.CHAT_REQUEST / 1000}s. The model may be too large to load within the time limit.`;
+      } else if (isNetworkError || lastError.message.includes('closed')) {
+        errorMessage = 'Connection to Ollama server was closed. The server might be unavailable or the model loading took too long.';
+      } else {
+        errorMessage = lastError.message || 'Chat request failed';
+      }
       
       // Send error to content script and wait for delivery
       console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (catch block), requestId:', requestId);
@@ -293,9 +315,16 @@ export async function handleChatStream(
   if (lastError) {
     // Check if this was a timeout
     const isTimeout = lastError.name === 'AbortError';
-    const errorMessage = isTimeout 
-      ? `Request timed out after ${TIMEOUTS.CHAT_REQUEST / 1000}s while waiting for Ollama` 
-      : lastError.message || 'Chat request failed after retries';
+    const isNetworkError = lastError.message.includes('fetch') || lastError.message.includes('network');
+    
+    let errorMessage: string;
+    if (isTimeout) {
+      errorMessage = `Request timed out after ${TIMEOUTS.CHAT_REQUEST / 1000}s. The model may be too large to load within the time limit.`;
+    } else if (isNetworkError || lastError.message.includes('closed')) {
+      errorMessage = 'Connection to Ollama server was closed. The server might be unavailable or the model loading took too long.';
+    } else {
+      errorMessage = lastError.message || 'Chat request failed after retries';
+    }
     
     // Await delivery before throwing
     console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (final), requestId:', requestId);

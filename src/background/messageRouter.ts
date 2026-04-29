@@ -6,6 +6,9 @@
 import { handleWebSearch } from './webSearchService';
 import { fetchModels, checkConnection, getModelCapabilities, handleChatStream } from './ollamaService';
 
+// Track active streaming ports to keep service worker alive
+const activeStreams = new Map<string, chrome.runtime.Port>();
+
 /**
  * Setup message listener for Chrome extension API calls
  * Routes requests through background service worker to avoid CORS issues
@@ -86,6 +89,23 @@ export function setupMessageRouter(): void {
     console.warn('[Message Router] Unknown message type:', request.type);
     sendResponse({ error: 'Unknown message type' });
     return false;
+  });
+
+  // Handle long-lived port connections for streaming
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name.startsWith('ollama-stream-')) {
+      const requestId = port.name.replace('ollama-stream-', '');
+      console.log('[Message Router] Port connected for streaming:', requestId);
+      
+      // Store the port to keep service worker alive
+      activeStreams.set(requestId, port);
+      
+      // Handle port disconnection
+      port.onDisconnect.addListener(() => {
+        console.log('[Message Router] Port disconnected for streaming:', requestId);
+        activeStreams.delete(requestId);
+      });
+    }
   });
 }
 
