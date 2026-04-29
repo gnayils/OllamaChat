@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { OllamaModel } from '../types';
+import { ThinkingIcon, WebSearchIcon, NewChatIcon } from '../assets/icons';
 
 interface HeaderProps {
   models: OllamaModel[];
@@ -88,12 +89,12 @@ const Header: React.FC<HeaderProps> = ({
         <button
           onClick={handleNewChatClick}
           disabled={!hasMessages}
-          className="px-3 py-1.5 text-sm font-medium border rounded-md transition-all
+          className="p-2 text-sm font-medium border rounded-md transition-all
             bg-transparent text-text-primary border-border-primary hover:bg-surface-hover hover:border-border-secondary
             disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-border-primary"
           title="Start a new chat"
         >
-          New Chat
+          <NewChatIcon className="w-4 h-4" />
         </button>
       </div>
       
@@ -104,13 +105,14 @@ const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => onThinkingToggle(!thinkingEnabled)}
-              className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md
+              className={`p-2 text-sm font-medium transition-all border rounded-md
                 ${thinkingEnabled 
                   ? 'bg-surface-active text-text-on-active border-surface-active hover:bg-accent-hover'
                   : 'bg-transparent text-text-primary border-border-primary hover:bg-surface-hover hover:border-border-secondary'
                 }`}
+              title="Enable thinking mode for step-by-step reasoning"
             >
-              Thinking
+              <ThinkingIcon className="w-4 h-4" />
             </button>
           </div>
         )}
@@ -120,14 +122,14 @@ const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => onWebSearchToggle(!webSearchEnabled)}
-              className={`px-3 py-1.5 text-sm font-medium transition-all border rounded-md flex items-center gap-1.5
+              className={`p-2 text-sm font-medium transition-all border rounded-md
                 ${webSearchEnabled 
                   ? 'bg-surface-active text-text-on-active border-surface-active hover:bg-accent-hover'
                   : 'bg-transparent text-text-primary border-border-primary hover:bg-surface-hover hover:border-border-secondary'
                 }`}
               title="Enable web search to get up-to-date information"
             >
-              Web Search
+              <WebSearchIcon className="w-4 h-4" />
             </button>
           </div>
         )}
