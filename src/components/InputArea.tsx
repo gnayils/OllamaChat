@@ -16,7 +16,10 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
+      const scrollHeight = textareaRef.current.scrollHeight;
+      textareaRef.current.style.height = `${Math.min(scrollHeight, 200)}px`;
+      // Only show scrollbar if content exceeds max-height
+      textareaRef.current.style.overflowY = scrollHeight > 200 ? 'auto' : 'hidden';
     }
   }, [inputValue]);
 
@@ -141,7 +144,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, isLoading, support
                          focus:outline-none
                          disabled:opacity-50 disabled:cursor-not-allowed
                          resize-none min-h-[56px] max-h-[200px]
-                         leading-relaxed"
+                         leading-relaxed overflow-hidden"
               style={{ height: 'auto', paddingLeft: supportsImages ? '8px' : '16px' }}
             />
             
