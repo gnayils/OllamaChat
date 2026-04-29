@@ -63,11 +63,9 @@ export async function* chatStream(
 
   // Set up listener for streaming responses
   const messageListener = (message: any) => {
-    console.log('[Ollama] Received message:', message.type, 'requestId:', message.requestId, 'expected:', requestId);
     if (message.requestId !== requestId) return;
 
     if (message.type === 'OLLAMA_STREAM_CHUNK') {
-      console.log('[Ollama] Received stream chunk');
       chunkQueue.push(message.response);
       lastActivityTime = Date.now();
       if (message.response.done) {
@@ -79,21 +77,17 @@ export async function* chatStream(
       lastActivityTime = Date.now();
       // Don't set isComplete here - let the loop throw the error on next iteration
     } else if (message.type === 'OLLAMA_STREAM_COMPLETE') {
-      console.log('[Ollama] Received OLLAMA_STREAM_COMPLETE');
       isComplete = true;
       lastActivityTime = Date.now();
     }
   };
 
-  console.log('[Ollama] Adding message listener for requestId:', requestId);
   chrome.runtime.onMessage.addListener(messageListener);
 
   // Establish a long-lived port connection to keep service worker alive
-  console.log('[Ollama] Establishing port connection for streaming');
   const port = chrome.runtime.connect({ name: `ollama-stream-${requestId}` });
   
   // Start the stream via background worker (no callback needed for streaming)
-  console.log('[Ollama] Sending OLLAMA_CHAT_STREAM message to background');
   chrome.runtime.sendMessage({
     type: 'OLLAMA_CHAT_STREAM',
     request,
@@ -101,7 +95,6 @@ export async function* chatStream(
     requestId,
   }, () => {
     // Ignore errors from initial message - streaming errors are handled separately
-    console.log('[Ollama] OLLAMA_CHAT_STREAM message sent');
   });
 
   try {
@@ -118,7 +111,6 @@ export async function* chatStream(
       const inactivityTimeout = 180000; // 3 minutes
       const timeSinceLastActivity = Date.now() - lastActivityTime;
       if (timeSinceLastActivity > inactivityTimeout) {
-        console.log('[Ollama] Inactivity timeout detected, throwing error');
         throw new Error('Connection to Ollama server appears to be inactive. The model loading may have failed or the connection was closed.');
       }
       
@@ -164,7 +156,6 @@ export async function* chatStream(
     // Clean up listener and port
     chrome.runtime.onMessage.removeListener(messageListener);
     port.disconnect();
-    console.log('[Ollama] Cleaned up message listener and port');
   }
 }
 

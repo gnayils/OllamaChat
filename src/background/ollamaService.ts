@@ -217,7 +217,6 @@ export async function handleChatStream(
             if (line.trim()) {
               try {
                 const parsed = JSON.parse(line);
-                console.log('[Ollama Service] Received chunk, done:', parsed.done);
                 // Send chunk to the content script
                 chrome.runtime.sendMessage({
                   type: 'OLLAMA_STREAM_CHUNK',
