@@ -1,27 +1,4 @@
-export interface ChatMessage {
-  role: 'user' | 'assistant' | 'system' | 'tool';
-  content: string;
-  images?: string[];
-  name?: string;
-  tool_calls?: ToolCall[];
-}
-
-export interface ChatRequest {
-  model: string;
-  messages: ChatMessage[];
-  stream?: boolean;
-  think?: boolean | 'low' | 'medium' | 'high';
-  tools?: Tool[];
-}
-
-export interface ChatResponse {
-  model: string;
-  created_at: string;
-  message: ChatMessage & { thinking?: string; tool_calls?: ToolCall[] };
-  done: boolean;
-}
-
-import type { Tool, ToolCall } from '../types';
+import type { ChatRequest, ChatResponse, ModelCapabilities } from '../types';
 
 /**
  * Fetch available models from Ollama
@@ -193,16 +170,11 @@ export async function checkOllamaConnection(hostUrl?: string): Promise<boolean> 
 /**
  * Get model details and check if it supports images
  */
-export async function getModelCapabilities(modelName: string, hostUrl?: string): Promise<{
-  supportsImages: boolean;
-  supportsTools: boolean;
-  supportsThinking: boolean;
-  template?: string;
-}> {
+export async function getModelCapabilities(modelName: string, hostUrl?: string): Promise<ModelCapabilities> {
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(
       { type: 'OLLAMA_GET_MODEL_CAPABILITIES', modelName, hostUrl },
-      (response: { capabilities?: { supportsImages: boolean; supportsTools: boolean; supportsThinking: boolean }; error?: string }) => {
+      (response: { capabilities?: ModelCapabilities; error?: string }) => {
         if (chrome.runtime.lastError) {
           reject(new Error(chrome.runtime.lastError.message));
           return;

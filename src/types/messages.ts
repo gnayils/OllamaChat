@@ -1,0 +1,40 @@
+/**
+ * Chat Message Types
+ */
+
+import type { ToolCall } from './api';
+
+export interface ThinkingBlock {
+  round: number;
+  content: string;
+  isComplete: boolean;
+}
+
+export interface ToolProgressEntry {
+  type: 'call' | 'result';
+  toolName: string;
+  args?: Record<string, unknown>;
+  result?: string;
+  error?: string;
+}
+
+export interface ToolProgressBlock {
+  round: number;
+  entries: ToolProgressEntry[];
+}
+
+export interface Message {
+  id: string;
+  role: 'user' | 'assistant' | 'tool';
+  content: string;
+  images?: string[];
+  thinking?: string;
+  thinkingBlocks?: ThinkingBlock[];
+  timestamp: Date;
+  tool_calls?: ToolCall[];
+  tool_progress?: ToolProgressBlock[];
+  name?: string;
+}
+
+// Re-export ToolCall from api types
+export type { ToolCall } from './api';

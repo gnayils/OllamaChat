@@ -1,39 +1,12 @@
 /**
- * Ollama API Service
- * Handles all interactions with the Ollama API
+ * Ollama Background Service
+ * Handles Ollama API calls from background service worker context
  */
 
-import { OLLAMA_ENDPOINTS, TIMEOUTS, RETRY_CONFIG } from '../constants/api';
-import { buildApiUrl } from '../utils/urlHelpers';
-
-export interface ModelInfo {
-  name: string;
-  modified_at: string;
-  size: number;
-  digest: string;
-  details: any;
-}
-
-export interface ModelCapabilities {
-  supportsImages: boolean;
-  supportsTools: boolean;
-  supportsThinking: boolean;
-}
-
-export interface ChatRequest {
-  model: string;
-  messages: any[];
-  stream?: boolean;
-  tools?: any[];
-}
-
-export interface StreamChunk {
-  message: {
-    content: string;
-    role: string;
-  };
-  done: boolean;
-}
+import { TIMEOUTS, RETRY_CONFIG } from '../constants/api';
+import * as ollamaApi from '../api/ollama/client';
+import { sendStreamMessage } from '../shared/messaging';
+import type { ChatRequest } from '../types';
 
 /**
  * Fetch available models from Ollama
@@ -41,18 +14,8 @@ export interface StreamChunk {
  * @param hostUrl - Ollama host URL
  * @returns Array of model information
  */
-export async function fetchModels(hostUrl?: string): Promise<ModelInfo[]> {
-  const url = buildApiUrl(hostUrl || '', OLLAMA_ENDPOINTS.MODELS);
-  const response = await fetch(url, {
-    method: 'GET',
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
-  }
-
-  const data = await response.json();
-  return data.models || [];
+export async function fetchModels(hostUrl?: string): Promise<any[]> {
+  return ollamaApi.fetchModels(hostUrl || '');
 }
 
 /**
@@ -62,23 +25,7 @@ export async function fetchModels(hostUrl?: string): Promise<ModelInfo[]> {
  * @returns True if connection is successful
  */
 export async function checkConnection(hostUrl?: string): Promise<boolean> {
-  const url = buildApiUrl(hostUrl || '', OLLAMA_ENDPOINTS.MODELS);
-  
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), TIMEOUTS.CONNECTION_CHECK);
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-    
-    clearTimeout(timeoutId);
-    return response.ok;
-  } catch (error) {
-    console.error('[Ollama Service] Connection check failed:', error);
-    return false;
-  }
+  return ollamaApi.checkConnection(hostUrl || '');
 }
 
 /**
@@ -92,32 +39,8 @@ export async function checkConnection(hostUrl?: string): Promise<boolean> {
 export async function getModelCapabilities(
   modelName: string,
   hostUrl?: string
-): Promise<ModelCapabilities> {
-  const url = buildApiUrl(hostUrl || '', OLLAMA_ENDPOINTS.SHOW_MODEL);
-  const response = await fetch(url, {
-    method: 'POST',
-    body: JSON.stringify({ name: modelName }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch model details: ${response.status} ${response.statusText}`);
-  }
-
-  const data = await response.json();
-  
-  // Get capabilities from Ollama API response
-  const capabilities = data.capabilities || [];
-  const supportsImages = capabilities.includes('vision');
-  const supportsTools = capabilities.includes('tools');
-  const supportsThinking = capabilities.includes('thinking');
-
-  console.log(`[Ollama Service] Model capabilities for ${modelName}:`, { 
-    supportsImages, 
-    supportsTools, 
-    supportsThinking 
-  });
-
-  return { supportsImages, supportsTools, supportsThinking };
+): Promise<{ supportsImages: boolean; supportsTools: boolean; supportsThinking: boolean }> {
+  return ollamaApi.getModelCapabilities(modelName, hostUrl || '');
 }
 
 /**
@@ -135,8 +58,7 @@ export async function handleChatStream(
   _tabId: number | undefined,
   requestId: string
 ): Promise<void> {
-  const url = buildApiUrl(hostUrl || '', OLLAMA_ENDPOINTS.CHAT);
-  console.log('[Ollama Service] handleChatStream fetching from:', url);
+  console.log('[Ollama Service] handleChatStream starting for requestId:', requestId);
   
   // Retry logic for first request after service worker wake-up
   let lastError: Error | undefined;
@@ -155,15 +77,7 @@ export async function handleChatStream(
     }, TIMEOUTS.CHAT_REQUEST);
     
     try {
-      console.log('[Ollama Service] Starting fetch request to:', url);
-      const response = await fetch(url, {
-        method: 'POST',
-        body: JSON.stringify({
-          ...request,
-          stream: true,
-        }),
-        signal: controller.signal,
-      });
+      const response = await ollamaApi.streamChat(request, hostUrl || '');
       
       clearTimeout(timeoutId);
       console.log('[Ollama Service] Fetch response received, status:', response.status);
@@ -174,7 +88,7 @@ export async function handleChatStream(
         
         // Send error to content script and wait for delivery before throwing
         console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR to content script, requestId:', requestId);
-        await sendMessageWithErrorHandling({
+        await sendStreamMessage({
           type: 'OLLAMA_STREAM_ERROR',
           requestId: requestId,
           error: `Ollama server error: ${errorText}`,
@@ -232,7 +146,7 @@ export async function handleChatStream(
                 if (parsed.done) {
                   // Send completion signal
                   console.log('[Ollama Service] Stream complete received from server');
-                  await sendMessageWithErrorHandling({
+                  await sendStreamMessage({
                     type: 'OLLAMA_STREAM_COMPLETE',
                     requestId: requestId,
                   });
@@ -263,7 +177,7 @@ export async function handleChatStream(
         }
         
         // Send completion signal when stream ends naturally
-        await sendMessageWithErrorHandling({
+        await sendStreamMessage({
           type: 'OLLAMA_STREAM_COMPLETE',
           requestId: requestId,
         });
@@ -295,7 +209,7 @@ export async function handleChatStream(
       
       // Send error to content script and wait for delivery
       console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (catch block), requestId:', requestId);
-      await sendMessageWithErrorHandling({
+      await sendStreamMessage({
         type: 'OLLAMA_STREAM_ERROR',
         requestId: requestId,
         error: errorMessage,
@@ -327,7 +241,7 @@ export async function handleChatStream(
     
     // Await delivery before throwing
     console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (final), requestId:', requestId);
-    await sendMessageWithErrorHandling({
+    await sendStreamMessage({
       type: 'OLLAMA_STREAM_ERROR',
       requestId: requestId,
       error: errorMessage,
@@ -335,17 +249,4 @@ export async function handleChatStream(
   }
   
   throw lastError;
-}
-
-/**
- * Send Chrome message with proper error handling and delivery confirmation
- * 
- * @param message - Message to send
- */
-async function sendMessageWithErrorHandling(message: any): Promise<void> {
-  await chrome.runtime.sendMessage(message).then(() => {
-    console.log('[Ollama Service] Message delivered successfully');
-  }).catch(err => {
-    console.error('[Ollama Service] Failed to send message:', err);
-  });
 }
