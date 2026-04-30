@@ -1,25 +1,15 @@
-import type { ChatRequest, ChatResponse, ModelCapabilities } from '../types';
+import { sendExtensionMessage } from '../shared/messaging';
+import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo } from '../types';
 
 /**
  * Fetch available models from Ollama
  */
-export async function fetchModels(hostUrl?: string): Promise<Array<{ name: string; model: string; modified_at: string; size: number; digest: string; details: any }>> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(
-      { type: 'OLLAMA_FETCH_MODELS', hostUrl },
-      (response: { models?: any[]; error?: string }) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-          return;
-        }
-        if (response?.error) {
-          reject(new Error(response.error));
-          return;
-        }
-        resolve(response.models || []);
-      }
-    );
+export async function fetchModels(hostUrl?: string): Promise<ModelInfo[]> {
+  const response = await sendExtensionMessage<{ models: ModelInfo[] }>({
+    type: 'OLLAMA_FETCH_MODELS',
+    hostUrl,
   });
+  return response.models || [];
 }
 
 /**
@@ -27,7 +17,8 @@ export async function fetchModels(hostUrl?: string): Promise<Array<{ name: strin
  */
 export async function* chatStream(
   request: ChatRequest,
-  hostUrl?: string
+  hostUrl?: string,
+  signal?: AbortSignal
 ): AsyncGenerator<ChatResponse, void, unknown> {
   const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   
@@ -77,13 +68,18 @@ export async function* chatStream(
   try {
     // Poll for chunks until complete
     while (!isComplete) {
+      // Check for abort signal
+      if (signal?.aborted) {
+        throw new DOMException('Chat stream aborted', 'AbortError');
+      }
+
       // Check for error first before waiting for chunks
       if (error !== null) {
         const err = error as Error;
         console.log('[Ollama] Throwing error from polling loop:', err.message);
         throw err;
       }
-      
+
       // Check for inactivity timeout (3 minutes without any activity)
       const inactivityTimeout = 180000; // 3 minutes
       const timeSinceLastActivity = Date.now() - lastActivityTime;
@@ -142,53 +138,30 @@ export async function* chatStream(
  * Check if Ollama service is available
  */
 export async function checkOllamaConnection(hostUrl?: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    try {
-      chrome.runtime.sendMessage(
-        { type: 'OLLAMA_CHECK_CONNECTION', hostUrl },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            console.error('Connection check failed:', chrome.runtime.lastError.message);
-            resolve(false);
-            return;
-          }
-          if (response?.error) {
-            console.error('Connection check error:', response.error);
-            resolve(false);
-            return;
-          }
-          resolve(response?.isConnected || false);
-        }
-      );
-    } catch (error) {
-      console.error('Failed to send connection check message:', error);
-      resolve(false);
-    }
-  });
+  try {
+    const response = await sendExtensionMessage<{ isConnected: boolean }>({
+      type: 'OLLAMA_CHECK_CONNECTION',
+      hostUrl,
+    });
+    return response.isConnected || false;
+  } catch (error) {
+    console.error('Connection check failed:', error);
+    return false;
+  }
 }
 
 /**
  * Get model details and check if it supports images
  */
 export async function getModelCapabilities(modelName: string, hostUrl?: string): Promise<ModelCapabilities> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(
-      { type: 'OLLAMA_GET_MODEL_CAPABILITIES', modelName, hostUrl },
-      (response: { capabilities?: ModelCapabilities; error?: string }) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-          return;
-        }
-        if (response?.error) {
-          reject(new Error(response.error));
-          return;
-        }
-        resolve(response.capabilities || {
-          supportsImages: false,
-          supportsTools: false,
-          supportsThinking: false,
-        });
-      }
-    );
+  const response = await sendExtensionMessage<{ capabilities: ModelCapabilities }>({
+    type: 'OLLAMA_GET_MODEL_CAPABILITIES',
+    modelName,
+    hostUrl,
   });
+  return response.capabilities || {
+    supportsImages: false,
+    supportsTools: false,
+    supportsThinking: false,
+  };
 }

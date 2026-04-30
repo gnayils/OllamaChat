@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { OllamaModel } from '../types';
+import type { ModelInfo } from '../types';
 import { ThinkingIcon, WebSearchIcon, NewChatIcon } from '../assets/icons';
 
 interface HeaderProps {
-  models: OllamaModel[];
+  models: ModelInfo[];
   selectedModel: string;
   onModelChange: (model: string) => void;
   isLoading: boolean;

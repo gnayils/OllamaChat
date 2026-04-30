@@ -2,7 +2,7 @@
  * URL Building and Validation Utilities
  */
 
-import { DEFAULT_OLLAMA_BASE_URL } from '../constants/api';
+import { DEFAULT_OLLAMA_BASE_URL } from '../constants/ollama';
 
 /**
  * Build a complete API URL from host and endpoint

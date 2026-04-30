@@ -4,25 +4,25 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                        Chrome Extension                          │
+│                        Chrome Extension                         │
 └─────────────────────────────────────────────────────────────────┘
                               │
-        ┌─────────────────────┴─────────────────────┐
+        ┌─────────────────────┴──────────────────────┐
         │                                            │
 ┌───────▼────────┐                          ┌────────▼────────┐
-│  Popup UI      │                          │  Background      │
-│  (React App)   │                          │  Service Worker  │
+│  Popup UI      │                          │  Background     │
+│  (React App)   │                          │  Service Worker │
 └───────┬────────┘                          └────────┬────────┘
         │                                            │
         │                                            │
 ┌───────▼────────────────────────────────────────────▼────────┐
-│                    Message Passing Layer                      │
-│              (chrome.runtime.sendMessage)                     │
+│                    Message Passing Layer                    │
+│              (chrome.runtime.sendMessage)                   │
 └───────┬────────────────────────────────────────────┬────────┘
         │                                            │
         ▼                                            ▼
 ┌──────────────────┐                      ┌──────────────────────┐
-│  Frontend        │                      │  Background Services  │
+│  Frontend        │                      │  Background Services │
 │  Services        │                      │                      │
 │                  │                      │  • ollamaService     │
 │  • ollama.ts     │◄──── messages ──────►│  • webSearchService  │
@@ -33,8 +33,8 @@
          │                                           │
          ▼                                           ▼
 ┌────────────────────────────────────────────────────────────────┐
-│                         API Layer                               │
-│                                                                 │
+│                         API Layer                              │
+│                                                                │
 │  ┌──────────────────────┐          ┌────────────────────────┐  │
 │  │  api/ollama/         │          │  api/search/           │  │
 │  │                      │          │                        │  │
@@ -47,22 +47,14 @@
 │                                    │  - buildApiUrl         │  │
 │                                    │  - validateHostUrl     │  │
 │                                    └────────────────────────┘  │
-└────────────────────────┬───────────────────────────────────────┘
-                         │
-                         │ HTTP Requests
-                         ▼
-              ┌──────────────────────┐
-              │  Ollama Server       │
-              │  localhost:11434     │
-              └──────────────────────┘
-                         │
-                         │ HTTP Requests
-                         ▼
-              ┌──────────────────────┐
-              │  DuckDuckGo Search   │
-              │  html.duckduckgo.com │
-              └──────────────────────┘
-
+└────────────┬─────────────────────────────────┬─────────────────┘
+             │                                 │
+             │ HTTP Requests                   │ HTTP Requests
+             ▼                                 ▼
+  ┌──────────────────────┐          ┌──────────────────────┐
+  │  Ollama Server       │          │  DuckDuckGo Search   │
+  │  localhost:11434     │          │  html.duckduckgo.com │
+  └──────────────────────┘          └──────────────────────┘
 
 ## Type System Architecture
 
@@ -96,10 +88,10 @@ src/types/
 ## Data Flow Examples
 
 ### 1. Fetching Models
-┌──────────┐      ┌──────────────┐      ┌───────────────┐      ┌─────────┐
-│ UI Component│──►│ useHostConn  │──►│ services/     │──►│ Background│
-│ (Header)   │    │ tion hook    │    │ ollama.ts     │    │ Service   │
-└──────────┘      └──────────────┘      └───────┬───────┘      └────┬────┘
+┌──────────┐      ┌──────────────┐      ┌───────────────┐      ┌──────────┐
+│ UI Compo │──►   │ useHostConn  │──►   │ services/     │──►   │Background│
+│ nent     │      │ tion hook    │      │ ollama.ts     │      │ Service  │
+└──────────┘      └──────────────┘      └───────┬───────┘      └────┬─────┘
                                                 │                   │
                                                 │                   ▼
                                                 │            ┌──────────────┐
@@ -115,10 +107,10 @@ src/types/
                                                   └─────────────────┘
 
 ### 2. Streaming Chat
-┌──────────┐      ┌──────────┐      ┌───────────────┐      ┌──────────┐
-│ InputArea│──►│ useChat  │──►│ services/     │──►│ Background│
-│ Component│    │ hook     │    │ ollama.ts     │    │ Service   │
-└──────────┘      └──────────┘      └───────┬───────┘      └────┬─────┘
+┌──────────┐      ┌──────────┐      ┌───────────────┐      ┌───────────┐
+│ InputArea│──►   │ useChat  │──►   │ services/     │──►   │ Background│
+│ Component│      │ hook     │      │ ollama.ts     │      │ Service   │
+└──────────┘      └──────────┘      └───────┬───────┘      └────┬──────┘
                                             │                   │
                                             │                   ▼
                                             │            ┌──────────────┐
@@ -126,9 +118,9 @@ src/types/
                                             │            │ client.ts    │
                                             │            └──────┬───────┘
                                             │                   │
-                                            └───────────────────┘
-                                                        HTTP POST (stream)
-                                                        ▼
+                                            └──────────┬────────┘
+                                                       │ HTTP POST (stream)
+                                                       ▼
                                               ┌──────────────────┐
                                               │ Ollama /api/chat │
                                               └────────┬─────────┘
@@ -174,8 +166,8 @@ src/types/
 └────────┬─────────┘
          │
          ▼
-┌──────────────────┐      ┌───────────────┐      ┌──────────┐
-│ services/        │──►│ Background    │──►│ api/     │
+┌──────────────────┐    ┌───────────────┐    ┌──────────┐
+│ services/        │──► │ Background    │──► │ api/     │
 │ webSearch.ts     │    │ webSearch     │    │ search/  │
 └──────────────────┘    └───────────────┘    └────┬─────┘
                                                   │

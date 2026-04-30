@@ -1,134 +1,118 @@
 /**
  * Message Router
- * Handles routing of Chrome extension messages to appropriate handlers
+ * Registry-based routing of Chrome extension messages to appropriate handlers
  */
 
-import { handleWebSearch } from './webSearchService';
-import { fetchModels, checkConnection, getModelCapabilities, handleChatStream } from './ollamaService';
+import * as ollamaApi from '../api/ollama/client';
+import { searchDuckDuckGo } from '../api/search/duckduckgo';
+import { handleChatStream } from './ollamaService';
+import type { ExtensionRequest, MessageHandler } from '../shared/messaging';
 
-// Track active streaming ports to keep service worker alive
+// Track active streaming ports and abort controllers
 const activeStreams = new Map<string, chrome.runtime.Port>();
+const streamControllers = new Map<string, AbortController>();
 
-/**
- * Setup message listener for Chrome extension API calls
- * Routes requests through background service worker to avoid CORS issues
- */
-export function setupMessageRouter(): void {
-  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    // Web Search
-    if (request.type === 'WEB_SEARCH') {
-      handleWebSearch(request.query, request.maxResults, request.engine)
-        .then(results => {
-          sendResponse({ results });
-        })
-        .catch(error => {
-          console.error('[Message Router] Web search error:', error);
-          sendResponse({ error: error.message });
-        });
-      return true; // Keep message channel open for async response
-    }
+// Registry of message type -> handler
+const messageHandlers = new Map<string, MessageHandler>();
 
-    // Ollama: Fetch Models
-    if (request.type === 'OLLAMA_FETCH_MODELS') {
-      handleFetchModels(request.hostUrl)
-        .then(models => {
-          sendResponse({ models });
-        })
-        .catch(error => {
-          console.error('[Message Router] Ollama fetch models error:', error);
-          sendResponse({ error: error.message });
-        });
-      return true;
-    }
+// ---------------------------------------------------------------------------
+// Register handlers
+// ---------------------------------------------------------------------------
 
-    // Ollama: Check Connection
-    if (request.type === 'OLLAMA_CHECK_CONNECTION') {
-      handleCheckConnection(request.hostUrl)
-        .then(isConnected => {
-          sendResponse({ isConnected });
-        })
-        .catch(error => {
-          console.error('[Message Router] Ollama connection check error:', error);
-          sendResponse({ error: error.message, isConnected: false });
-        });
-      return true;
-    }
+messageHandlers.set('WEB_SEARCH', async (request) => {
+  const { query, maxResults } = request as Extract<ExtensionRequest, { type: 'WEB_SEARCH' }>;
+  try {
+    const results = await searchDuckDuckGo(query, maxResults);
+    return { results };
+  } catch (error) {
+    console.error('[Web Search] DuckDuckGo search failed:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    throw new Error(
+      `Web search failed: ${errorMessage}. DuckDuckGo may be blocking automated requests. Please try again later or use a different search query.`
+    );
+  }
+});
 
-    // Ollama: Get Model Capabilities
-    if (request.type === 'OLLAMA_GET_MODEL_CAPABILITIES') {
-      handleGetModelCapabilities(request.modelName, request.hostUrl)
-        .then(capabilities => {
-          sendResponse({ capabilities });
-        })
-        .catch(error => {
-          console.error('[Message Router] Ollama model capabilities error:', error);
-          sendResponse({ error: error.message });
-        });
-      return true;
-    }
+messageHandlers.set('OLLAMA_FETCH_MODELS', async (request) => {
+  const { hostUrl } = request as Extract<ExtensionRequest, { type: 'OLLAMA_FETCH_MODELS' }>;
+  const models = await ollamaApi.fetchModels(hostUrl || '');
+  return { models };
+});
 
-    // Ollama: Chat Stream
-    if (request.type === 'OLLAMA_CHAT_STREAM') {
-      handleChatStream(request.request, request.hostUrl, sender.tab?.id, request.requestId)
-        .catch(async error => {
-          console.error('[Message Router] Ollama chat stream error:', error);
-          await chrome.runtime.sendMessage({
-            type: 'OLLAMA_STREAM_ERROR',
-            requestId: request.requestId,
-            error: error.message,
-          }).catch(err => {
-            console.error('[Message Router] Failed to send final error:', err);
-          });
-        });
-      // Immediately acknowledge receipt
-      sendResponse({ started: true });
-      return true;
-    }
+messageHandlers.set('OLLAMA_CHECK_CONNECTION', async (request) => {
+  const { hostUrl } = request as Extract<ExtensionRequest, { type: 'OLLAMA_CHECK_CONNECTION' }>;
+  const isConnected = await ollamaApi.checkConnection(hostUrl || '');
+  return { isConnected };
+});
 
-    // Unknown message type
-    console.warn('[Message Router] Unknown message type:', request.type);
-    sendResponse({ error: 'Unknown message type' });
-    return false;
+messageHandlers.set('OLLAMA_GET_MODEL_CAPABILITIES', async (request) => {
+  const { modelName, hostUrl } = request as Extract<ExtensionRequest, { type: 'OLLAMA_GET_MODEL_CAPABILITIES' }>;
+  const capabilities = await ollamaApi.getModelCapabilities(modelName, hostUrl || '');
+  return { capabilities };
+});
+
+messageHandlers.set('OLLAMA_CHAT_STREAM', async (request, sender) => {
+  const { request: chatRequest, hostUrl, requestId } = request as Extract<ExtensionRequest, { type: 'OLLAMA_CHAT_STREAM' }>;
+
+  const controller = new AbortController();
+  streamControllers.set(requestId, controller);
+
+  // Fire-and-forget stream handling; errors are sent via stream messages
+  handleChatStream(chatRequest, hostUrl, sender.tab?.id, requestId, controller.signal).catch(async (error) => {
+    console.error('[Message Router] Ollama chat stream error:', error);
+    streamControllers.delete(requestId);
+    const { sendStreamMessage } = await import('../shared/messaging');
+    await sendStreamMessage({
+      type: 'OLLAMA_STREAM_ERROR',
+      requestId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   });
 
-  // Handle long-lived port connections for streaming
+  return { started: true };
+});
+
+// ---------------------------------------------------------------------------
+// Setup listeners
+// ---------------------------------------------------------------------------
+
+export function setupMessageRouter(): void {
+  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    const handler = messageHandlers.get(request.type);
+
+    if (!handler) {
+      console.warn('[Message Router] Unknown message type:', request.type);
+      sendResponse({ error: 'Unknown message type' });
+      return false;
+    }
+
+    Promise.resolve(handler(request as ExtensionRequest, sender))
+      .then((response) => sendResponse(response))
+      .catch((error) => {
+        console.error(`[Message Router] ${request.type} error:`, error);
+        sendResponse({ error: error instanceof Error ? error.message : String(error) });
+      });
+
+    return true; // Keep message channel open for async response
+  });
+
+  // Handle long-lived port connections for streaming keepalive
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name.startsWith('ollama-stream-')) {
       const requestId = port.name.replace('ollama-stream-', '');
       console.log('[Message Router] Port connected for streaming:', requestId);
-      
-      // Store the port to keep service worker alive
+
       activeStreams.set(requestId, port);
-      
-      // Handle port disconnection
+
       port.onDisconnect.addListener(() => {
         console.log('[Message Router] Port disconnected for streaming:', requestId);
         activeStreams.delete(requestId);
+        const controller = streamControllers.get(requestId);
+        if (controller) {
+          controller.abort();
+          streamControllers.delete(requestId);
+        }
       });
     }
   });
-}
-
-/**
- * Fetch available models from Ollama
- * Wrapper function for message handler
- */
-async function handleFetchModels(hostUrl?: string) {
-  return await fetchModels(hostUrl);
-}
-
-/**
- * Check if Ollama service is available
- * Wrapper function for message handler
- */
-async function handleCheckConnection(hostUrl?: string) {
-  return await checkConnection(hostUrl);
-}
-
-/**
- * Get model capabilities
- * Wrapper function for message handler
- */
-async function handleGetModelCapabilities(modelName: string, hostUrl?: string) {
-  return await getModelCapabilities(modelName, hostUrl);
 }

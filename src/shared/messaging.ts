@@ -1,33 +1,146 @@
 /**
- * Chrome Extension Message Helpers
- * Standardized messaging patterns for background/content script communication
+ * Chrome Extension Messaging Protocol
+ * Type-safe discriminated unions for all extension message passing
  */
 
+import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult } from '../types';
+
+// ============================================================================
+// Request Messages (Popup/Content -> Background)
+// ============================================================================
+
+export interface WebSearchRequest {
+  type: 'WEB_SEARCH';
+  query: string;
+  maxResults: number;
+  engine: string;
+}
+
+export interface OllamaFetchModelsRequest {
+  type: 'OLLAMA_FETCH_MODELS';
+  hostUrl?: string;
+}
+
+export interface OllamaCheckConnectionRequest {
+  type: 'OLLAMA_CHECK_CONNECTION';
+  hostUrl?: string;
+}
+
+export interface OllamaGetCapabilitiesRequest {
+  type: 'OLLAMA_GET_MODEL_CAPABILITIES';
+  modelName: string;
+  hostUrl?: string;
+}
+
+export interface OllamaChatStreamRequest {
+  type: 'OLLAMA_CHAT_STREAM';
+  request: ChatRequest;
+  hostUrl?: string;
+  requestId: string;
+}
+
+export type ExtensionRequest =
+  | WebSearchRequest
+  | OllamaFetchModelsRequest
+  | OllamaCheckConnectionRequest
+  | OllamaGetCapabilitiesRequest
+  | OllamaChatStreamRequest;
+
+// ============================================================================
+// Stream Messages (Background -> Popup/Content)
+// ============================================================================
+
+export interface OllamaStreamChunk {
+  type: 'OLLAMA_STREAM_CHUNK';
+  requestId: string;
+  response: ChatResponse;
+}
+
+export interface OllamaStreamComplete {
+  type: 'OLLAMA_STREAM_COMPLETE';
+  requestId: string;
+}
+
+export interface OllamaStreamError {
+  type: 'OLLAMA_STREAM_ERROR';
+  requestId: string;
+  error: string;
+}
+
+export type ExtensionStreamResponse =
+  | OllamaStreamChunk
+  | OllamaStreamComplete
+  | OllamaStreamError;
+
+// ============================================================================
+// Response Payloads
+// ============================================================================
+
+export interface FetchModelsResponse {
+  models?: ModelInfo[];
+  error?: string;
+}
+
+export interface CheckConnectionResponse {
+  isConnected?: boolean;
+  error?: string;
+}
+
+export interface GetCapabilitiesResponse {
+  capabilities?: ModelCapabilities;
+  error?: string;
+}
+
+export interface WebSearchResponse {
+  results?: SearchResult[];
+  error?: string;
+}
+
+export interface ChatStreamAckResponse {
+  started?: boolean;
+  error?: string;
+}
+
+// ============================================================================
+// Type-safe Send Helpers
+// ============================================================================
+
+const MESSAGE_TIMEOUT = 30000;
+
+function isErrorResponse(response: unknown): response is { error: string } {
+  return (
+    response !== null &&
+    typeof response === 'object' &&
+    'error' in response &&
+    typeof (response as Record<string, unknown>).error === 'string'
+  );
+}
+
 /**
- * Send a message to the background service worker with proper error handling
+ * Send a typed message to the background service worker
  */
-export function sendMessageToBackground<TRequest, TResponse>(
-  message: TRequest
+export function sendExtensionMessage<TResponse>(
+  message: ExtensionRequest
 ): Promise<TResponse> {
   return new Promise((resolve, reject) => {
     const timeoutId = setTimeout(() => {
-      reject(new Error('Message to background timed out'));
-    }, 30000); // 30 second timeout
+      reject(new Error('Extension message timed out'));
+    }, MESSAGE_TIMEOUT);
 
     try {
       chrome.runtime.sendMessage(message, (response: TResponse) => {
         clearTimeout(timeoutId);
-        
+
         if (chrome.runtime.lastError) {
           reject(new Error(chrome.runtime.lastError.message));
           return;
         }
-        
-        if (response && typeof response === 'object' && 'error' in response && (response as any).error) {
-          reject(new Error((response as any).error));
+
+        if (isErrorResponse(response)) {
+          reject(new Error(response.error));
           return;
         }
-        
+
         resolve(response);
       });
     } catch (error) {
@@ -38,14 +151,26 @@ export function sendMessageToBackground<TRequest, TResponse>(
 }
 
 /**
- * Send streaming error with delivery confirmation
+ * Send a streaming response message to the popup/content script
  */
 export async function sendStreamMessage(
-  message: any
+  message: ExtensionStreamResponse
 ): Promise<void> {
-  await chrome.runtime.sendMessage(message).then(() => {
-    console.log('[Stream] Message delivered successfully');
-  }).catch(err => {
-    console.error('[Stream] Failed to send message:', err);
-  });
+  try {
+    await chrome.runtime.sendMessage(message);
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    if (!error.message.includes('could not establish connection')) {
+      console.error('[Stream] Failed to send message:', error);
+    }
+  }
 }
+
+// ============================================================================
+// Message Router Types
+// ============================================================================
+
+export type MessageHandler = (
+  request: ExtensionRequest,
+  sender: chrome.runtime.MessageSender
+) => Promise<unknown> | unknown;

@@ -2,11 +2,7 @@
  * HTML Parser Utilities
  */
 
-export interface SearchResult {
-  title: string;
-  url: string;
-  snippet: string;
-}
+import type { SearchResult } from '../types';
 
 /**
  * Clean HTML entities and tags from text

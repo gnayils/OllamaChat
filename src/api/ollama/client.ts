@@ -3,7 +3,8 @@
  * Handles direct API calls to Ollama server
  */
 
-import { OLLAMA_ENDPOINTS, TIMEOUTS } from '../../constants/api';
+import { OLLAMA_ENDPOINTS } from '../../constants/ollama';
+import { TIMEOUTS } from '../../constants/timeouts';
 import { buildApiUrl } from '../utils';
 import type {
   ChatRequest,
@@ -95,16 +96,18 @@ export async function getModelCapabilities(
  */
 export async function streamChat(
   request: ChatRequest,
-  hostUrl: string
+  hostUrl: string,
+  signal?: AbortSignal
 ): Promise<Response> {
   const url = buildApiUrl(hostUrl, OLLAMA_ENDPOINTS.CHAT);
-  
+
   const response = await fetch(url, {
     method: 'POST',
     body: JSON.stringify({
       ...request,
       stream: true,
     }),
+    signal,
   });
 
   if (!response.ok) {

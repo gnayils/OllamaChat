@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
-import type { OllamaModel } from '../types';
+import type { ModelInfo } from '../types';
 
 interface UseHostConnectionReturn {
   hostUrl: string;
@@ -9,7 +9,7 @@ interface UseHostConnectionReturn {
   isConnected: boolean;
   isConnecting: boolean;
   connectionError: string | null;
-  models: OllamaModel[];
+  models: ModelInfo[];
   connect: () => Promise<void>;
   clearConnectionError: () => void;
 }
@@ -21,7 +21,7 @@ export function useHostConnection(): UseHostConnectionReturn {
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [models, setModels] = useState<OllamaModel[]>([]);
+  const [models, setModels] = useState<ModelInfo[]>([]);
 
   const handleSetHostUrl = (url: string) => {
     setHostUrl(url);

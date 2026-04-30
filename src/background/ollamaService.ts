@@ -3,45 +3,10 @@
  * Handles Ollama API calls from background service worker context
  */
 
-import { TIMEOUTS, RETRY_CONFIG } from '../constants/api';
+import { TIMEOUTS, RETRY_CONFIG } from '../constants/timeouts';
 import * as ollamaApi from '../api/ollama/client';
 import { sendStreamMessage } from '../shared/messaging';
 import type { ChatRequest } from '../types';
-
-/**
- * Fetch available models from Ollama
- * 
- * @param hostUrl - Ollama host URL
- * @returns Array of model information
- */
-export async function fetchModels(hostUrl?: string): Promise<any[]> {
-  return ollamaApi.fetchModels(hostUrl || '');
-}
-
-/**
- * Check if Ollama service is available
- * 
- * @param hostUrl - Ollama host URL
- * @returns True if connection is successful
- */
-export async function checkConnection(hostUrl?: string): Promise<boolean> {
-  return ollamaApi.checkConnection(hostUrl || '');
-}
-
-/**
- * Get model capabilities using Ollama API
- * Uses the /api/show endpoint to determine actual model capabilities
- * 
- * @param modelName - Name of the model
- * @param hostUrl - Ollama host URL
- * @returns Model capabilities
- */
-export async function getModelCapabilities(
-  modelName: string,
-  hostUrl?: string
-): Promise<{ supportsImages: boolean; supportsTools: boolean; supportsThinking: boolean }> {
-  return ollamaApi.getModelCapabilities(modelName, hostUrl || '');
-}
 
 /**
  * Handle chat streaming via background service worker
@@ -56,7 +21,8 @@ export async function handleChatStream(
   request: ChatRequest,
   hostUrl: string | undefined,
   _tabId: number | undefined,
-  requestId: string
+  requestId: string,
+  signal?: AbortSignal
 ): Promise<void> {
   console.log('[Ollama Service] handleChatStream starting for requestId:', requestId);
   
@@ -77,7 +43,13 @@ export async function handleChatStream(
     }, TIMEOUTS.CHAT_REQUEST);
     
     try {
-      const response = await ollamaApi.streamChat(request, hostUrl || '');
+      // Combine external abort signal with local timeout
+      const fetchController = new AbortController();
+      if (signal) {
+        signal.addEventListener('abort', () => fetchController.abort(), { once: true });
+      }
+
+      const response = await ollamaApi.streamChat(request, hostUrl || '', fetchController.signal);
       
       clearTimeout(timeoutId);
       console.log('[Ollama Service] Fetch response received, status:', response.status);
@@ -132,15 +104,10 @@ export async function handleChatStream(
               try {
                 const parsed = JSON.parse(line);
                 // Send chunk to the content script
-                chrome.runtime.sendMessage({
+                await sendStreamMessage({
                   type: 'OLLAMA_STREAM_CHUNK',
-                  requestId: requestId,
+                  requestId,
                   response: parsed,
-                }).catch(err => {
-                  // Tab might be closed, ignore errors
-                  if (!err.message.includes('could not establish connection')) {
-                    console.error('[Ollama Service] Error sending chunk:', err);
-                  }
                 });
 
                 if (parsed.done) {
@@ -164,12 +131,10 @@ export async function handleChatStream(
         if (buffer.trim()) {
           try {
             const parsed = JSON.parse(buffer);
-            chrome.runtime.sendMessage({
+            await sendStreamMessage({
               type: 'OLLAMA_STREAM_CHUNK',
-              requestId: requestId,
+              requestId,
               response: parsed,
-            }).catch(err => {
-              console.error('[Ollama Service] Error sending final chunk:', err);
             });
           } catch (e) {
             console.error('[Ollama Service] Error parsing final buffer:', e);

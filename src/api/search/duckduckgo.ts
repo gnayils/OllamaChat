@@ -2,7 +2,7 @@
  * DuckDuckGo Search API Client
  */
 
-import { SEARCH_CONFIG } from '../../constants/api';
+import { SEARCH_CONFIG } from '../../constants/search';
 import { parseDuckDuckGoResults } from '../../utils/htmlParser';
 import type { SearchResult } from '../../types';
 

@@ -31,5 +31,4 @@ export type {
   ToolResult,
 } from './search';
 
-// Legacy re-exports for backward compatibility during migration
-export type { OllamaModel } from './legacy';
+

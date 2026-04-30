@@ -1,14 +1,10 @@
-/// <reference types="chrome" />
+import { sendExtensionMessage } from '../shared/messaging';
 import type { SearchResult } from '../types';
 
 // Web search configuration
 const SEARCH_CONFIG = {
-  // Search engine: DuckDuckGo (HTML scraping)
   primaryEngine: 'duckduckgo' as const,
-  // Maximum results to return
   maxResults: 5,
-  // Request timeout in milliseconds
-  timeout: 15000,
 };
 
 /**
@@ -17,58 +13,19 @@ const SEARCH_CONFIG = {
  */
 export async function performWebSearch(query: string, numResults?: number): Promise<SearchResult[]> {
   const maxResults = numResults ?? SEARCH_CONFIG.maxResults;
-  
+
   try {
-    return await searchViaBackgroundWorker(query, maxResults);
+    const response = await sendExtensionMessage<{ results: SearchResult[] }>({
+      type: 'WEB_SEARCH',
+      query,
+      maxResults,
+      engine: SEARCH_CONFIG.primaryEngine,
+    });
+    return response.results || [];
   } catch (error) {
     console.error('Web search failed:', error);
     throw new Error(`Web search failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
-}
-
-/**
- * Search via Chrome background service worker
- * This avoids CORS restrictions by using the extension's background context
- */
-async function searchViaBackgroundWorker(query: string, maxResults: number): Promise<SearchResult[]> {
-  return new Promise((resolve, reject) => {
-    const timeoutId = setTimeout(() => {
-      reject(new Error('Search request timed out'));
-    }, SEARCH_CONFIG.timeout);
-
-    try {
-      chrome.runtime.sendMessage(
-        {
-          type: 'WEB_SEARCH',
-          query,
-          maxResults,
-          engine: SEARCH_CONFIG.primaryEngine,
-        },
-        (response: { results?: SearchResult[]; error?: string }) => {
-          clearTimeout(timeoutId);
-          
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-            return;
-          }
-          
-          if (response?.error) {
-            reject(new Error(response.error));
-            return;
-          }
-          
-          if (response?.results && Array.isArray(response.results)) {
-            resolve(response.results as SearchResult[]);
-          } else {
-            resolve([]);
-          }
-        }
-      );
-    } catch (error) {
-      clearTimeout(timeoutId);
-      reject(error);
-    }
-  });
 }
 
 

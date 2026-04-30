@@ -3,7 +3,7 @@
  * Main entry point for the Chrome extension background script
  */
 
-import { DNR_RULES } from '../constants/api';
+import { DNR_RULES } from '../constants/dnr';
 import { setupMessageRouter } from './messageRouter';
 
 /**
@@ -31,7 +31,7 @@ function setupOllamaRules(): void {
         }
       }
     ]
-  }).catch(err => console.error('[Background] Failed to setup Ollama rules:', err));
+  }).catch((err: unknown) => console.error('[Background] Failed to setup Ollama rules:', err));
 }
 
 /**
