@@ -104,6 +104,14 @@ export function setupMessageRouter(): void {
 
       activeStreams.set(requestId, port);
 
+      // Handle port messages (keepalive)
+      port.onMessage.addListener((message) => {
+        // Ignore keepalive messages, just keep the port active
+        if (message.type === 'keepalive') {
+          // Port is alive, no action needed
+        }
+      });
+
       port.onDisconnect.addListener(() => {
         console.log('[Message Router] Port disconnected for streaming:', requestId);
         activeStreams.delete(requestId);

@@ -55,14 +55,21 @@ export async function* chatStream(
   // Establish a long-lived port connection to keep service worker alive
   const port = chrome.runtime.connect({ name: `ollama-stream-${requestId}` });
   
-  // Start the stream via background worker (no callback needed for streaming)
+  // Set up keepalive interval to prevent port from being garbage collected during long model loading
+  const portKeepaliveInterval = setInterval(() => {
+    try {
+      port.postMessage({ type: 'keepalive' });
+    } catch (e) {
+      // Port might be disconnected, ignore errors
+    }
+  }, 10000); // Send keepalive every 10 seconds
+  
+  // Start the stream via background worker (fire-and-forget, no callback needed)
   chrome.runtime.sendMessage({
     type: 'OLLAMA_CHAT_STREAM',
     request,
     hostUrl,
     requestId,
-  }, () => {
-    // Ignore errors from initial message - streaming errors are handled separately
   });
 
   try {
@@ -126,8 +133,9 @@ export async function* chatStream(
       throw error;
     }
   } finally {
-    // Clean up listener and port
+    // Clean up listener, port, and keepalive interval
     chrome.runtime.onMessage.removeListener(messageListener);
+    clearInterval(portKeepaliveInterval);
     port.disconnect();
   }
 }
