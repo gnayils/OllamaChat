@@ -264,6 +264,12 @@ export function useChat(hostUrl?: string): UseChatReturn {
         );
       }
     } catch (err) {
+      // Don't show error if the stream was intentionally aborted (e.g., new chat)
+      if (isCancelledRef.current || (err instanceof DOMException && err.name === 'AbortError')) {
+        console.log('[useChat] Stream was cancelled, not showing error');
+        return;
+      }
+
       const errorMessage = err instanceof Error
         ? err.message
         : 'Failed to get response from Ollama';

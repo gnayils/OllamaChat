@@ -154,13 +154,24 @@ export async function handleChatStream(
     } catch (error) {
       clearTimeout(timeoutId);
       lastError = error instanceof Error ? error : new Error(String(error));
+      
+      // Check if this was an intentional abort (user cancelled)
+      const isAbortError = lastError.name === 'AbortError';
+      
+      // Don't retry on user-initiated abort
+      if (isAbortError) {
+        console.log('[Ollama Service] Stream was aborted, stopping without retry');
+        clearInterval(keepaliveInterval);
+        return; // Exit immediately without sending error or retrying
+      }
+      
       console.error(`[Ollama Service] Chat attempt ${attempt + 1} failed:`, lastError);
       console.error(`[Ollama Service] Error name:`, lastError.name);
       console.error(`[Ollama Service] Error message:`, lastError.message);
       console.error(`[Ollama Service] Error stack:`, lastError.stack);
       
       // Check if this was a timeout (AbortError from our timeout controller)
-      const isTimeout = lastError.name === 'AbortError';
+      const isTimeout = isAbortError;
       const isNetworkError = lastError.message.includes('fetch') || lastError.message.includes('network');
       
       let errorMessage: string;
