@@ -78,7 +78,7 @@ const Header: React.FC<HeaderProps> = ({
   };
   return (
     <header className="w-full h-[60px] bg-surface-header border-b border-border-primary px-4 flex items-center justify-between sticky top-0 z-50">
-      {/* Left: Logo + New Chat Button */}
+      {/* Left Section: Logo + Title */}
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 rounded-lg flex items-center justify-center">
           <svg className="w-8 h-8" viewBox="0 0 1024 1024" fill="currentColor">
@@ -86,6 +86,11 @@ const Header: React.FC<HeaderProps> = ({
           </svg>
         </div>
         <span className="text-lg font-semibold text-text-primary tracking-tight">Ollama Chat</span>
+      </div>
+      
+      {/* Right Section: All Interactive Controls */}
+      <div className="flex items-center gap-3">
+        {/* Group 1: New Chat Button */}
         <button
           onClick={handleNewChatClick}
           disabled={!hasMessages}
@@ -96,13 +101,14 @@ const Header: React.FC<HeaderProps> = ({
         >
           <NewChatIcon className="w-4 h-4" />
         </button>
-      </div>
-      
-      {/* Right: Thinking Toggle + Web Search Toggle + Model Selector */}
-      <div className="flex items-center gap-3">
-        {/* Thinking Toggle - Only show if model supports thinking */}
-        {hasModels && supportsThinking && (
-          <div className="flex items-center gap-2">
+        
+        {/* Separator */}
+        <div className="w-px h-6 bg-border-primary"></div>
+        
+        {/* Group 2: Thinking Toggle + Web Search Toggle + Model Selector */}
+        <div className="flex items-center gap-2">
+          {/* Thinking Toggle - Only show if model supports thinking */}
+          {hasModels && supportsThinking && (
             <button
               onClick={() => onThinkingToggle(!thinkingEnabled)}
               className={`p-2 text-sm font-medium transition-all border rounded-md
@@ -114,12 +120,10 @@ const Header: React.FC<HeaderProps> = ({
             >
               <ThinkingIcon className="w-4 h-4" />
             </button>
-          </div>
-        )}
-        
-        {/* Web Search Toggle - Only show if model supports tools */}
-        {supportsTools && (
-          <div className="flex items-center gap-2">
+          )}
+          
+          {/* Web Search Toggle - Only show if model supports tools */}
+          {supportsTools && (
             <button
               onClick={() => onWebSearchToggle(!webSearchEnabled)}
               className={`p-2 text-sm font-medium transition-all border rounded-md
@@ -131,57 +135,60 @@ const Header: React.FC<HeaderProps> = ({
             >
               <WebSearchIcon className="w-4 h-4" />
             </button>
-          </div>
-        )}
-        
-        {/* Model Selector */}
-        <div className="relative" ref={dropdownRef}>
-          <button
-            onClick={() => !isLoading && setIsOpen(!isOpen)}
-            disabled={isLoading}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-transparent border border-border-primary rounded-lg text-sm font-medium text-text-primary
-                       hover:border-border-secondary hover:bg-surface-hover/50 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <span className="max-w-min truncate">
-              {isLoading ? 'Loading...' : selectedModel || 'Select model'}
-            </span>
-            <svg 
-              className={`w-3.5 h-3.5 text-text-secondary transition-transform ${isOpen ? 'rotate-180' : ''}`} 
-              fill="none" 
-              stroke="currentColor" 
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          
-          {/* Dropdown Menu */}
-          {isOpen && models.length > 0 && (
-            <div className="absolute right-0 top-full mt-1 min-w-max max-w-min bg-surface-card border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
-              <div className="max-h-60 overflow-y-auto py-1">
-                {isLoading ? (
-                  <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
-                ) : (
-                  models.map((model) => (
-                    <button
-                      key={model.name}
-                      onClick={() => handleSelect(model.name)}
-                      className={`block w-full text-left px-3 py-2 text-sm transition-colors ${
-                        selectedModel === model.name
-                          ? 'bg-surface-active text-text-on-active'
-                          : 'text-text-primary hover:bg-surface-hover'
-                      }`}
-                    >
-                      {model.name}
-                    </button>
-                  ))
-                )}
-              </div>
-            </div>
           )}
+          
+          {/* Model Selector */}
+          <div className="relative" ref={dropdownRef}>
+            <button
+              onClick={() => !isLoading && setIsOpen(!isOpen)}
+              disabled={isLoading}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-transparent border border-border-primary rounded-lg text-sm font-medium text-text-primary
+                         hover:border-border-secondary hover:bg-surface-hover/50 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span className="max-w-min truncate">
+                {isLoading ? 'Loading...' : selectedModel || 'Select model'}
+              </span>
+              <svg 
+                className={`w-3.5 h-3.5 text-text-secondary transition-transform ${isOpen ? 'rotate-180' : ''}`} 
+                fill="none" 
+                stroke="currentColor" 
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            
+            {/* Dropdown Menu */}
+            {isOpen && models.length > 0 && (
+              <div className="absolute right-0 top-full mt-1 min-w-max max-w-min bg-surface-card border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
+                <div className="max-h-60 overflow-y-auto py-1">
+                  {isLoading ? (
+                    <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
+                  ) : (
+                    models.map((model) => (
+                      <button
+                        key={model.name}
+                        onClick={() => handleSelect(model.name)}
+                        className={`block w-full text-left px-3 py-2 text-sm transition-colors ${
+                          selectedModel === model.name
+                            ? 'bg-surface-active text-text-on-active'
+                            : 'text-text-primary hover:bg-surface-hover'
+                        }`}
+                      >
+                        {model.name}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-
-        {/* Host Connection */}
+        
+        {/* Separator */}
+        <div className="w-px h-6 bg-border-primary"></div>
+        
+        {/* Group 3: Host Connection */}
         <div className="flex items-center gap-2">
           <input
             type="text"
