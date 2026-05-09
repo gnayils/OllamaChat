@@ -10,6 +10,7 @@ interface UseChatReturn {
   error: string | null;
   sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[]) => Promise<void>;
   clearMessages: () => void;
+  stopGeneration: () => void;
 }
 
 interface ChatRoundResult {
@@ -298,11 +299,23 @@ export function useChat(hostUrl?: string): UseChatReturn {
     setIsLoading(false);
   }, []);
 
+  const stopGeneration = useCallback(() => {
+    isCancelledRef.current = true;
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    // Note: We don't clear messages here - just stop the streaming
+    setIsLoading(false);
+  }, []);
+
   return {
     messages,
     isLoading,
     error,
     sendMessage,
     clearMessages,
+    stopGeneration,
   };
 }

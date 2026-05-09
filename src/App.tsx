@@ -21,7 +21,7 @@ function App() {
     clearConnectionError,
   } = useHostConnection();
   
-  const { messages, isLoading: isChatLoading, error: chatError, sendMessage, clearMessages } = useChat(isConnected ? fullHostUrl : undefined);
+  const { messages, isLoading: isChatLoading, error: chatError, sendMessage, clearMessages, stopGeneration } = useChat(isConnected ? fullHostUrl : undefined);
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
@@ -153,6 +153,7 @@ function App() {
         <MessageList messages={messages} isLoading={isChatLoading} />
         <InputArea 
           onSendMessage={handleSendMessage} 
+          onStopMessage={stopGeneration}
           isLoading={isChatLoading}
           supportsImages={modelCapabilities.supportsImages}
           hasModel={models.length > 0}
