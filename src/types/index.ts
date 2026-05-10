@@ -29,6 +29,7 @@ export type {
 export type {
   SearchResult,
   ToolResult,
+  SearchEngine,
 } from './search';
 
 

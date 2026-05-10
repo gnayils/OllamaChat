@@ -2,6 +2,8 @@
  * Search and Tool Types
  */
 
+export type SearchEngine = 'duckduckgo' | 'bing';
+
 export interface SearchResult {
   title: string;
   url: string;

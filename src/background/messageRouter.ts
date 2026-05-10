@@ -5,8 +5,11 @@
 
 import * as ollamaApi from '../api/ollama/client';
 import { searchDuckDuckGo } from '../api/search/duckduckgo';
+import { searchBing } from '../api/search/bing';
+import { SEARCH_CONFIG } from '../constants/search';
 import { handleChatStream } from './ollamaService';
 import type { ExtensionRequest, MessageHandler } from '../shared/messaging';
+import type { SearchEngine } from '../types/search';
 
 // Track active streaming ports and abort controllers
 const activeStreams = new Map<string, chrome.runtime.Port>();
@@ -20,15 +23,22 @@ const messageHandlers = new Map<string, MessageHandler>();
 // ---------------------------------------------------------------------------
 
 messageHandlers.set('WEB_SEARCH', async (request) => {
-  const { query, maxResults } = request as Extract<ExtensionRequest, { type: 'WEB_SEARCH' }>;
+  const { query, maxResults, engine } = request as Extract<ExtensionRequest, { type: 'WEB_SEARCH' }>;
+  const searchEngine = (engine as SearchEngine) || SEARCH_CONFIG.DEFAULT_ENGINE;
+
   try {
-    const results = await searchDuckDuckGo(query, maxResults);
+    let results;
+    if (searchEngine === 'bing') {
+      results = await searchBing(query, maxResults);
+    } else {
+      results = await searchDuckDuckGo(query, maxResults);
+    }
     return { results };
   } catch (error) {
-    console.error('[Web Search] DuckDuckGo search failed:', error);
+    console.error(`[Web Search] ${searchEngine} search failed:`, error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(
-      `Web search failed: ${errorMessage}. DuckDuckGo may be blocking automated requests. Please try again later or use a different search query.`
+      `Web search failed: ${errorMessage}. ${searchEngine === 'bing' ? 'Bing' : 'DuckDuckGo'} may be blocking automated requests. Please try again later or use a different search query.`
     );
   }
 });

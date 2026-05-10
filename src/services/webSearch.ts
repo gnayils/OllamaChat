@@ -1,9 +1,9 @@
 import { sendExtensionMessage } from '../shared/messaging';
-import type { SearchResult } from '../types';
+import { SEARCH_CONFIG } from '../constants/search';
+import type { SearchResult, SearchEngine } from '../types';
 
 // Web search configuration
-const SEARCH_CONFIG = {
-  primaryEngine: 'duckduckgo' as const,
+const WEB_SEARCH_CONFIG = {
   maxResults: 5,
 };
 
@@ -11,15 +11,16 @@ const SEARCH_CONFIG = {
  * Perform web search using available search engines
  * Uses Chrome background service worker to avoid CORS issues
  */
-export async function performWebSearch(query: string, numResults?: number): Promise<SearchResult[]> {
-  const maxResults = numResults ?? SEARCH_CONFIG.maxResults;
+export async function performWebSearch(query: string, numResults?: number, engine?: SearchEngine): Promise<SearchResult[]> {
+  const maxResults = numResults ?? WEB_SEARCH_CONFIG.maxResults;
+  const searchEngine = engine || SEARCH_CONFIG.DEFAULT_ENGINE;
 
   try {
     const response = await sendExtensionMessage<{ results: SearchResult[] }>({
       type: 'WEB_SEARCH',
       query,
       maxResults,
-      engine: SEARCH_CONFIG.primaryEngine,
+      engine: searchEngine,
     });
     return response.results || [];
   } catch (error) {
