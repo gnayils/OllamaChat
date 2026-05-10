@@ -145,7 +145,28 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                           {entry.error ? (
                             <div className="pl-2 text-status-error-text break-words">Error: {entry.error}</div>
                           ) : (
-                            <div className="pl-2 break-words">{entry.result}</div>
+                            <div className="pl-2 break-words">
+                              {entry.result.split('\n').map((line: string, lineIdx: number) => {
+                                // Check if this line contains a URL
+                                const urlMatch = line.match(/^(URL:\s*)(https?:\/\/[^\s]+)$/);
+                                if (urlMatch) {
+                                  return (
+                                    <div key={lineIdx}>
+                                      <span>{urlMatch[1]}</span>
+                                      <a
+                                        href={urlMatch[2]}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                                      >
+                                        {urlMatch[2]}
+                                      </a>
+                                    </div>
+                                  );
+                                }
+                                return <div key={lineIdx}>{line}</div>;
+                              })}
+                            </div>
                           )}
                         </div>
                       );
