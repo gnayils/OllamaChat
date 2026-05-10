@@ -129,18 +129,52 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
   const { tabId } = request as Extract<ExtensionRequest, { type: 'TAB_CONTENT' }>;
   
   try {
-    // Extract content from the specified tab using readability-inspired algorithm
+    // Extract content from the specified tab using enhanced readability-inspired algorithm
     // IMPORTANT: Work on a clone to avoid modifying the actual page
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       func: () => {
-        // Try to find main content area using heuristics
-        let contentContainer = document.querySelector('article, main, [role="main"], .content, .post, .article, #content, #main');
+        // Helper function to extract text from Shadow DOM
+        const getTextFromShadowDOM = (element: Element): string[] => {
+          const texts: string[] = [];
+          if ((element as any).shadowRoot) {
+            const shadowContent = (element as any).shadowRoot.textContent;
+            if (shadowContent && shadowContent.trim()) {
+              texts.push(shadowContent.trim());
+            }
+          }
+          return texts;
+        };
+
+        // Try multiple strategies to find main content area
+        let contentContainer: Element | null = null;
         
-        // If no semantic container found, use body but score child elements
+        // Strategy 1: Check for Reddit-specific structures
+        const redditPost = document.querySelector('shreddit-post, [data-testid="post-container"], .Post, .rpBJOHq2PR60pnwJlUyP0');
+        const redditComments = document.querySelector('shreddit-comment-tree, #comment-tree, .commentarea');
+        
+        if (redditPost || redditComments) {
+          // Create a wrapper to combine post and comments
+          const wrapper = document.createElement('div');
+          if (redditPost) {
+            const clone = redditPost.cloneNode(true) as Element;
+            wrapper.appendChild(clone);
+          }
+          if (redditComments) {
+            const clone = redditComments.cloneNode(true) as Element;
+            wrapper.appendChild(clone);
+          }
+          contentContainer = wrapper;
+        }
+        
+        // Strategy 2: Traditional semantic containers
         if (!contentContainer) {
-          // Score potential content containers
-          const candidates = document.querySelectorAll('div, section, [class*="content"], [class*="article"], [class*="post"]');
+          contentContainer = document.querySelector('article, main, [role="main"], .content, .post, .article, #content, #main');
+        }
+        
+        // Strategy 3: Score potential content containers
+        if (!contentContainer) {
+          const candidates = document.querySelectorAll('div, section, [class*="content"], [class*="article"], [class*="post"], [class*="thread"]');
           let bestCandidate: Element | null = null;
           let bestScore = 0;
           
@@ -149,7 +183,7 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
             const textLength = candidate.textContent?.length || 0;
             
             // Prefer elements with more text content
-            score += Math.min(textLength / 100, 10);
+            score += Math.min(textLength / 100, 15);
             
             // Bonus for having paragraphs
             const paragraphs = candidate.querySelectorAll('p');
@@ -159,9 +193,21 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
             const headings = candidate.querySelectorAll('h1, h2, h3');
             score += headings.length * 2;
             
+            // Bonus for having divs with substantial text (common in modern frameworks)
+            const textDivs = Array.from(candidate.querySelectorAll('div')).filter(div => {
+              const text = div.textContent?.trim() || '';
+              return text.length > 50 && text.split(' ').length > 10;
+            });
+            score += textDivs.length * 2;
+            
             // Penalty for having too many links (likely navigation)
             const links = candidate.querySelectorAll('a');
-            score -= links.length;
+            score -= links.length * 0.5;
+            
+            // Penalty for very short content
+            if (textLength < 100) {
+              score -= 10;
+            }
             
             if (score > bestScore) {
               bestScore = score;
@@ -176,32 +222,33 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
         const clone = contentContainer.cloneNode(true) as Element;
         
         // Now work on the clone - remove non-essential elements
-        const elementsToRemove = clone.querySelectorAll('script, style, noscript, iframe, svg, canvas, object, embed, form');
+        const elementsToRemove = clone.querySelectorAll('script, style, noscript, iframe, svg, canvas, object, embed, form, button, input, select, textarea');
         elementsToRemove.forEach(el => el.remove());
         
-        // Remove navigation, footer, and sidebar elements
-        const structuralToRemove = clone.querySelectorAll('nav, footer, aside, header, .sidebar, .navigation, .menu');
+        // Remove navigation, footer, sidebar, and header elements
+        const structuralToRemove = clone.querySelectorAll('nav, footer, aside, header:not(article header), .sidebar, .navigation, .menu, .toolbar, .header-bar');
         structuralToRemove.forEach(el => el.remove());
         
-        // Remove hidden elements (check computed style on original, then remove from clone)
-        const originalElements = contentContainer.querySelectorAll('*');
-        const cloneElements = clone.querySelectorAll('*');
-        
-        originalElements.forEach((origEl, index) => {
-          if (index < cloneElements.length) {
-            const style = window.getComputedStyle(origEl);
-            if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
-              cloneElements[index].remove();
-            }
+        // Remove elements likely to be UI chrome (buttons, icons, etc.)
+        const uiElements = clone.querySelectorAll('[aria-label], [role="button"], .icon, .button:not([class*="post"]), .btn:not([class*="submit"])');
+        uiElements.forEach(el => {
+          // Only remove if it doesn't contain substantial text
+          const text = el.textContent?.trim() || '';
+          if (text.length < 100) {
+            el.remove();
           }
         });
         
-        // Extract text from the cloned content container
+        // Extract text content with enhanced strategy
         const extractText = (element: Element): string[] => {
           const lines: string[] = [];
           
-          // Handle block-level elements
-          const blockElements = element.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th');
+          // First, check for Shadow DOM content
+          const shadowTexts = getTextFromShadowDOM(element);
+          lines.push(...shadowTexts);
+          
+          // Handle block-level elements and common content containers
+          const blockElements = element.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th, div[class*="text"], div[class*="content"], div[class*="body"], span[class*="text"]');
           
           blockElements.forEach(el => {
             const text = el.textContent?.trim();
@@ -212,7 +259,7 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
             }
           });
           
-          // Get remaining text (from elements not captured above)
+          // Get remaining text from elements not captured above
           const remainingText = element.textContent?.trim();
           if (remainingText && remainingText.length > 0) {
             // Split by multiple spaces/newlines and filter
@@ -243,8 +290,10 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
           return line !== cleanedLines[index - 1];
         });
         
-        // Join and limit length
-        const finalContent = deduplicatedLines.join('\n\n').substring(0, 50000);
+        // Join and limit length (increased limit for better context)
+        const finalContent = deduplicatedLines.join('\n\n').substring(0, 100000);
+        
+        console.log('[Tab Content Extraction] Extracted', deduplicatedLines.length, 'lines,', finalContent.length, 'chars');
         
         return {
           title: document.title,
