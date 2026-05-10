@@ -129,171 +129,109 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
   const { tabId } = request as Extract<ExtensionRequest, { type: 'TAB_CONTENT' }>;
   
   try {
-    // Extract content from the specified tab using enhanced readability-inspired algorithm
+    // Extract content from the specified tab using simplified HTML cleaning strategy
     // IMPORTANT: Work on a clone to avoid modifying the actual page
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       func: () => {
-        // Helper function to extract text from Shadow DOM
-        const getTextFromShadowDOM = (element: Element): string[] => {
-          const texts: string[] = [];
-          if ((element as any).shadowRoot) {
-            const shadowContent = (element as any).shadowRoot.textContent;
-            if (shadowContent && shadowContent.trim()) {
-              texts.push(shadowContent.trim());
-            }
-          }
-          return texts;
-        };
-
-        // Try multiple strategies to find main content area
-        let contentContainer: Element | null = null;
+        // Step 1: Clone the entire document body to avoid modifying the actual page
+        const bodyClone = document.body.cloneNode(true) as HTMLElement;
         
-        // Strategy 1: Check for Reddit-specific structures
-        const redditPost = document.querySelector('shreddit-post, [data-testid="post-container"], .Post, .rpBJOHq2PR60pnwJlUyP0');
-        const redditComments = document.querySelector('shreddit-comment-tree, #comment-tree, .commentarea');
-        
-        if (redditPost || redditComments) {
-          // Create a wrapper to combine post and comments
-          const wrapper = document.createElement('div');
-          if (redditPost) {
-            const clone = redditPost.cloneNode(true) as Element;
-            wrapper.appendChild(clone);
-          }
-          if (redditComments) {
-            const clone = redditComments.cloneNode(true) as Element;
-            wrapper.appendChild(clone);
-          }
-          contentContainer = wrapper;
-        }
-        
-        // Strategy 2: Traditional semantic containers
-        if (!contentContainer) {
-          contentContainer = document.querySelector('article, main, [role="main"], .content, .post, .article, #content, #main');
-        }
-        
-        // Strategy 3: Score potential content containers
-        if (!contentContainer) {
-          const candidates = document.querySelectorAll('div, section, [class*="content"], [class*="article"], [class*="post"], [class*="thread"]');
-          let bestCandidate: Element | null = null;
-          let bestScore = 0;
-          
-          candidates.forEach(candidate => {
-            let score = 0;
-            const textLength = candidate.textContent?.length || 0;
-            
-            // Prefer elements with more text content
-            score += Math.min(textLength / 100, 15);
-            
-            // Bonus for having paragraphs
-            const paragraphs = candidate.querySelectorAll('p');
-            score += paragraphs.length * 3;
-            
-            // Bonus for having headings
-            const headings = candidate.querySelectorAll('h1, h2, h3');
-            score += headings.length * 2;
-            
-            // Bonus for having divs with substantial text (common in modern frameworks)
-            const textDivs = Array.from(candidate.querySelectorAll('div')).filter(div => {
-              const text = div.textContent?.trim() || '';
-              return text.length > 50 && text.split(' ').length > 10;
-            });
-            score += textDivs.length * 2;
-            
-            // Penalty for having too many links (likely navigation)
-            const links = candidate.querySelectorAll('a');
-            score -= links.length * 0.5;
-            
-            // Penalty for very short content
-            if (textLength < 100) {
-              score -= 10;
-            }
-            
-            if (score > bestScore) {
-              bestScore = score;
-              bestCandidate = candidate;
-            }
-          });
-          
-          contentContainer = bestCandidate || document.body;
-        }
-        
-        // IMPORTANT: Clone the content container to avoid modifying the actual page
-        const clone = contentContainer.cloneNode(true) as Element;
-        
-        // Now work on the clone - remove non-essential elements
-        const elementsToRemove = clone.querySelectorAll('script, style, noscript, iframe, svg, canvas, object, embed, form, button, input, select, textarea');
+        // Step 2: Remove all non-visual elements from the clone
+        const elementsToRemove = bodyClone.querySelectorAll(
+          'script, style, noscript, iframe, svg, canvas, object, embed, img, ' +
+          'nav, footer, aside, header:not(article header), .sidebar, .navigation, .menu, .toolbar'
+        );
         elementsToRemove.forEach(el => el.remove());
         
-        // Remove navigation, footer, sidebar, and header elements
-        const structuralToRemove = clone.querySelectorAll('nav, footer, aside, header:not(article header), .sidebar, .navigation, .menu, .toolbar, .header-bar');
-        structuralToRemove.forEach(el => el.remove());
+        // Step 3: Remove form elements and interactive UI components
+        const formElements = bodyClone.querySelectorAll('form, button, input, select, textarea');
+        formElements.forEach(el => el.remove());
         
-        // Remove elements likely to be UI chrome (buttons, icons, etc.)
-        const uiElements = clone.querySelectorAll('[aria-label], [role="button"], .icon, .button:not([class*="post"]), .btn:not([class*="submit"])');
-        uiElements.forEach(el => {
-          // Only remove if it doesn't contain substantial text
-          const text = el.textContent?.trim() || '';
-          if (text.length < 100) {
+        // Step 4: Remove hidden elements
+        const allElements = bodyClone.querySelectorAll('*');
+        allElements.forEach(el => {
+          const computedStyle = window.getComputedStyle(el);
+          if (computedStyle.display === 'none' || computedStyle.visibility === 'hidden') {
             el.remove();
           }
         });
         
-        // Extract text content with enhanced strategy
-        const extractText = (element: Element): string[] => {
-          const lines: string[] = [];
+        // Step 5: Strip all attributes from remaining tags
+        const remainingElements = bodyClone.querySelectorAll('*');
+        remainingElements.forEach(el => {
+          // Remove all attributes (including href from links)
+          while (el.attributes.length > 0) {
+            el.removeAttribute(el.attributes[0].name);
+          }
+        });
+        
+        // Step 6: Remove HTML comments
+        const walker = document.createTreeWalker(
+          bodyClone,
+          NodeFilter.SHOW_COMMENT,
+          null
+        );
+        
+        const commentsToRemove: Comment[] = [];
+        let commentNode = walker.nextNode() as Comment | null;
+        while (commentNode) {
+          commentsToRemove.push(commentNode);
+          commentNode = walker.nextNode() as Comment | null;
+        }
+        
+        commentsToRemove.forEach(comment => {
+          if (comment.parentNode) {
+            comment.parentNode.removeChild(comment);
+          }
+        });
+        
+        // Step 7: Remove empty tags (tags with no text content and no child elements)
+        // Iterate multiple times to catch nested empty tags
+        for (let iteration = 0; iteration < 5; iteration++) {
+          const allElements = Array.from(bodyClone.querySelectorAll('*'));
+          let removedCount = 0;
           
-          // First, check for Shadow DOM content
-          const shadowTexts = getTextFromShadowDOM(element);
-          lines.push(...shadowTexts);
-          
-          // Handle block-level elements and common content containers
-          const blockElements = element.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th, div[class*="text"], div[class*="content"], div[class*="body"], span[class*="text"]');
-          
-          blockElements.forEach(el => {
-            const text = el.textContent?.trim();
-            if (text && text.length > 0) {
-              lines.push(text);
-              // Clear text to avoid duplication when processing parent
-              el.textContent = '';
+          allElements.forEach(el => {
+            // Skip void elements that are naturally empty
+            const voidElements = ['br', 'hr', 'img', 'input', 'meta', 'link'];
+            if (voidElements.includes(el.tagName.toLowerCase())) {
+              return;
+            }
+            
+            // Check if element is empty (no text content and no child elements)
+            const textContent = el.textContent?.trim() || '';
+            const hasChildElements = el.children.length > 0;
+            
+            if (!textContent && !hasChildElements) {
+              if (el.parentNode) {
+                el.parentNode.removeChild(el);
+                removedCount++;
+              }
             }
           });
           
-          // Get remaining text from elements not captured above
-          const remainingText = element.textContent?.trim();
-          if (remainingText && remainingText.length > 0) {
-            // Split by multiple spaces/newlines and filter
-            const parts = remainingText.split(/\s{2,}|\n+/).map(s => s.trim()).filter(s => s.length > 0);
-            lines.push(...parts);
+          // If no elements were removed in this iteration, we're done
+          if (removedCount === 0) {
+            break;
           }
-          
-          return lines;
-        };
+        }
         
-        const textLines = extractText(clone);
+        // Step 8: Get the cleaned HTML
+        const cleanedHTML = bodyClone.innerHTML;
         
-        // Clean and deduplicate lines
-        const cleanedLines = textLines
-          .map(line => line.trim())
-          .filter(line => {
-            // Remove very short lines (likely noise)
-            if (line.length < 3) return false;
-            // Remove lines that are mostly non-text (symbols, URLs, etc.)
-            const textChars = line.replace(/[^a-zA-Z\u4e00-\u9fa5\d\s]/g, '').length;
-            if (textChars / line.length < 0.5) return false;
-            return true;
-          });
+        // Step 9: Remove all HTML tags, keeping only text content
+        const textContent = cleanedHTML.replace(/<[^>]*>/g, '');
         
-        // Remove duplicate consecutive lines
-        const deduplicatedLines = cleanedLines.filter((line, index) => {
-          if (index === 0) return true;
-          return line !== cleanedLines[index - 1];
-        });
+        // Step 10: Clean up whitespace - replace multiple spaces/newlines with single space
+        const cleanedText = textContent
+          .replace(/\s+/g, ' ')  // Replace multiple whitespace with single space
+          .trim();
         
-        // Join and limit length (increased limit for better context)
-        const finalContent = deduplicatedLines.join('\n\n').substring(0, 100000);
+        // Step 11: Limit length to prevent excessive data
+        const finalContent = cleanedText.substring(0, 100000);
         
-        console.log('[Tab Content Extraction] Extracted', deduplicatedLines.length, 'lines,', finalContent.length, 'chars');
+        console.log('[Tab Content Extraction] Extracted', finalContent.length, 'chars of cleaned text');
         
         return {
           title: document.title,
