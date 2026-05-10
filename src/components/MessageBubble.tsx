@@ -12,6 +12,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
   const hasThinkingBlocks = message.thinkingBlocks && message.thinkingBlocks.filter(b => b.content.trim()).length > 0;
   const hasToolProgress = message.tool_progress && message.tool_progress.length > 0;
+  const hasReferencedTabs = message.referencedTabs && message.referencedTabs.length > 0;
 
   const toggleSection = (key: string) => {
     setExpandedSections(prev => {
@@ -173,6 +174,26 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 : 'bg-transparent text-text-primary rounded-bl-md'
             }`}
           >
+            {/* Referenced tabs indicator */}
+            {isUser && hasReferencedTabs && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {message.referencedTabs!.map((tab) => (
+                  <div
+                    key={tab.id}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 
+                               border border-blue-200 dark:border-blue-800 rounded-lg
+                               text-blue-700 dark:text-blue-300 text-xs"
+                    title={tab.url}
+                  >
+                    <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg>
+                    <span className="truncate max-w-[200px]">{tab.title}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Images for user messages */}
             {isUser && message.images && message.images.length > 0 && (
               <div className="mb-3 flex gap-2 flex-wrap">

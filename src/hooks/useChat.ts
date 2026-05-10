@@ -1,8 +1,11 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, ReferencedTab } from '../types';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
+import { processTabReferences, hasTabReferences } from '../utils/tabContext';
+import { sendExtensionMessage } from '../shared/messaging';
+import type { TabInfo } from '../shared/messaging';
 
 interface UseChatReturn {
   messages: Message[];
@@ -187,12 +190,67 @@ export function useChat(hostUrl?: string): UseChatReturn {
       return;
     }
 
+    // Process tab references if present
+    let processedContent = content.trim();
+    let tabSystemMessages: ChatMessage[] = [];
+    let referencedTabs: ReferencedTab[] = [];
+    
+    if (hasTabReferences(content)) {
+      console.log('[useChat] Detected tab references in content');
+      // Fetch current tabs to resolve references
+      try {
+        const response = await sendExtensionMessage<{ tabs: TabInfo[] }>({
+          type: 'TAB_QUERY'
+        });
+        const availableTabs = response.tabs || [];
+        console.log('[useChat] Fetched tabs from extension:', availableTabs.length);
+        
+        // Process tab references
+        const result = processTabReferences(content, availableTabs);
+        processedContent = result.cleanedContent;
+        referencedTabs = result.referencedTabs;
+        
+        // Fetch actual content for each referenced tab
+        console.log('[useChat] Fetching content for referenced tabs:', referencedTabs.length);
+        const contentPromises = referencedTabs.map(async (tab) => {
+          try {
+            const contentResponse = await sendExtensionMessage<{ content: string; title: string; url: string }>({
+              type: 'TAB_CONTENT',
+              tabId: tab.id
+            });
+            return { id: tab.id, title: tab.title, url: tab.url, content: contentResponse.content };
+          } catch (error) {
+            console.error('[useChat] Failed to fetch content for tab', tab.id, error);
+            return { id: tab.id, title: tab.title, url: tab.url, content: '' };
+          }
+        });
+        
+        const tabsWithContent = await Promise.all(contentPromises);
+        
+        // Build system messages with actual content
+        tabSystemMessages = tabsWithContent.map(tab => ({
+          role: 'system' as const,
+          content: `The user is referencing this browser tab:\n\n[Referenced Tab]\nTitle: ${tab.title}\nURL: ${tab.url}\nPage Content:\n${tab.content || '(Content could not be extracted)'}\n\nPlease use this content to answer the user's questions about this tab.`
+        }));
+        
+        console.log('[useChat] Processed tab result:', {
+          cleanedContent: result.cleanedContent,
+          systemMessagesCount: tabSystemMessages.length,
+          referencedTabsCount: referencedTabs.length
+        });
+      } catch (error) {
+        console.error('[useChat] Failed to process tab references:', error);
+        // Continue with original content if processing fails
+      }
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
-      content: content.trim(),
+      content: processedContent,
       images: images && images.length > 0 ? images : undefined,
       timestamp: new Date(),
+      referencedTabs: referencedTabs.length > 0 ? referencedTabs : undefined,
     };
 
     setMessages((prev) => [...prev, userMessage]);
@@ -211,7 +269,8 @@ export function useChat(hostUrl?: string): UseChatReturn {
 
     const tools: Tool[] | undefined = enableWebSearch ? [webSearchToolDefinition] : undefined;
 
-    const conversationHistory: ChatMessage[] = messages
+    // Build conversation history with tab context messages
+    const baseHistory: ChatMessage[] = messages
       .concat(userMessage)
       .map((msg) => ({
         role: msg.role,
@@ -219,6 +278,21 @@ export function useChat(hostUrl?: string): UseChatReturn {
         images: msg.images,
         name: msg.name,
       }));
+    
+    // Inject tab system messages before the user message
+    let conversationHistory: ChatMessage[];
+    if (tabSystemMessages.length > 0) {
+      // Insert tab context messages right before the last user message
+      const allButLast = baseHistory.slice(0, -1);
+      const lastUserMessage = baseHistory[baseHistory.length - 1];
+      conversationHistory = [...allButLast, ...tabSystemMessages, lastUserMessage];
+      console.log('[useChat] Injected', tabSystemMessages.length, 'tab system messages');
+      console.log('[useChat] Conversation history length:', conversationHistory.length);
+      console.log('[useChat] Conversation history:', conversationHistory);
+    } else {
+      conversationHistory = baseHistory;
+      console.log('[useChat] No tab system messages to inject');
+    }
 
     try {
       abortControllerRef.current = new AbortController();

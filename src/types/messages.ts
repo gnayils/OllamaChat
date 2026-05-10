@@ -23,6 +23,12 @@ export interface ToolProgressBlock {
   entries: ToolProgressEntry[];
 }
 
+export interface ReferencedTab {
+  id: number;
+  title: string;
+  url: string;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'tool';
@@ -34,6 +40,7 @@ export interface Message {
   tool_calls?: ToolCall[];
   tool_progress?: ToolProgressBlock[];
   name?: string;
+  referencedTabs?: ReferencedTab[];
 }
 
 // Re-export ToolCall from api types

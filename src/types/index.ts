@@ -22,6 +22,7 @@ export type {
   ThinkingBlock,
   ToolProgressEntry,
   ToolProgressBlock,
+  ReferencedTab,
   Message,
 } from './messages';
 

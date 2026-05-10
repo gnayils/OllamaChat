@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Header from './components/Header';
 import MessageList from './components/MessageList';
-import InputArea from './components/InputArea';
+import RichTextInputArea from './components/RichTextInputArea';
 import { useHostConnection } from './hooks/useHostConnection';
 import { useChat } from './hooks/useChat';
 import { getModelCapabilities } from './services/ollama';
@@ -151,12 +151,13 @@ function App() {
         )}
         
         <MessageList messages={messages} isLoading={isChatLoading} />
-        <InputArea 
+        <RichTextInputArea 
           onSendMessage={handleSendMessage} 
           onStopMessage={stopGeneration}
           isLoading={isChatLoading}
           supportsImages={modelCapabilities.supportsImages}
           hasModel={models.length > 0}
+          isConnected={isConnected}
         />
       </main>
     </div>

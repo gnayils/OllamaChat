@@ -39,12 +39,30 @@ export interface OllamaChatStreamRequest {
   requestId: string;
 }
 
+export interface TabQueryRequest {
+  type: 'TAB_QUERY';
+  filter?: string;
+}
+
+export interface TabContentRequest {
+  type: 'TAB_CONTENT';
+  tabId: number;
+}
+
+export interface TabContentResponse {
+  content: string;
+  title: string;
+  url: string;
+}
+
 export type ExtensionRequest =
   | WebSearchRequest
   | OllamaFetchModelsRequest
   | OllamaCheckConnectionRequest
   | OllamaGetCapabilitiesRequest
-  | OllamaChatStreamRequest;
+  | OllamaChatStreamRequest
+  | TabQueryRequest
+  | TabContentRequest;
 
 // ============================================================================
 // Stream Messages (Background -> Popup/Content)
@@ -99,6 +117,18 @@ export interface WebSearchResponse {
 export interface ChatStreamAckResponse {
   started?: boolean;
   error?: string;
+}
+
+export interface TabInfo {
+  id: number;
+  title: string;
+  url: string;
+  favIconUrl?: string;
+  content?: string; // Extracted page content for model context
+}
+
+export interface TabQueryResponse {
+  tabs: TabInfo[];
 }
 
 // ============================================================================

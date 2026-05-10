@@ -3,18 +3,32 @@ import react from '@vitejs/plugin-react'
 import webExtension from 'vite-plugin-web-extension'
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [
-    react(),
-    webExtension({
-      manifest: 'public/manifest.json',
-      additionalInputs: ['index.html', 'src/background/index.ts'],
-      skipManifestValidation: true,
-    }),
-  ],
-  define: {
-    'process.env.NODE_ENV': JSON.stringify('production'),
-    'process.env': JSON.stringify({}),
-  },
-  base: './',
+export default defineConfig(({ mode }) => {
+  const isDev = mode === 'development'
+  
+  return {
+    plugins: [
+      react(),
+      webExtension({
+        manifest: 'public/manifest.json',
+        additionalInputs: ['index.html', 'src/background/index.ts'],
+        skipManifestValidation: true,
+      }),
+    ],
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(isDev ? 'development' : 'production'),
+      'process.env': JSON.stringify({}),
+    },
+    base: './',
+    build: {
+      // Generate source maps for better debugging
+      sourcemap: isDev ? 'inline' : true,
+      // Disable minification in development mode for easier debugging
+      minify: isDev ? false : 'esbuild',
+    },
+    // Optimize dev server experience
+    server: {
+      sourcemapIgnoreList: false,
+    },
+  }
 })
