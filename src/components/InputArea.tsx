@@ -82,6 +82,26 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, onStopMessage, isL
     }
   };
 
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image') !== -1) {
+        const file = items[i].getAsFile();
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const base64 = event.target?.result as string;
+            const base64Data = base64.split(',')[1];
+            setAttachedImages(prev => [...prev, { name: file.name || 'pasted-image.png', base64: base64Data }]);
+          };
+          reader.readAsDataURL(file);
+        }
+      }
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInputValue(e.target.value);
   };
@@ -136,6 +156,7 @@ const InputArea: React.FC<InputAreaProps> = ({ onSendMessage, onStopMessage, isL
               ref={textareaRef}
               value={inputValue}
               onChange={handleChange}
+              onPaste={handlePaste}
               onKeyDown={handleKeyPress}
               placeholder={hasModel ? (supportsImages ? "Send a message or upload an image..." : "Send a message...") : "No model available..."}
               disabled={isLoading || !hasModel}
