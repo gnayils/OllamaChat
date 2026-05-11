@@ -102,6 +102,72 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     }
   };
 
+  // Handle pasting images from clipboard
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    // Check if there's an image in the clipboard
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      
+      // Handle binary image data (e.g., from screenshots)
+      if (item.type.startsWith('image/')) {
+        e.preventDefault(); // Prevent default paste behavior
+        const file = item.getAsFile();
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const base64 = event.target?.result as string;
+            const base64Data = base64.split(',')[1];
+            const fileName = `pasted-image-${Date.now()}.${file.type.split('/')[1] || 'png'}`;
+            setAttachedImages(prev => [...prev, { name: fileName, base64: base64Data }]);
+          };
+          reader.readAsDataURL(file);
+        }
+        return; // Exit after handling the image
+      }
+      
+      // Handle text that might contain a file path
+      if (item.type === 'text/plain') {
+        item.getAsString((pastedText) => {
+          // Check if the text looks like a file URL for an image
+          if (pastedText.startsWith('file:///') && 
+              (pastedText.toLowerCase().endsWith('.png') || 
+               pastedText.toLowerCase().endsWith('.jpg') || 
+               pastedText.toLowerCase().endsWith('.jpeg') || 
+               pastedText.toLowerCase().endsWith('.gif') || 
+               pastedText.toLowerCase().endsWith('.webp') || 
+               pastedText.toLowerCase().endsWith('.bmp'))) {
+            e.preventDefault(); // Prevent default paste behavior
+            
+            // Try to load the image from the file path
+            fetch(pastedText)
+              .then(response => response.blob())
+              .then(blob => {
+                if (blob.type.startsWith('image/')) {
+                  const reader = new FileReader();
+                  reader.onload = (event) => {
+                    const base64 = event.target?.result as string;
+                    const base64Data = base64.split(',')[1];
+                    const fileName = pastedText.split('/').pop() || `pasted-file-${Date.now()}`;
+                    setAttachedImages(prev => [...prev, { name: fileName, base64: base64Data }]);
+                  };
+                  reader.readAsDataURL(blob);
+                }
+              })
+              .catch(error => {
+                console.error('[RichTextInputArea] Failed to load image from file path:', error);
+                // If we can't load the image, the original text has already been prevented
+                // This is acceptable as file:/// URLs aren't typically useful as plain text
+              });
+          }
+        });
+        return; // Exit after handling the text
+      }
+    }
+  };
+
   const removeImage = (index: number) => {
     setAttachedImages(prev => prev.filter((_, i) => i !== index));
   };
@@ -363,8 +429,9 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
               ref={textareaRef}
               value={inputValue}
               onChange={handleChange}
+              onPaste={handlePaste}
               onKeyDown={handleKeyPress}
-              placeholder={hasModel ? (supportsImages ? "Send a message with referenced tabs or uploaded images..." : "Send a message with referenced tabs...") : "No model available..."}
+              placeholder={hasModel ? (supportsImages ? "Send a message with tab pages and images..." : "Send a message with tab pages...") : "No model available..."}
               disabled={isLoading || !hasModel}
               rows={1}
               className="relative w-full bg-transparent text-text-primary
