@@ -364,10 +364,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                   <button
                     onClick={() => removeImage(index)}
                     className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full 
-                               flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 
+                               flex items-center justify-center opacity-0 group-hover:opacity-100 
                                transition-opacity hover:bg-red-600"
                   >
-                    ×
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                   </button>
                 </div>
               ))}
@@ -395,11 +397,13 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                   <button
                     onClick={() => removeTab(tab.id)}
                     className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
-                               flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 
+                               flex items-center justify-center opacity-0 group-hover:opacity-100 
                                transition-opacity hover:bg-red-600"
                     title="Remove tab reference"
                   >
-                    ×
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                   </button>
                 </span>
               ))}
