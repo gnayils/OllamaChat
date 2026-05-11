@@ -221,14 +221,22 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
         const cleanedHTML = bodyClone.innerHTML;
         
         // Step 9: Remove all HTML tags, keeping only text content
-        const textContent = cleanedHTML.replace(/<[^>]*>/g, '');
+        const textContent = cleanedHTML.replace(/<[^>]*>/g, ' ');
         
-        // Step 10: Clean up whitespace - replace multiple spaces/newlines with single space
-        const cleanedText = textContent
-          .replace(/\s+/g, ' ')  // Replace multiple whitespace with single space
+        // Step 10: Decode HTML entities (e.g., &amp; -> &, &nbsp; -> space)
+        const decodeHTMLEntities = (text: string): string => {
+          const textarea = document.createElement('textarea');
+          textarea.innerHTML = text;
+          return textarea.value;
+        };
+        const decodedText = decodeHTMLEntities(textContent);
+        
+        // Step 11: Clean up whitespace - replace multiple spaces/newlines with single space
+        const cleanedText = decodedText
+          .replace(/\s{2,}/g, '\n')  // Replace multiple whitespace with single line break
           .trim();
         
-        // Step 11: Limit length to prevent excessive data
+        // Step 12: Limit length to prevent excessive data
         const finalContent = cleanedText.substring(0, 100000);
         
         console.log('[Tab Content Extraction] Extracted', finalContent.length, 'chars of cleaned text');
