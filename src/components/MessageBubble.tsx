@@ -240,6 +240,16 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
+                    a: ({ href, children }) => (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                      >
+                        {children}
+                      </a>
+                    ),
                     p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
                     table: ({ children }) => (
                       <div className="overflow-x-auto my-4">

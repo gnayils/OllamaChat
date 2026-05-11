@@ -99,7 +99,7 @@ export function parseBingResults(html: string, maxResults: number): SearchResult
     const snippetMatch = resultHtml.match(snippetRegex);
     
     if (titleMatch) {
-      const url = titleMatch[1];
+      const url = cleanHtmlText(titleMatch[1]);
       const title = cleanHtmlText(titleMatch[2]);
       
       // Extract snippet with multiple fallback strategies
@@ -178,6 +178,7 @@ export function parseDuckDuckGoResults(html: string, maxResults: number): Search
     
     if (titleMatch) {
       const title = cleanHtmlText(titleMatch[1]);
+      // Extract URL from DuckDuckGo result (decode HTML entities)
       const url = urlMatch ? cleanHtmlText(urlMatch[1]) : '';
       
       // Extract snippet with multiple fallback strategies
