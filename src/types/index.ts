@@ -23,6 +23,7 @@ export type {
   ToolProgressEntry,
   ToolProgressBlock,
   ReferencedTab,
+  ReferencedPDF,
   Message,
 } from './messages';
 

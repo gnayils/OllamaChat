@@ -29,6 +29,12 @@ export interface ReferencedTab {
   url: string;
 }
 
+export interface ReferencedPDF {
+  name: string;
+  pageCount: number;
+  content: string;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'tool';
@@ -41,6 +47,7 @@ export interface Message {
   tool_progress?: ToolProgressBlock[];
   name?: string;
   referencedTabs?: ReferencedTab[];
+  referencedPdfs?: ReferencedPDF[];
 }
 
 // Re-export ToolCall from api types

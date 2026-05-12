@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { sendExtensionMessage } from '../shared/messaging';
 import type { TabInfo } from '../shared/messaging';
+import { extractPdfText, isValidPdf } from '../utils/pdfProcessor';
 
 interface RichTextInputAreaProps {
-  onSendMessage: (message: string, images?: string[]) => void;
+  onSendMessage: (message: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>) => void;
   onStopMessage: () => void;
   isLoading: boolean;
   supportsImages: boolean;
@@ -21,7 +22,9 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
 }) => {
   const [inputValue, setInputValue] = useState('');
   const [attachedImages, setAttachedImages] = useState<Array<{ name: string; base64: string }>>([]);
+  const [attachedPdfs, setAttachedPdfs] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; pageCount?: number }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   
   // Tab reference state
@@ -78,6 +81,53 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       setAttachedImages([]);
     }
   }, [supportsImages, attachedImages.length]);
+
+  // Handle PDF file selection
+  const handlePdfSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (!isValidPdf(file)) continue;
+
+      // Add placeholder entry while extracting
+      setAttachedPdfs(prev => [...prev, { name: file.name, file, extracting: true }]);
+
+      try {
+        // Extract text from PDF
+        const result = await extractPdfText(file);
+        
+        if (result.error) {
+          // Update with error
+          setAttachedPdfs(prev => prev.map(pdf => 
+            pdf.file === file ? { ...pdf, extracting: false, error: result.error } : pdf
+          ));
+        } else {
+          // Update with extracted content
+          setAttachedPdfs(prev => prev.map(pdf => 
+            pdf.file === file ? { 
+              ...pdf, 
+              extracting: false, 
+              error: undefined,
+              content: result.content,
+              pageCount: result.pageCount
+            } : pdf
+          ));
+        }
+      } catch (error) {
+        console.error('[RichTextInputArea] PDF extraction failed:', error);
+        setAttachedPdfs(prev => prev.map(pdf => 
+          pdf.file === file ? { ...pdf, extracting: false, error: 'Failed to extract PDF content' } : pdf
+        ));
+      }
+    }
+    
+    // Reset input value so same file can be selected again
+    if (pdfInputRef.current) {
+      pdfInputRef.current.value = '';
+    }
+  };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -172,10 +222,23 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     setAttachedImages(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleSend = () => {
+  const removePdf = (index: number) => {
+    setAttachedPdfs(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSend = async () => {
     const trimmedValue = inputValue.trim();
-    if ((trimmedValue || attachedImages.length > 0 || selectedTabs.length > 0) && !isLoading && hasModel) {
+    if ((trimmedValue || attachedImages.length > 0 || selectedTabs.length > 0 || attachedPdfs.length > 0) && !isLoading && hasModel) {
       const images = attachedImages.map(img => img.base64);
+      
+      // Prepare PDF data (only include successfully extracted PDFs)
+      const pdfs = attachedPdfs
+        .filter(pdf => !pdf.extracting && !pdf.error && pdf.content !== undefined && pdf.pageCount !== undefined)
+        .map(pdf => ({
+          name: pdf.name,
+          content: pdf.content!,
+          pageCount: pdf.pageCount!
+        }));
       
       // Reconstruct content with @{id} format for backend compatibility
       let finalContent = trimmedValue;
@@ -185,10 +248,11 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
         finalContent = trimmedValue ? `${trimmedValue} ${tabReferences}` : tabReferences;
       }
       
-      onSendMessage(finalContent || 'Describe this image', images);
+      onSendMessage(finalContent || 'Describe this image', images, pdfs);
       setInputValue('');
       setAttachedImages([]);
       setSelectedTabs([]);
+      setAttachedPdfs([]);
     }
   };
 
@@ -329,6 +393,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     handleCloseAddMenu();
   };
 
+  // Handle PDF option from add menu
+  const handleAddPdf = () => {
+    pdfInputRef.current?.click();
+    handleCloseAddMenu();
+  };
+
   // Handle direct tab selection from menu
   const handleMenuTabSelect = (tab: TabInfo) => {
     insertTabReference(tab);
@@ -372,6 +442,57 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     </svg>
                   </button>
                 </div>
+              ))}
+            </div>
+          )}
+          
+          {/* Attached PDFs preview */}
+          {attachedPdfs.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
+              {attachedPdfs.map((pdf, index) => (
+                <span
+                  key={index}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-md
+                             text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
+                             ${pdf.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
+                               pdf.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
+                               'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300'}`}
+                  title={pdf.error || pdf.name}
+                >
+                  <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                  </svg>
+                  <span className="truncate max-w-[150px]">
+                    {pdf.name}
+                    {pdf.pageCount && !pdf.extracting && !pdf.error && (
+                      <span className="text-xs opacity-75 ml-1">({pdf.pageCount}p)</span>
+                    )}
+                  </span>
+                  {pdf.extracting && (
+                    <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  )}
+                  {pdf.error && (
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  )}
+                  
+                  {/* Remove button */}
+                  <button
+                    onClick={() => removePdf(index)}
+                    className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
+                               flex items-center justify-center opacity-0 group-hover:opacity-100 
+                               transition-opacity hover:bg-red-600"
+                    title="Remove PDF"
+                  >
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </span>
               ))}
             </div>
           )}
@@ -540,7 +661,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 )}
               </div>
               
-              {/* Separator and Image Option (only if model supports images) */}
+              {/* Separator and Image/PDF Options (only if model supports images) */}
               {supportsImages && (
                 <>
                   {/* Separator */}
@@ -561,18 +682,45 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     </svg>
                     <span className="text-sm text-text-primary">Image</span>
                   </button>
+                  
+                  {/* Separator */}
+                  <div className="border-t border-border-primary"></div>
+                  
+                  {/* PDF Option */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAddPdf();
+                    }}
+                    className="w-full px-4 py-2.5 flex items-center gap-3 text-left
+                               hover:bg-surface-hover transition-colors"
+                  >
+                    <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <span className="text-sm text-text-primary">PDF</span>
+                  </button>
                 </>
               )}
             </div>
           )}
           
-          {/* Hidden file input */}
+          {/* Hidden file inputs */}
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*"
             multiple
             onChange={handleImageSelect}
+            className="hidden"
+          />
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            multiple
+            onChange={handlePdfSelect}
             className="hidden"
           />
         </div>

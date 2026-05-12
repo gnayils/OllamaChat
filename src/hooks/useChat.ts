@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, ReferencedTab } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, ReferencedTab, ReferencedPDF } from '../types';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';
@@ -11,7 +11,7 @@ interface UseChatReturn {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[]) => Promise<void>;
+  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>) => Promise<void>;
   clearMessages: () => void;
   stopGeneration: () => void;
 }
@@ -183,7 +183,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
   const abortControllerRef = useRef<AbortController | null>(null);
   const isCancelledRef = useRef<boolean>(false);
 
-  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[]) => {
+  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>) => {
     isCancelledRef.current = false;
 
     if (!content.trim() || !model) {
@@ -244,6 +244,29 @@ export function useChat(hostUrl?: string): UseChatReturn {
       }
     }
 
+    // Process PDF attachments
+    let pdfSystemMessages: ChatMessage[] = [];
+    let referencedPdfs: ReferencedPDF[] = [];
+    
+    if (pdfs && pdfs.length > 0) {
+      console.log('[useChat] Processing PDF attachments:', pdfs.length);
+      
+      // Build system messages for each PDF
+      pdfSystemMessages = pdfs.map(pdf => ({
+        role: 'system' as const,
+        content: `The user has attached this PDF document:\n\n[PDF Document]\nFilename: ${pdf.name}\nPages: ${pdf.pageCount}\nContent:\n${pdf.content}\n\nPlease use this PDF content to answer the user's questions.`
+      }));
+      
+      // Store PDF references for display
+      referencedPdfs = pdfs.map(pdf => ({
+        name: pdf.name,
+        pageCount: pdf.pageCount,
+        content: pdf.content
+      }));
+      
+      console.log('[useChat] Created', pdfSystemMessages.length, 'PDF system messages');
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
@@ -251,6 +274,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
       images: images && images.length > 0 ? images : undefined,
       timestamp: new Date(),
       referencedTabs: referencedTabs.length > 0 ? referencedTabs : undefined,
+      referencedPdfs: referencedPdfs.length > 0 ? referencedPdfs : undefined,
     };
 
     setMessages((prev) => [...prev, userMessage]);
@@ -269,7 +293,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
 
     const tools: Tool[] | undefined = enableWebSearch ? [webSearchToolDefinition] : undefined;
 
-    // Build conversation history with tab context messages
+    // Build conversation history with tab and PDF context messages
     const baseHistory: ChatMessage[] = messages
       .concat(userMessage)
       .map((msg) => ({
@@ -279,19 +303,19 @@ export function useChat(hostUrl?: string): UseChatReturn {
         name: msg.name,
       }));
     
-    // Inject tab system messages before the user message
+    // Inject tab and PDF system messages before the user message
     let conversationHistory: ChatMessage[];
-    if (tabSystemMessages.length > 0) {
-      // Insert tab context messages right before the last user message
+    const contextMessages = [...tabSystemMessages, ...pdfSystemMessages];
+    
+    if (contextMessages.length > 0) {
+      // Insert context messages right before the last user message
       const allButLast = baseHistory.slice(0, -1);
       const lastUserMessage = baseHistory[baseHistory.length - 1];
-      conversationHistory = [...allButLast, ...tabSystemMessages, lastUserMessage];
-      console.log('[useChat] Injected', tabSystemMessages.length, 'tab system messages');
-      console.log('[useChat] Conversation history length:', conversationHistory.length);
-      console.log('[useChat] Conversation history:', conversationHistory);
+      conversationHistory = [...allButLast, ...contextMessages, lastUserMessage];
+      console.log('[useChat] Injected', contextMessages.length, 'context messages (', tabSystemMessages.length, 'tabs,', pdfSystemMessages.length, 'PDFs)');
     } else {
       conversationHistory = baseHistory;
-      console.log('[useChat] No tab system messages to inject');
+      console.log('[useChat] No context messages to inject');
     }
 
     try {
