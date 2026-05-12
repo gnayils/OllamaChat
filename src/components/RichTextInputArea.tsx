@@ -4,6 +4,48 @@ import type { TabInfo } from '../shared/messaging';
 import { extractPdfText, isValidPdf } from '../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile, formatFileSize } from '../utils/textFileProcessor';
 
+// Unified attachment type to track all context items chronologically
+type AttachmentType = 'tab' | 'image' | 'pdf' | 'textFile';
+
+interface BaseAttachment {
+  id: string;
+  type: AttachmentType;
+  timestamp: number;
+}
+
+interface TabAttachment extends BaseAttachment {
+  type: 'tab';
+  tab: TabInfo;
+}
+
+interface ImageAttachment extends BaseAttachment {
+  type: 'image';
+  name: string;
+  base64: string;
+}
+
+interface PdfAttachment extends BaseAttachment {
+  type: 'pdf';
+  name: string;
+  file: File;
+  extracting: boolean;
+  error?: string;
+  content?: string;
+  pageCount?: number;
+}
+
+interface TextFileAttachment extends BaseAttachment {
+  type: 'textFile';
+  name: string;
+  file: File;
+  extracting: boolean;
+  error?: string;
+  content?: string;
+  size?: number;
+}
+
+type Attachment = TabAttachment | ImageAttachment | PdfAttachment | TextFileAttachment;
+
 interface RichTextInputAreaProps {
   onSendMessage: (message: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => void;
   onStopMessage: () => void;
@@ -22,16 +64,20 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   isConnected
 }) => {
   const [inputValue, setInputValue] = useState('');
+  // Keep individual state arrays for backward compatibility with existing logic
   const [attachedImages, setAttachedImages] = useState<Array<{ name: string; base64: string }>>([]);
   const [attachedPdfs, setAttachedPdfs] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; pageCount?: number }>>([]);
   const [attachedTextFiles, setAttachedTextFiles] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; size?: number }>>([]);
+  
+  // Tab reference state
+  const [selectedTabs, setSelectedTabs] = useState<TabInfo[]>([]);
+  
+  // Unified chronological list of all attachments
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  
-  // Tab reference state
-  const [selectedTabs, setSelectedTabs] = useState<TabInfo[]>([]);
   
   // Unified "+" menu state
   const [showAddMenu, setShowAddMenu] = useState(false);
@@ -82,6 +128,8 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   useEffect(() => {
     if (!supportsImages && attachedImages.length > 0) {
       setAttachedImages([]);
+      // Also remove image attachments from unified list
+      setAttachments(prev => prev.filter(att => att.type !== 'image'));
     }
   }, [supportsImages, attachedImages.length]);
 
@@ -95,7 +143,17 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       if (!isValidPdf(file)) continue;
 
       // Add placeholder entry while extracting
+      const pdfId = `pdf-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       setAttachedPdfs(prev => [...prev, { name: file.name, file, extracting: true }]);
+      // Add to unified attachments
+      setAttachments(prev => [...prev, {
+        id: pdfId,
+        type: 'pdf',
+        name: file.name,
+        file,
+        extracting: true,
+        timestamp: Date.now()
+      }]);
 
       try {
         // Extract text from PDF
@@ -105,6 +163,10 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           // Update with error
           setAttachedPdfs(prev => prev.map(pdf => 
             pdf.file === file ? { ...pdf, extracting: false, error: result.error } : pdf
+          ));
+          // Update unified attachments
+          setAttachments(prev => prev.map(att => 
+            att.type === 'pdf' && att.file === file ? { ...att, extracting: false, error: result.error } : att
           ));
         } else {
           // Update with extracted content
@@ -117,11 +179,25 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
               pageCount: result.pageCount
             } : pdf
           ));
+          // Update unified attachments
+          setAttachments(prev => prev.map(att => 
+            att.type === 'pdf' && att.file === file ? { 
+              ...att, 
+              extracting: false, 
+              error: undefined,
+              content: result.content,
+              pageCount: result.pageCount
+            } : att
+          ));
         }
       } catch (error) {
         console.error('[RichTextInputArea] PDF extraction failed:', error);
         setAttachedPdfs(prev => prev.map(pdf => 
           pdf.file === file ? { ...pdf, extracting: false, error: 'Failed to extract PDF content' } : pdf
+        ));
+        // Update unified attachments
+        setAttachments(prev => prev.map(att => 
+          att.type === 'pdf' && att.file === file ? { ...att, extracting: false, error: 'Failed to extract PDF content' } : att
         ));
       }
     }
@@ -143,7 +219,16 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           const base64 = event.target?.result as string;
           // Extract just the base64 data after the comma
           const base64Data = base64.split(',')[1];
+          const imageId = `image-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
           setAttachedImages(prev => [...prev, { name: file.name, base64: base64Data }]);
+          // Add to unified attachments
+          setAttachments(prev => [...prev, {
+            id: imageId,
+            type: 'image',
+            name: file.name,
+            base64: base64Data,
+            timestamp: Date.now()
+          }]);
         };
         reader.readAsDataURL(file);
       }
@@ -174,7 +259,16 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             const base64 = event.target?.result as string;
             const base64Data = base64.split(',')[1];
             const fileName = `pasted-image-${Date.now()}.${file.type.split('/')[1] || 'png'}`;
+            const imageId = `image-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
             setAttachedImages(prev => [...prev, { name: fileName, base64: base64Data }]);
+            // Add to unified attachments
+            setAttachments(prev => [...prev, {
+              id: imageId,
+              type: 'image',
+              name: fileName,
+              base64: base64Data,
+              timestamp: Date.now()
+            }]);
           };
           reader.readAsDataURL(file);
         }
@@ -204,7 +298,16 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     const base64 = event.target?.result as string;
                     const base64Data = base64.split(',')[1];
                     const fileName = pastedText.split('/').pop() || `pasted-file-${Date.now()}`;
+                    const imageId = `image-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
                     setAttachedImages(prev => [...prev, { name: fileName, base64: base64Data }]);
+                    // Add to unified attachments
+                    setAttachments(prev => [...prev, {
+                      id: imageId,
+                      type: 'image',
+                      name: fileName,
+                      base64: base64Data,
+                      timestamp: Date.now()
+                    }]);
                   };
                   reader.readAsDataURL(blob);
                 }
@@ -222,11 +325,17 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   const removeImage = (index: number) => {
+    const imageToRemove = attachedImages[index];
     setAttachedImages(prev => prev.filter((_, i) => i !== index));
+    // Remove from unified attachments
+    setAttachments(prev => prev.filter(att => !(att.type === 'image' && att.base64 === imageToRemove.base64)));
   };
 
   const removePdf = (index: number) => {
+    const pdfToRemove = attachedPdfs[index];
     setAttachedPdfs(prev => prev.filter((_, i) => i !== index));
+    // Remove from unified attachments
+    setAttachments(prev => prev.filter(att => !(att.type === 'pdf' && att.file === pdfToRemove.file)));
   };
 
   // Handle text file selection
@@ -239,7 +348,17 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       if (!isValidTextFile(file)) continue;
 
       // Add placeholder entry while extracting
+      const textFileId = `textfile-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       setAttachedTextFiles(prev => [...prev, { name: file.name, file, extracting: true }]);
+      // Add to unified attachments
+      setAttachments(prev => [...prev, {
+        id: textFileId,
+        type: 'textFile',
+        name: file.name,
+        file,
+        extracting: true,
+        timestamp: Date.now()
+      }]);
 
       try {
         // Extract text from file
@@ -249,6 +368,10 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           // Update with error
           setAttachedTextFiles(prev => prev.map(f => 
             f.file === file ? { ...f, extracting: false, error: result.error } : f
+          ));
+          // Update unified attachments
+          setAttachments(prev => prev.map(att => 
+            att.type === 'textFile' && att.file === file ? { ...att, extracting: false, error: result.error } : att
           ));
         } else {
           // Update with extracted content
@@ -261,11 +384,25 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
               size: result.fileSize
             } : f
           ));
+          // Update unified attachments
+          setAttachments(prev => prev.map(att => 
+            att.type === 'textFile' && att.file === file ? { 
+              ...att, 
+              extracting: false, 
+              error: undefined,
+              content: result.content,
+              size: result.fileSize
+            } : att
+          ));
         }
       } catch (error) {
         console.error('[RichTextInputArea] Text file extraction failed:', error);
         setAttachedTextFiles(prev => prev.map(f => 
           f.file === file ? { ...f, extracting: false, error: 'Failed to extract file content' } : f
+        ));
+        // Update unified attachments
+        setAttachments(prev => prev.map(att => 
+          att.type === 'textFile' && att.file === file ? { ...att, extracting: false, error: 'Failed to extract file content' } : att
         ));
       }
     }
@@ -277,7 +414,10 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   const removeTextFile = (index: number) => {
+    const fileToRemove = attachedTextFiles[index];
     setAttachedTextFiles(prev => prev.filter((_, i) => i !== index));
+    // Remove from unified attachments
+    setAttachments(prev => prev.filter(att => !(att.type === 'textFile' && att.file === fileToRemove.file)));
   };
 
   const handleSend = async () => {
@@ -317,6 +457,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       setSelectedTabs([]);
       setAttachedPdfs([]);
       setAttachedTextFiles([]);
+      setAttachments([]);
     }
   };
 
@@ -328,7 +469,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     }
   };
 
-  // Insert tab reference - add to selectedTabs state
+  // Insert tab reference - add to selectedTabs state and unified attachments
   const insertTabReference = (tab: TabInfo) => {
     // Check if tab is already selected (avoid duplicates)
     if (selectedTabs.some(t => t.id === tab.id)) {
@@ -341,7 +482,15 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       return;
     }
     
+    const tabId = `tab-${tab.id}-${Date.now()}`;
     setSelectedTabs(prev => [...prev, tab]);
+    // Add to unified attachments
+    setAttachments(prev => [...prev, {
+      id: tabId,
+      type: 'tab',
+      tab,
+      timestamp: Date.now()
+    }]);
     
     // Focus back on textarea
     setTimeout(() => {
@@ -481,9 +630,11 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     setInputValue(newValue);
   };
 
-  // Remove tab from selected tabs
+  // Remove tab from selected tabs and unified attachments
   const removeTab = (tabId: number) => {
     setSelectedTabs(prev => prev.filter(tab => tab.id !== tabId));
+    // Remove from unified attachments
+    setAttachments(prev => prev.filter(att => !(att.type === 'tab' && att.tab.id === tabId)));
   };
 
   return (
@@ -491,9 +642,148 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       <div className="max-w-4xl mx-auto">
         <div className="relative bg-surface-card rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-200">
           
-          {/* Attached images preview */}
+          {/* Row 1: System Context (Tabs, PDFs, Text Files) */}
+          {attachments.some(att => att.type === 'tab' || att.type === 'pdf' || att.type === 'textFile') && (
+            <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
+              {attachments
+                .filter(att => att.type === 'tab' || att.type === 'pdf' || att.type === 'textFile')
+                .map((attachment) => {
+                  if (attachment.type === 'pdf') {
+                    return (
+                      <span
+                        key={attachment.id}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-md
+                                   text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
+                                   ${attachment.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
+                                     attachment.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
+                                     'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300'}`}
+                        title={attachment.error || attachment.name}
+                      >
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                        <span className="truncate max-w-[150px]">
+                          {attachment.name}
+                          {attachment.pageCount && !attachment.extracting && !attachment.error && (
+                            <span className="text-xs opacity-75 ml-1">({attachment.pageCount}p)</span>
+                          )}
+                        </span>
+                        {attachment.extracting && (
+                          <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                        )}
+                        {attachment.error && (
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                        )}
+                        
+                        {/* Remove button */}
+                        <button
+                          onClick={() => {
+                            const index = attachedPdfs.findIndex(pdf => pdf.file === attachment.file);
+                            if (index !== -1) removePdf(index);
+                          }}
+                          className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
+                                     flex items-center justify-center opacity-0 group-hover:opacity-100 
+                                     transition-opacity hover:bg-red-600"
+                          title="Remove PDF"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </span>
+                    );
+                  } else if (attachment.type === 'textFile') {
+                    return (
+                      <span
+                        key={attachment.id}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-md
+                                   text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
+                                   ${attachment.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
+                                     attachment.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
+                                     'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300'}`}
+                        title={attachment.error || attachment.name}
+                      >
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span className="truncate max-w-[150px]">
+                          {attachment.name}
+                          {attachment.size && !attachment.extracting && !attachment.error && (
+                            <span className="text-xs opacity-75 ml-1">({formatFileSize(attachment.size)})</span>
+                          )}
+                        </span>
+                        {attachment.extracting && (
+                          <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                        )}
+                        {attachment.error && (
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                        )}
+                        
+                        {/* Remove button */}
+                        <button
+                          onClick={() => {
+                            const index = attachedTextFiles.findIndex(f => f.file === attachment.file);
+                            if (index !== -1) removeTextFile(index);
+                          }}
+                          className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
+                                     flex items-center justify-center opacity-0 group-hover:opacity-100 
+                                     transition-opacity hover:bg-red-600"
+                          title="Remove file"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </span>
+                    );
+                  } else if (attachment.type === 'tab') {
+                    return (
+                      <span
+                        key={attachment.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 
+                                   border border-blue-200 dark:border-blue-800 rounded-md
+                                   text-blue-700 dark:text-blue-300 text-[13px] font-medium
+                                   select-none cursor-default whitespace-nowrap relative group"
+                        title={attachment.tab.url}
+                      >
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                        </svg>
+                        <span className="truncate max-w-[150px]">{attachment.tab.title || `Tab ${attachment.tab.id}`}</span>
+                        
+                        {/* Remove button */}
+                        <button
+                          onClick={() => removeTab(attachment.tab.id)}
+                          className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
+                                     flex items-center justify-center opacity-0 group-hover:opacity-100 
+                                     transition-opacity hover:bg-red-600"
+                          title="Remove tab reference"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </span>
+                    );
+                  }
+                  return null;
+                })}
+            </div>
+          )}
+          
+          {/* Row 2: User Media (Images) */}
           {attachedImages.length > 0 && (
-            <div className="flex gap-2 px-4 pt-3 flex-wrap">
+            <div className="flex gap-2 px-4 pt-2 pb-1 flex-wrap">
               {attachedImages.map((img, index) => (
                 <div key={index} className="relative group">
                   <img 
@@ -512,142 +802,6 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     </svg>
                   </button>
                 </div>
-              ))}
-            </div>
-          )}
-          
-          {/* Attached PDFs preview */}
-          {attachedPdfs.length > 0 && (
-            <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
-              {attachedPdfs.map((pdf, index) => (
-                <span
-                  key={index}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-md
-                             text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
-                             ${pdf.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
-                               pdf.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
-                               'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300'}`}
-                  title={pdf.error || pdf.name}
-                >
-                  <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  </svg>
-                  <span className="truncate max-w-[150px]">
-                    {pdf.name}
-                    {pdf.pageCount && !pdf.extracting && !pdf.error && (
-                      <span className="text-xs opacity-75 ml-1">({pdf.pageCount}p)</span>
-                    )}
-                  </span>
-                  {pdf.extracting && (
-                    <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                  )}
-                  {pdf.error && (
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  )}
-                  
-                  {/* Remove button */}
-                  <button
-                    onClick={() => removePdf(index)}
-                    className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
-                               flex items-center justify-center opacity-0 group-hover:opacity-100 
-                               transition-opacity hover:bg-red-600"
-                    title="Remove PDF"
-                  >
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          
-          {/* Attached Text Files preview */}
-          {attachedTextFiles.length > 0 && (
-            <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
-              {attachedTextFiles.map((file, index) => (
-                <span
-                  key={index}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-md
-                             text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
-                             ${file.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
-                               file.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
-                               'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300'}`}
-                  title={file.error || file.name}
-                >
-                  <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                  <span className="truncate max-w-[150px]">
-                    {file.name}
-                    {file.size && !file.extracting && !file.error && (
-                      <span className="text-xs opacity-75 ml-1">({formatFileSize(file.size)})</span>
-                    )}
-                  </span>
-                  {file.extracting && (
-                    <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                  )}
-                  {file.error && (
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  )}
-                  
-                  {/* Remove button */}
-                  <button
-                    onClick={() => removeTextFile(index)}
-                    className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
-                               flex items-center justify-center opacity-0 group-hover:opacity-100 
-                               transition-opacity hover:bg-red-600"
-                    title="Remove file"
-                  >
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          
-          {/* Tab reference chips - displayed ABOVE textarea in dedicated row */}
-          {selectedTabs.length > 0 && (
-            <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
-              {selectedTabs.map((tab) => (
-                <span
-                  key={tab.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 
-                             border border-blue-200 dark:border-blue-800 rounded-md
-                             text-blue-700 dark:text-blue-300 text-[13px] font-medium
-                             select-none cursor-default whitespace-nowrap relative group"
-                  title={tab.url}
-                >
-                  <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                  </svg>
-                  <span className="truncate max-w-[150px]">{tab.title || `Tab ${tab.id}`}</span>
-                  
-                  {/* Remove button */}
-                  <button
-                    onClick={() => removeTab(tab.id)}
-                    className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
-                               flex items-center justify-center opacity-0 group-hover:opacity-100 
-                               transition-opacity hover:bg-red-600"
-                    title="Remove tab reference"
-                  >
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </span>
               ))}
             </div>
           )}
