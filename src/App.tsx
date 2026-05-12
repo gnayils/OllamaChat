@@ -58,7 +58,7 @@ function App() {
     }
   }, [selectedModel, isConnected]);
 
-  const handleSendMessage = (content: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>) => {
+  const handleSendMessage = (content: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => {
     if (!selectedModel) {
       console.error('No model selected');
       return;
@@ -68,7 +68,7 @@ function App() {
       console.error('Selected model does not support image processing');
       return;
     }
-    sendMessage(content, selectedModel, thinkingEnabled, webSearchEnabled, images, pdfs);
+    sendMessage(content, selectedModel, thinkingEnabled, webSearchEnabled, images, pdfs, textFiles);
   };
 
   const handleModelChange = (model: string) => {

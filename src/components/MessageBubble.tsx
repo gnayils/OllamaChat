@@ -3,6 +3,24 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Message } from '../types';
 
+/**
+ * Format file size in human-readable format
+ * @param bytes - File size in bytes
+ * @returns Formatted size string (e.g., "2.3 KB")
+ */
+function formatFileSize(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const unitIndex = Math.floor(Math.log(bytes) / Math.log(1024));
+  const unitValue = bytes / Math.pow(1024, unitIndex);
+  
+  // Round to 1 decimal place
+  const roundedValue = Math.round(unitValue * 10) / 10;
+  
+  return `${roundedValue} ${units[unitIndex]}`;
+}
+
 interface MessageBubbleProps {
   message: Message;
 }
@@ -14,6 +32,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const hasToolProgress = message.tool_progress && message.tool_progress.length > 0;
   const hasReferencedTabs = message.referencedTabs && message.referencedTabs.length > 0;
   const hasReferencedPdfs = message.referencedPdfs && message.referencedPdfs.length > 0;
+  const hasReferencedTextFiles = message.referencedTextFiles && message.referencedTextFiles.length > 0;
 
   const toggleSection = (key: string) => {
     setExpandedSections(prev => {
@@ -233,6 +252,29 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                     <span className="truncate max-w-[200px]">
                       {pdf.name}
                       <span className="text-xs opacity-75 ml-1">({pdf.pageCount}p)</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Referenced Text Files indicator */}
+            {isUser && hasReferencedTextFiles && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {message.referencedTextFiles!.map((file, index) => (
+                  <div
+                    key={index}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-purple-50 dark:bg-purple-900/20 
+                               border border-purple-200 dark:border-purple-800 rounded-lg
+                               text-purple-700 dark:text-purple-300 text-xs"
+                    title={file.name}
+                  >
+                    <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span className="truncate max-w-[200px]">
+                      {file.name}
+                      <span className="text-xs opacity-75 ml-1">({formatFileSize(file.size)})</span>
                     </span>
                   </div>
                 ))}

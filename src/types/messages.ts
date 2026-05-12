@@ -35,6 +35,12 @@ export interface ReferencedPDF {
   content: string;
 }
 
+export interface ReferencedTextFile {
+  name: string;
+  size: number;
+  content: string;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'tool';
@@ -48,6 +54,7 @@ export interface Message {
   name?: string;
   referencedTabs?: ReferencedTab[];
   referencedPdfs?: ReferencedPDF[];
+  referencedTextFiles?: ReferencedTextFile[];
 }
 
 // Re-export ToolCall from api types

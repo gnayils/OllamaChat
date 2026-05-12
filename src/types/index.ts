@@ -24,6 +24,7 @@ export type {
   ToolProgressBlock,
   ReferencedTab,
   ReferencedPDF,
+  ReferencedTextFile,
   Message,
 } from './messages';
 

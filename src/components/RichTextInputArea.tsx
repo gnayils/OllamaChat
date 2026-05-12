@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { sendExtensionMessage } from '../shared/messaging';
 import type { TabInfo } from '../shared/messaging';
 import { extractPdfText, isValidPdf } from '../utils/pdfProcessor';
+import { extractTextFileContent, isValidTextFile, formatFileSize } from '../utils/textFileProcessor';
 
 interface RichTextInputAreaProps {
-  onSendMessage: (message: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>) => void;
+  onSendMessage: (message: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => void;
   onStopMessage: () => void;
   isLoading: boolean;
   supportsImages: boolean;
@@ -23,8 +24,10 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   const [inputValue, setInputValue] = useState('');
   const [attachedImages, setAttachedImages] = useState<Array<{ name: string; base64: string }>>([]);
   const [attachedPdfs, setAttachedPdfs] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; pageCount?: number }>>([]);
+  const [attachedTextFiles, setAttachedTextFiles] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; size?: number }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
+  const textInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   
   // Tab reference state
@@ -226,9 +229,60 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     setAttachedPdfs(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Handle text file selection
+  const handleTextFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (!isValidTextFile(file)) continue;
+
+      // Add placeholder entry while extracting
+      setAttachedTextFiles(prev => [...prev, { name: file.name, file, extracting: true }]);
+
+      try {
+        // Extract text from file
+        const result = await extractTextFileContent(file);
+        
+        if (result.error) {
+          // Update with error
+          setAttachedTextFiles(prev => prev.map(f => 
+            f.file === file ? { ...f, extracting: false, error: result.error } : f
+          ));
+        } else {
+          // Update with extracted content
+          setAttachedTextFiles(prev => prev.map(f => 
+            f.file === file ? { 
+              ...f, 
+              extracting: false, 
+              error: undefined,
+              content: result.content,
+              size: result.fileSize
+            } : f
+          ));
+        }
+      } catch (error) {
+        console.error('[RichTextInputArea] Text file extraction failed:', error);
+        setAttachedTextFiles(prev => prev.map(f => 
+          f.file === file ? { ...f, extracting: false, error: 'Failed to extract file content' } : f
+        ));
+      }
+    }
+    
+    // Reset input value so same file can be selected again
+    if (textInputRef.current) {
+      textInputRef.current.value = '';
+    }
+  };
+
+  const removeTextFile = (index: number) => {
+    setAttachedTextFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handleSend = async () => {
     const trimmedValue = inputValue.trim();
-    if ((trimmedValue || attachedImages.length > 0 || selectedTabs.length > 0 || attachedPdfs.length > 0) && !isLoading && hasModel) {
+    if ((trimmedValue || attachedImages.length > 0 || selectedTabs.length > 0 || attachedPdfs.length > 0 || attachedTextFiles.length > 0) && !isLoading && hasModel) {
       const images = attachedImages.map(img => img.base64);
       
       // Prepare PDF data (only include successfully extracted PDFs)
@@ -240,6 +294,15 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           pageCount: pdf.pageCount!
         }));
       
+      // Prepare text file data (only include successfully extracted files)
+      const textFiles = attachedTextFiles
+        .filter(f => !f.extracting && !f.error && f.content !== undefined && f.size !== undefined)
+        .map(f => ({
+          name: f.name,
+          content: f.content!,
+          size: f.size!
+        }));
+      
       // Reconstruct content with @{id} format for backend compatibility
       let finalContent = trimmedValue;
       if (selectedTabs.length > 0) {
@@ -248,11 +311,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
         finalContent = trimmedValue ? `${trimmedValue} ${tabReferences}` : tabReferences;
       }
       
-      onSendMessage(finalContent || 'Describe this image', images, pdfs);
+      onSendMessage(finalContent || 'Describe this image', images, pdfs, textFiles);
       setInputValue('');
       setAttachedImages([]);
       setSelectedTabs([]);
       setAttachedPdfs([]);
+      setAttachedTextFiles([]);
     }
   };
 
@@ -399,6 +463,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     handleCloseAddMenu();
   };
 
+  // Handle text file option from add menu
+  const handleAddTextFile = () => {
+    textInputRef.current?.click();
+    handleCloseAddMenu();
+  };
+
   // Handle direct tab selection from menu
   const handleMenuTabSelect = (tab: TabInfo) => {
     insertTabReference(tab);
@@ -487,6 +557,57 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                                flex items-center justify-center opacity-0 group-hover:opacity-100 
                                transition-opacity hover:bg-red-600"
                     title="Remove PDF"
+                  >
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          
+          {/* Attached Text Files preview */}
+          {attachedTextFiles.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
+              {attachedTextFiles.map((file, index) => (
+                <span
+                  key={index}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-md
+                             text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
+                             ${file.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
+                               file.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
+                               'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300'}`}
+                  title={file.error || file.name}
+                >
+                  <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  <span className="truncate max-w-[150px]">
+                    {file.name}
+                    {file.size && !file.extracting && !file.error && (
+                      <span className="text-xs opacity-75 ml-1">({formatFileSize(file.size)})</span>
+                    )}
+                  </span>
+                  {file.extracting && (
+                    <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  )}
+                  {file.error && (
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  )}
+                  
+                  {/* Remove button */}
+                  <button
+                    onClick={() => removeTextFile(index)}
+                    className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
+                               flex items-center justify-center opacity-0 group-hover:opacity-100 
+                               transition-opacity hover:bg-red-600"
+                    title="Remove file"
                   >
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -701,6 +822,25 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     </svg>
                     <span className="text-sm text-text-primary">PDF</span>
                   </button>
+                  
+                  {/* Separator */}
+                  <div className="border-t border-border-primary"></div>
+                  
+                  {/* Text File Option */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAddTextFile();
+                    }}
+                    className="w-full px-4 py-2.5 flex items-center gap-3 text-left
+                               hover:bg-surface-hover transition-colors"
+                  >
+                    <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span className="text-sm text-text-primary">Text File</span>
+                  </button>
                 </>
               )}
             </div>
@@ -721,6 +861,14 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             accept=".pdf,application/pdf"
             multiple
             onChange={handlePdfSelect}
+            className="hidden"
+          />
+          <input
+            ref={textInputRef}
+            type="file"
+            accept=".txt,.log,.sh,.bash,.xml,.json,.yaml,.yml,.md,.markdown,.csv,.html,.htm,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.rb,.go,.rs,.swift,.kt,.scala,text/*,application/json,application/xml,application/javascript,application/x-yaml,application/x-sh"
+            multiple
+            onChange={handleTextFileSelect}
             className="hidden"
           />
         </div>

@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, ReferencedTab, ReferencedPDF } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, ReferencedTab, ReferencedPDF, ReferencedTextFile } from '../types';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';
@@ -11,7 +11,7 @@ interface UseChatReturn {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>) => Promise<void>;
+  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => Promise<void>;
   clearMessages: () => void;
   stopGeneration: () => void;
 }
@@ -176,6 +176,24 @@ async function executeChatRounds(
   return { thinkingBlocks, toolProgressBlocks };
 }
 
+/**
+ * Format file size in human-readable format
+ * @param bytes - File size in bytes
+ * @returns Formatted size string (e.g., "2.3 KB")
+ */
+function formatFileSize(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const unitIndex = Math.floor(Math.log(bytes) / Math.log(1024));
+  const unitValue = bytes / Math.pow(1024, unitIndex);
+  
+  // Round to 1 decimal place
+  const roundedValue = Math.round(unitValue * 10) / 10;
+  
+  return `${roundedValue} ${units[unitIndex]}`;
+}
+
 export function useChat(hostUrl?: string): UseChatReturn {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -183,7 +201,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
   const abortControllerRef = useRef<AbortController | null>(null);
   const isCancelledRef = useRef<boolean>(false);
 
-  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>) => {
+  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => {
     isCancelledRef.current = false;
 
     if (!content.trim() || !model) {
@@ -267,6 +285,29 @@ export function useChat(hostUrl?: string): UseChatReturn {
       console.log('[useChat] Created', pdfSystemMessages.length, 'PDF system messages');
     }
 
+    // Process text file attachments
+    let textFileSystemMessages: ChatMessage[] = [];
+    let referencedTextFiles: ReferencedTextFile[] = [];
+    
+    if (textFiles && textFiles.length > 0) {
+      console.log('[useChat] Processing text file attachments:', textFiles.length);
+      
+      // Build system messages for each text file
+      textFileSystemMessages = textFiles.map(file => ({
+        role: 'system' as const,
+        content: `The user has attached this text file:\n\n[Text File]\nFilename: ${file.name}\nSize: ${formatFileSize(file.size)} bytes\nContent:\n${file.content}\n\nPlease use this file content to answer the user's questions.`
+      }));
+      
+      // Store text file references for display
+      referencedTextFiles = textFiles.map(file => ({
+        name: file.name,
+        size: file.size,
+        content: file.content
+      }));
+      
+      console.log('[useChat] Created', textFileSystemMessages.length, 'text file system messages');
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
@@ -275,6 +316,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
       timestamp: new Date(),
       referencedTabs: referencedTabs.length > 0 ? referencedTabs : undefined,
       referencedPdfs: referencedPdfs.length > 0 ? referencedPdfs : undefined,
+      referencedTextFiles: referencedTextFiles.length > 0 ? referencedTextFiles : undefined,
     };
 
     setMessages((prev) => [...prev, userMessage]);
@@ -305,14 +347,14 @@ export function useChat(hostUrl?: string): UseChatReturn {
     
     // Inject tab and PDF system messages before the user message
     let conversationHistory: ChatMessage[];
-    const contextMessages = [...tabSystemMessages, ...pdfSystemMessages];
+    const contextMessages = [...tabSystemMessages, ...pdfSystemMessages, ...textFileSystemMessages];
     
     if (contextMessages.length > 0) {
       // Insert context messages right before the last user message
       const allButLast = baseHistory.slice(0, -1);
       const lastUserMessage = baseHistory[baseHistory.length - 1];
       conversationHistory = [...allButLast, ...contextMessages, lastUserMessage];
-      console.log('[useChat] Injected', contextMessages.length, 'context messages (', tabSystemMessages.length, 'tabs,', pdfSystemMessages.length, 'PDFs)');
+      console.log('[useChat] Injected', contextMessages.length, 'context messages (', tabSystemMessages.length, 'tabs,', pdfSystemMessages.length, 'PDFs,', textFileSystemMessages.length, 'text files)');
     } else {
       conversationHistory = baseHistory;
       console.log('[useChat] No context messages to inject');
