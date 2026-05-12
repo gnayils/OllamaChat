@@ -230,7 +230,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
         // Build system messages with actual content
         tabSystemMessages = tabsWithContent.map(tab => ({
           role: 'system' as const,
-          content: `The user is referencing this browser tab:\n\n[Referenced Tab]\nTitle: ${tab.title}\nURL: ${tab.url}\nPage Content:\n${tab.content || '(Content could not be extracted)'}\n\nPlease use this content to answer the user's questions about this tab.`
+          content: `The user has attached this browser tab:\n\n[Referenced Tab]\nTitle: ${tab.title}\nURL: ${tab.url}\nPage Content:\n${tab.content || '(Content could not be extracted)'}\n\nPlease use this page content to answer the user's questions.`
         }));
         
         console.log('[useChat] Processed tab result:', {
