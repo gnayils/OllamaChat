@@ -71,9 +71,11 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   return (
     <div ref={containerRef} className="flex-1 overflow-y-auto py-6 relative">
       <div className="max-w-4xl mx-auto px-6 space-y-2">
-        {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} />
-        ))}
+        {messages
+          .filter((message) => message.role !== 'system')
+          .map((message) => (
+            <MessageBubble key={message.id} message={message} />
+          ))}
         <div ref={messagesEndRef} />
       </div>
 

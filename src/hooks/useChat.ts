@@ -319,7 +319,44 @@ export function useChat(hostUrl?: string): UseChatReturn {
       referencedTextFiles: referencedTextFiles.length > 0 ? referencedTextFiles : undefined,
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    // Create system messages for attachments to persist in conversation history
+    const attachmentSystemMessages: Message[] = [];
+    
+    if (tabSystemMessages.length > 0) {
+      tabSystemMessages.forEach((ctxMsg, idx) => {
+        attachmentSystemMessages.push({
+          id: `ctx-tab-${Date.now()}-${idx}`,
+          role: 'system',
+          content: ctxMsg.content,
+          timestamp: new Date(),
+        });
+      });
+    }
+    
+    if (pdfSystemMessages.length > 0) {
+      pdfSystemMessages.forEach((ctxMsg, idx) => {
+        attachmentSystemMessages.push({
+          id: `ctx-pdf-${Date.now()}-${idx}`,
+          role: 'system',
+          content: ctxMsg.content,
+          timestamp: new Date(),
+        });
+      });
+    }
+    
+    if (textFileSystemMessages.length > 0) {
+      textFileSystemMessages.forEach((ctxMsg, idx) => {
+        attachmentSystemMessages.push({
+          id: `ctx-text-${Date.now()}-${idx}`,
+          role: 'system',
+          content: ctxMsg.content,
+          timestamp: new Date(),
+        });
+      });
+    }
+
+    // Add system messages and user message to state
+    setMessages((prev) => [...prev, ...attachmentSystemMessages, userMessage]);
     setIsLoading(true);
     setError(null);
 
@@ -335,8 +372,9 @@ export function useChat(hostUrl?: string): UseChatReturn {
 
     const tools: Tool[] | undefined = enableWebSearch ? [webSearchToolDefinition] : undefined;
 
-    // Build conversation history with tab and PDF context messages
-    const baseHistory: ChatMessage[] = messages
+    // Build conversation history from persisted messages (now includes system messages)
+    const conversationHistory: ChatMessage[] = messages
+      .concat(...attachmentSystemMessages)
       .concat(userMessage)
       .map((msg) => ({
         role: msg.role,
@@ -344,21 +382,8 @@ export function useChat(hostUrl?: string): UseChatReturn {
         images: msg.images,
         name: msg.name,
       }));
-    
-    // Inject tab and PDF system messages before the user message
-    let conversationHistory: ChatMessage[];
-    const contextMessages = [...tabSystemMessages, ...pdfSystemMessages, ...textFileSystemMessages];
-    
-    if (contextMessages.length > 0) {
-      // Insert context messages right before the last user message
-      const allButLast = baseHistory.slice(0, -1);
-      const lastUserMessage = baseHistory[baseHistory.length - 1];
-      conversationHistory = [...allButLast, ...contextMessages, lastUserMessage];
-      console.log('[useChat] Injected', contextMessages.length, 'context messages (', tabSystemMessages.length, 'tabs,', pdfSystemMessages.length, 'PDFs,', textFileSystemMessages.length, 'text files)');
-    } else {
-      conversationHistory = baseHistory;
-      console.log('[useChat] No context messages to inject');
-    }
+
+    console.log('[useChat] Conversation history includes', attachmentSystemMessages.length, 'attachment context messages');
 
     try {
       abortControllerRef.current = new AbortController();

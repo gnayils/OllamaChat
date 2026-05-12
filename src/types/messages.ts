@@ -43,7 +43,7 @@ export interface ReferencedTextFile {
 
 export interface Message {
   id: string;
-  role: 'user' | 'assistant' | 'tool';
+  role: 'user' | 'assistant' | 'tool' | 'system';
   content: string;
   images?: string[];
   thinking?: string;
