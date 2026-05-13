@@ -221,9 +221,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 {message.referencedTabs!.map((tab) => (
                   <div
                     key={tab.id}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 
-                               border border-blue-200 dark:border-blue-800 rounded-lg
-                               text-blue-700 dark:text-blue-300 text-xs"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900/20 
+                               border border-gray-200 dark:border-gray-800 rounded-lg
+                               text-gray-700 dark:text-gray-300 text-xs"
                     title={tab.url}
                   >
                     <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -241,9 +241,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 {message.referencedPdfs!.map((pdf, index) => (
                   <div
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-orange-50 dark:bg-orange-900/20 
-                               border border-orange-200 dark:border-orange-800 rounded-lg
-                               text-orange-700 dark:text-orange-300 text-xs"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900/20 
+                               border border-gray-200 dark:border-gray-800 rounded-lg
+                               text-gray-700 dark:text-gray-300 text-xs"
                     title={pdf.name}
                   >
                     <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -264,9 +264,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 {message.referencedTextFiles!.map((file, index) => (
                   <div
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-purple-50 dark:bg-purple-900/20 
-                               border border-purple-200 dark:border-purple-800 rounded-lg
-                               text-purple-700 dark:text-purple-300 text-xs"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900/20 
+                               border border-gray-200 dark:border-gray-800 rounded-lg
+                               text-gray-700 dark:text-gray-300 text-xs"
                     title={file.name}
                   >
                     <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

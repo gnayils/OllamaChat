@@ -656,7 +656,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                                    text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
                                    ${attachment.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
                                      attachment.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
-                                     'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300'}`}
+                                     'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300'}`}
                         title={attachment.error || attachment.name}
                       >
                         <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -705,7 +705,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                                    text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
                                    ${attachment.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
                                      attachment.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
-                                     'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300'}`}
+                                     'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300'}`}
                         title={attachment.error || attachment.name}
                       >
                         <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -750,9 +750,9 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     return (
                       <span
                         key={attachment.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 
-                                   border border-blue-200 dark:border-blue-800 rounded-md
-                                   text-blue-700 dark:text-blue-300 text-[13px] font-medium
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-50 dark:bg-gray-900/20 
+                                   border border-gray-200 dark:border-gray-800 rounded-md
+                                   text-gray-700 dark:text-gray-300 text-[13px] font-medium
                                    select-none cursor-default whitespace-nowrap relative group"
                         title={attachment.tab.url}
                       >
