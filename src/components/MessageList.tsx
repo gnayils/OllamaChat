@@ -69,8 +69,8 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   }
 
   return (
-    <div ref={containerRef} className="flex-1 overflow-y-auto py-6 relative">
-      <div className="max-w-4xl mx-auto px-6 space-y-2">
+    <div ref={containerRef} className="flex-1 overflow-y-auto px-4 py-4 relative">
+      <div className="max-w-4xl mx-auto space-y-2">
         {messages
           .filter((message) => message.role !== 'system')
           .map((message) => (

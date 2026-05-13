@@ -638,7 +638,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   return (
-    <div className="w-full bg-gradient-to-t from-surface-app via-surface-app to-transparent px-4 py-4 pt-8">
+    <div className="w-full bg-gradient-to-t from-surface-app via-surface-app to-transparent px-4 py-4">
       <div className="max-w-4xl mx-auto">
         <div className="relative bg-surface-card rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-200">
           

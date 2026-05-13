@@ -209,7 +209,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
       <div className={`max-w-[100%] ${isUser ? 'order-1' : 'order-2'}`}>
         <div className={`${isUser ? 'ml-auto' : ''}`}>
           <div
-            className={`rounded-2xl px-5 py-3.5 ${
+            className={`rounded-2xl px-4 py-4 ${
               isUser
                 ? 'bg-surface-header text-text-primary rounded-br-md shadow-md'
                 : 'bg-transparent text-text-primary rounded-bl-md'
