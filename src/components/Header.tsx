@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { ModelInfo } from '../types';
+import type { ModelInfo, ModelCapabilities } from '../types';
 import { ThinkingIcon, WebSearchIcon, NewChatIcon } from '../assets/icons';
 
 interface HeaderProps {
@@ -15,6 +15,7 @@ interface HeaderProps {
   supportsThinking: boolean;
   hasModels: boolean;
   hostUrl: string;
+  modelCapabilitiesCache: Record<string, ModelCapabilities>;
   onHostUrlChange: (url: string) => void;
   isConnected: boolean;
   isConnecting: boolean;
@@ -36,6 +37,7 @@ const Header: React.FC<HeaderProps> = ({
   supportsThinking,
   hasModels,
   hostUrl,
+  modelCapabilitiesCache,
   onHostUrlChange,
   isConnected,
   isConnecting,
@@ -161,23 +163,67 @@ const Header: React.FC<HeaderProps> = ({
             {/* Dropdown Menu */}
             {isOpen && models.length > 0 && (
               <div className="absolute right-0 top-full mt-1 min-w-max max-w-min bg-surface-card border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
-                <div className="max-h-60 overflow-y-auto py-1">
+                <div className="max-h-96 overflow-y-auto py-1">
                   {isLoading ? (
                     <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
                   ) : (
-                    models.map((model) => (
-                      <button
-                        key={model.name}
-                        onClick={() => handleSelect(model.name)}
-                        className={`block w-full text-left px-3 py-2 text-sm transition-colors ${
-                          selectedModel === model.name
-                            ? 'bg-surface-active text-text-on-active'
-                            : 'text-text-primary hover:bg-surface-hover'
-                        }`}
-                      >
-                        {model.name}
-                      </button>
-                    ))
+                    models.map((model) => {
+                      const capabilities = modelCapabilitiesCache[model.name];
+                      return (
+                        <button
+                          key={model.name}
+                          onClick={() => handleSelect(model.name)}
+                          className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
+                            selectedModel === model.name
+                              ? 'bg-surface-active text-text-on-active'
+                              : 'text-text-primary hover:bg-surface-hover'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="font-medium">{model.name}</div>
+                            {capabilities?.contextLength && (
+                              <span className={`text-xs font-medium whitespace-nowrap ${
+                                selectedModel === model.name
+                                  ? 'text-text-on-active/70'
+                                  : 'text-text-muted'
+                              }`}>
+                                {capabilities.contextLength >= 1000 
+                                  ? `${(capabilities.contextLength / 1000).toFixed(0)}K`
+                                  : `${capabilities.contextLength}`
+                                }
+                              </span>
+                            )}
+                          </div>
+                          {capabilities && capabilities.capabilities && capabilities.capabilities.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                              {/* Capability chips */}
+                              {capabilities.capabilities.map((cap) => {
+                                const capLabels: Record<string, string> = {
+                                  'vision': 'vision',
+                                  'tools': 'tools',
+                                  'thinking': 'thinking',
+                                  'completion': 'text',
+                                  'audio': 'audio'
+                                };
+                                const label = capLabels[cap] || cap;
+                                return (
+                                  <span
+                                    key={cap}
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${
+                                      selectedModel === model.name
+                                        ? 'bg-white/20 text-text-on-active'
+                                        : 'bg-surface-hover text-text-secondary'
+                                    }`}
+                                  >
+                                    {label}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })
                   )}
                 </div>
               </div>

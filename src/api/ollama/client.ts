@@ -80,14 +80,34 @@ export async function getModelCapabilities(
   const supportsImages = capabilities.includes('vision');
   const supportsTools = capabilities.includes('tools');
   const supportsThinking = capabilities.includes('thinking');
+  
+  // Extract context length from model_info
+  // Look for any field ending with .context_length (model-specific)
+  let contextLength: number | undefined;
+  if (data.model_info) {
+    const contextLengthKey = Object.keys(data.model_info).find(key => 
+      key.endsWith('.context_length')
+    );
+    if (contextLengthKey) {
+      contextLength = data.model_info[contextLengthKey] as number;
+    }
+  }
 
   console.log(`[Ollama API] Model capabilities for ${modelName}:`, { 
     supportsImages, 
     supportsTools, 
-    supportsThinking 
+    supportsThinking,
+    capabilities,
+    contextLength
   });
 
-  return { supportsImages, supportsTools, supportsThinking };
+  return { 
+    supportsImages, 
+    supportsTools, 
+    supportsThinking,
+    capabilities,
+    contextLength
+  };
 }
 
 /**

@@ -65,7 +65,10 @@ export interface ShowModelResponse {
   system: string;
   details: ModelInfo['details'];
   capabilities: string[];
-  model_info: Record<string, unknown>;
+  model_info: {
+    general_context_length?: number;
+    [key: string]: unknown;
+  };
 }
 
 export interface Tool {
@@ -97,4 +100,6 @@ export interface ModelCapabilities {
   supportsTools: boolean;
   supportsThinking: boolean;
   template?: string;
+  capabilities?: string[];
+  contextLength?: number;
 }

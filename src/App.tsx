@@ -30,6 +30,28 @@ function App() {
     supportsTools: false,
     supportsThinking: false,
   });
+  const [allModelCapabilities, setAllModelCapabilities] = useState<Record<string, ModelCapabilities>>({});
+
+  // Eager load all model capabilities when models are loaded
+  useEffect(() => {
+    if (models.length > 0 && isConnected && fullHostUrl) {
+      console.log('Eager loading capabilities for all models:', models.length);
+      models.forEach(async (model) => {
+        // Only fetch if not already cached
+        if (!allModelCapabilities[model.name]) {
+          try {
+            const capabilities = await getModelCapabilities(model.name, fullHostUrl);
+            setAllModelCapabilities(prev => ({
+              ...prev,
+              [model.name]: capabilities
+            }));
+          } catch (error) {
+            console.error(`Failed to fetch capabilities for ${model.name}:`, error);
+          }
+        }
+      });
+    }
+  }, [models, isConnected, fullHostUrl]);
 
   // Auto-select first model when models are loaded
   useEffect(() => {
@@ -38,25 +60,22 @@ function App() {
     }
   }, [models, selectedModel]);
 
-  // Check model capabilities when model changes or connection is established
+  // Update model capabilities when selected model changes (using cached data)
   useEffect(() => {
-    console.log('useEffect triggered:', { selectedModel, isConnected, fullHostUrl });
-    if (selectedModel && isConnected && fullHostUrl) {
-      console.log('Fetching capabilities for:', selectedModel, 'at', fullHostUrl);
-      getModelCapabilities(selectedModel, fullHostUrl).then(capabilities => {
-        console.log('Capabilities received:', capabilities);
-        setModelCapabilities(capabilities);
-        // Reset web search if model doesn't support tools
-        if (!capabilities.supportsTools) {
-          setWebSearchEnabled(false);
-        }
-        // Reset thinking if model doesn't support thinking
-        if (!capabilities.supportsThinking) {
-          setThinkingEnabled(false);
-        }
-      });
+    if (selectedModel && allModelCapabilities[selectedModel]) {
+      const capabilities = allModelCapabilities[selectedModel];
+      console.log('Using cached capabilities for:', selectedModel, capabilities);
+      setModelCapabilities(capabilities);
+      // Reset web search if model doesn't support tools
+      if (!capabilities.supportsTools) {
+        setWebSearchEnabled(false);
+      }
+      // Reset thinking if model doesn't support thinking
+      if (!capabilities.supportsThinking) {
+        setThinkingEnabled(false);
+      }
     }
-  }, [selectedModel, isConnected]);
+  }, [selectedModel, allModelCapabilities]);
 
   const handleSendMessage = (content: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => {
     if (!selectedModel) {
@@ -119,6 +138,7 @@ function App() {
         supportsThinking={modelCapabilities.supportsThinking}
         hasModels={models.length > 0}
         hostUrl={hostUrl}
+        modelCapabilitiesCache={allModelCapabilities}
         onHostUrlChange={handleHostUrlChange}
         isConnected={isConnected}
         isConnecting={isConnecting}
