@@ -15,6 +15,3 @@ export interface ToolResult {
   content: string;
   error?: string;
 }
-
-// Re-export Tool and ToolCall from api types
-export type { Tool, ToolCall } from './api';

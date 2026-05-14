@@ -1,11 +1,9 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, ReferencedTab, ReferencedPDF, ReferencedTextFile } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage } from '../types';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
-import { processTabReferences, hasTabReferences } from '../utils/tabContext';
-import { sendExtensionMessage } from '../shared/messaging';
-import type { TabInfo } from '../shared/messaging';
+import { processUserContext } from '../services/contextProcessor';
 
 interface UseChatReturn {
   messages: Message[];
@@ -176,23 +174,6 @@ async function executeChatRounds(
   return { thinkingBlocks, toolProgressBlocks };
 }
 
-/**
- * Format file size in human-readable format
- * @param bytes - File size in bytes
- * @returns Formatted size string (e.g., "2.3 KB")
- */
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  
-  const units = ['B', 'KB', 'MB', 'GB'];
-  const unitIndex = Math.floor(Math.log(bytes) / Math.log(1024));
-  const unitValue = bytes / Math.pow(1024, unitIndex);
-  
-  // Round to 1 decimal place
-  const roundedValue = Math.round(unitValue * 10) / 10;
-  
-  return `${roundedValue} ${units[unitIndex]}`;
-}
 
 export function useChat(hostUrl?: string): UseChatReturn {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -208,105 +189,16 @@ export function useChat(hostUrl?: string): UseChatReturn {
       return;
     }
 
-    // Process tab references if present
-    let processedContent = content.trim();
-    let tabSystemMessages: ChatMessage[] = [];
-    let referencedTabs: ReferencedTab[] = [];
+    // Process attachments (tabs, PDFs, text files)
+    const contextResult = await processUserContext(content, pdfs, textFiles);
     
-    if (hasTabReferences(content)) {
-      console.log('[useChat] Detected tab references in content');
-      // Fetch current tabs to resolve references
-      try {
-        const response = await sendExtensionMessage<{ tabs: TabInfo[] }>({
-          type: 'TAB_QUERY'
-        });
-        const availableTabs = response.tabs || [];
-        console.log('[useChat] Fetched tabs from extension:', availableTabs.length);
-        
-        // Process tab references
-        const result = processTabReferences(content, availableTabs);
-        processedContent = result.cleanedContent;
-        referencedTabs = result.referencedTabs;
-        
-        // Fetch actual content for each referenced tab
-        console.log('[useChat] Fetching content for referenced tabs:', referencedTabs.length);
-        const contentPromises = referencedTabs.map(async (tab) => {
-          try {
-            const contentResponse = await sendExtensionMessage<{ content: string; title: string; url: string }>({
-              type: 'TAB_CONTENT',
-              tabId: tab.id
-            });
-            return { id: tab.id, title: tab.title, url: tab.url, content: contentResponse.content };
-          } catch (error) {
-            console.error('[useChat] Failed to fetch content for tab', tab.id, error);
-            return { id: tab.id, title: tab.title, url: tab.url, content: '' };
-          }
-        });
-        
-        const tabsWithContent = await Promise.all(contentPromises);
-        
-        // Build system messages with actual content
-        tabSystemMessages = tabsWithContent.map(tab => ({
-          role: 'system' as const,
-          content: `The user has attached this browser tab:\n\n[Referenced Tab]\nTitle: ${tab.title}\nURL: ${tab.url}\nPage Content:\n${tab.content || '(Content could not be extracted)'}\n\nPlease use this page content to answer the user's questions.`
-        }));
-        
-        console.log('[useChat] Processed tab result:', {
-          cleanedContent: result.cleanedContent,
-          systemMessagesCount: tabSystemMessages.length,
-          referencedTabsCount: referencedTabs.length
-        });
-      } catch (error) {
-        console.error('[useChat] Failed to process tab references:', error);
-        // Continue with original content if processing fails
-      }
-    }
-
-    // Process PDF attachments
-    let pdfSystemMessages: ChatMessage[] = [];
-    let referencedPdfs: ReferencedPDF[] = [];
-    
-    if (pdfs && pdfs.length > 0) {
-      console.log('[useChat] Processing PDF attachments:', pdfs.length);
-      
-      // Build system messages for each PDF
-      pdfSystemMessages = pdfs.map(pdf => ({
-        role: 'system' as const,
-        content: `The user has attached this PDF document:\n\n[PDF Document]\nFilename: ${pdf.name}\nPages: ${pdf.pageCount}\nContent:\n${pdf.content}\n\nPlease use this PDF content to answer the user's questions.`
-      }));
-      
-      // Store PDF references for display
-      referencedPdfs = pdfs.map(pdf => ({
-        name: pdf.name,
-        pageCount: pdf.pageCount,
-        content: pdf.content
-      }));
-      
-      console.log('[useChat] Created', pdfSystemMessages.length, 'PDF system messages');
-    }
-
-    // Process text file attachments
-    let textFileSystemMessages: ChatMessage[] = [];
-    let referencedTextFiles: ReferencedTextFile[] = [];
-    
-    if (textFiles && textFiles.length > 0) {
-      console.log('[useChat] Processing text file attachments:', textFiles.length);
-      
-      // Build system messages for each text file
-      textFileSystemMessages = textFiles.map(file => ({
-        role: 'system' as const,
-        content: `The user has attached this text file:\n\n[Text File]\nFilename: ${file.name}\nSize: ${formatFileSize(file.size)} bytes\nContent:\n${file.content}\n\nPlease use this file content to answer the user's questions.`
-      }));
-      
-      // Store text file references for display
-      referencedTextFiles = textFiles.map(file => ({
-        name: file.name,
-        size: file.size,
-        content: file.content
-      }));
-      
-      console.log('[useChat] Created', textFileSystemMessages.length, 'text file system messages');
-    }
+    const processedContent = contextResult.processedContent;
+    const tabSystemMessages = contextResult.systemMessages.filter(msg => msg.content.includes('[Referenced Tab]'));
+    const pdfSystemMessages = contextResult.systemMessages.filter(msg => msg.content.includes('[PDF Document]'));
+    const textFileSystemMessages = contextResult.systemMessages.filter(msg => msg.content.includes('[Text File]'));
+    const referencedTabs = contextResult.referencedTabs;
+    const referencedPdfs = contextResult.referencedPdfs;
+    const referencedTextFiles = contextResult.referencedTextFiles;
 
     const userMessage: Message = {
       id: Date.now().toString(),

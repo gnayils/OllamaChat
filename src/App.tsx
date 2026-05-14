@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Header from './components/Header';
 import MessageList from './components/MessageList';
 import RichTextInputArea from './components/RichTextInputArea';
@@ -21,7 +21,9 @@ function App() {
     clearConnectionError,
   } = useHostConnection();
   
-  const { messages, isLoading: isChatLoading, error: chatError, sendMessage, clearMessages, stopGeneration } = useChat(isConnected ? fullHostUrl : undefined);
+  // Memoize chat host URL to prevent unnecessary re-renders
+  const chatHostUrl = useMemo(() => isConnected ? fullHostUrl : undefined, [isConnected, fullHostUrl]);
+  const { messages, isLoading: isChatLoading, error: chatError, sendMessage, clearMessages, stopGeneration } = useChat(chatHostUrl);
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
@@ -34,23 +36,34 @@ function App() {
 
   // Eager load all model capabilities when models are loaded
   useEffect(() => {
-    if (models.length > 0 && isConnected && fullHostUrl) {
-      console.log('Eager loading capabilities for all models:', models.length);
-      models.forEach(async (model) => {
-        // Only fetch if not already cached
-        if (!allModelCapabilities[model.name]) {
-          try {
-            const capabilities = await getModelCapabilities(model.name, fullHostUrl);
-            setAllModelCapabilities(prev => ({
-              ...prev,
-              [model.name]: capabilities
-            }));
-          } catch (error) {
-            console.error(`Failed to fetch capabilities for ${model.name}:`, error);
+    if (models.length === 0 || !isConnected || !fullHostUrl) return;
+    
+    let cancelled = false;
+    
+    const loadCapabilities = async () => {
+      const updates: Record<string, ModelCapabilities> = {};
+      
+      await Promise.all(
+        models.map(async (model) => {
+          if (!allModelCapabilities[model.name]) {
+            try {
+              const capabilities = await getModelCapabilities(model.name, fullHostUrl);
+              updates[model.name] = capabilities;
+            } catch (error) {
+              console.error(`Failed to fetch capabilities for ${model.name}:`, error);
+            }
           }
-        }
-      });
-    }
+        })
+      );
+      
+      if (!cancelled && Object.keys(updates).length > 0) {
+        setAllModelCapabilities(prev => ({...prev, ...updates}));
+      }
+    };
+    
+    loadCapabilities();
+    
+    return () => { cancelled = true; };
   }, [models, isConnected, fullHostUrl]);
 
   // Auto-select first model when models are loaded

@@ -5,7 +5,7 @@
 
 import { OLLAMA_ENDPOINTS } from '../../constants/ollama';
 import { TIMEOUTS } from '../../constants/timeouts';
-import { buildApiUrl } from '../utils';
+import { buildApiUrl, safeFetch } from '../utils';
 import type {
   ChatRequest,
   ChatResponse,
@@ -18,18 +18,23 @@ import type {
 /**
  * Fetch available models from Ollama
  */
-export async function fetchModels(hostUrl: string): Promise<ModelInfo[]> {
+export async function fetchModels(hostUrl: string, timeoutMs = TIMEOUTS.API_DEFAULT): Promise<ModelInfo[]> {
   const url = buildApiUrl(hostUrl, OLLAMA_ENDPOINTS.MODELS);
-  const response = await fetch(url, {
-    method: 'GET',
-  });
+  
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  
+  try {
+    const response = await safeFetch(url, {
+      method: 'GET',
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
+    const data: ModelsResponse = await response.json();
+    return data.models || [];
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  const data: ModelsResponse = await response.json();
-  return data.models || [];
 }
 
 /**
@@ -61,53 +66,59 @@ export async function checkConnection(hostUrl: string): Promise<boolean> {
  */
 export async function getModelCapabilities(
   modelName: string,
-  hostUrl: string
+  hostUrl: string,
+  timeoutMs = TIMEOUTS.API_DEFAULT
 ): Promise<ModelCapabilities> {
   const url = buildApiUrl(hostUrl, OLLAMA_ENDPOINTS.SHOW_MODEL);
-  const response = await fetch(url, {
-    method: 'POST',
-    body: JSON.stringify({ name: modelName }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch model details: ${response.status} ${response.statusText}`);
-  }
-
-  const data: ShowModelResponse = await response.json();
   
-  // Get capabilities from Ollama API response
-  const capabilities = data.capabilities || [];
-  const supportsImages = capabilities.includes('vision');
-  const supportsTools = capabilities.includes('tools');
-  const supportsThinking = capabilities.includes('thinking');
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   
-  // Extract context length from model_info
-  // Look for any field ending with .context_length (model-specific)
-  let contextLength: number | undefined;
-  if (data.model_info) {
-    const contextLengthKey = Object.keys(data.model_info).find(key => 
-      key.endsWith('.context_length')
-    );
-    if (contextLengthKey) {
-      contextLength = data.model_info[contextLengthKey] as number;
+  try {
+    const response = await safeFetch(url, {
+      method: 'POST',
+      body: JSON.stringify({ name: modelName }),
+      signal: controller.signal,
+    });
+
+    const data: ShowModelResponse = await response.json();
+    
+    // Get capabilities from Ollama API response
+    const capabilities = data.capabilities || [];
+    const supportsImages = capabilities.includes('vision');
+    const supportsTools = capabilities.includes('tools');
+    const supportsThinking = capabilities.includes('thinking');
+    
+    // Extract context length from model_info
+    // Look for any field ending with .context_length (model-specific)
+    let contextLength: number | undefined;
+    if (data.model_info) {
+      const contextLengthKey = Object.keys(data.model_info).find(key => 
+        key.endsWith('.context_length')
+      );
+      if (contextLengthKey) {
+        contextLength = data.model_info[contextLengthKey] as number;
+      }
     }
+
+    console.log(`[Ollama API] Model capabilities for ${modelName}:`, { 
+      supportsImages, 
+      supportsTools, 
+      supportsThinking,
+      capabilities,
+      contextLength
+    });
+
+    return { 
+      supportsImages, 
+      supportsTools, 
+      supportsThinking,
+      capabilities,
+      contextLength
+    };
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  console.log(`[Ollama API] Model capabilities for ${modelName}:`, { 
-    supportsImages, 
-    supportsTools, 
-    supportsThinking,
-    capabilities,
-    contextLength
-  });
-
-  return { 
-    supportsImages, 
-    supportsTools, 
-    supportsThinking,
-    capabilities,
-    contextLength
-  };
 }
 
 /**

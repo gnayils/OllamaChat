@@ -2,24 +2,8 @@ import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Message } from '../types';
+import { formatFileSize } from '../utils/textFileProcessor';
 
-/**
- * Format file size in human-readable format
- * @param bytes - File size in bytes
- * @returns Formatted size string (e.g., "2.3 KB")
- */
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  
-  const units = ['B', 'KB', 'MB', 'GB'];
-  const unitIndex = Math.floor(Math.log(bytes) / Math.log(1024));
-  const unitValue = bytes / Math.pow(1024, unitIndex);
-  
-  // Round to 1 decimal place
-  const roundedValue = Math.round(unitValue * 10) / 10;
-  
-  return `${roundedValue} ${units[unitIndex]}`;
-}
 
 interface MessageBubbleProps {
   message: Message;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
+import { normalizeHostUrl } from '../api/utils';
 import type { ModelInfo } from '../types';
 
 interface UseHostConnectionReturn {
@@ -32,7 +33,7 @@ export function useHostConnection(): UseHostConnectionReturn {
   };
 
   // Get full URL with protocol for API calls
-  const fullHostUrl = `http://${hostUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+  const fullHostUrl = normalizeHostUrl(hostUrl);
 
   const connect = async () => {
     if (!hostUrl.trim()) {
@@ -40,16 +41,12 @@ export function useHostConnection(): UseHostConnectionReturn {
       return;
     }
 
-    // Normalize URL - remove trailing slashes and protocol prefix
-    let normalizedUrl = hostUrl.trim().replace(/\/+$/, '');
-    normalizedUrl = normalizedUrl.replace(/^https?:\/\//, '');
-    
-    // Always use HTTP protocol
-    const finalUrl = `http://${normalizedUrl}`;
-
     try {
       setIsConnecting(true);
       setConnectionError(null);
+
+      // Normalize URL using utility function
+      const finalUrl = normalizeHostUrl(hostUrl);
 
       const isConnected = await checkOllamaConnection(finalUrl);
       

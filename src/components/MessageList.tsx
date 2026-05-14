@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import MessageBubble from './MessageBubble';
 import type { Message } from '../types';
 
@@ -50,6 +50,12 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
     scrollToBottom('smooth');
   };
 
+  // Memoize filtered messages to avoid filtering on every render
+  const displayMessages = useMemo(
+    () => messages.filter((message) => message.role !== 'system'),
+    [messages]
+  );
+
   if (messages.length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center px-6">
@@ -71,11 +77,9 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   return (
     <div ref={containerRef} className="flex-1 overflow-y-auto px-4 py-4 relative">
       <div className="max-w-4xl mx-auto space-y-2">
-        {messages
-          .filter((message) => message.role !== 'system')
-          .map((message) => (
-            <MessageBubble key={message.id} message={message} />
-          ))}
+        {displayMessages.map((message) => (
+          <MessageBubble key={message.id} message={message} />
+        ))}
         <div ref={messagesEndRef} />
       </div>
 
