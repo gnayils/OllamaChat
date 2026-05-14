@@ -421,8 +421,8 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Normal send behavior
-    if (e.key === 'Enter' && !e.shiftKey) {
+    // Only send on Enter when not currently loading; otherwise allow default behavior (e.g., newline)
+    if (e.key === 'Enter' && !e.shiftKey && !isLoading) {
       e.preventDefault();
       handleSend();
     }
@@ -791,7 +791,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
               onPaste={handlePaste}
               onKeyDown={handleKeyPress}
               placeholder={hasModel ? "How can I help you today?" : "No model available..."}
-              disabled={isLoading || !hasModel}
+              disabled={!hasModel}
               rows={1}
               className="relative w-full bg-transparent text-text-primary
                          placeholder:text-text-muted focus:outline-none resize-none 
@@ -819,7 +819,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             {/* Send/Stop Button */}
             <button
               onClick={isLoading ? onStopMessage : handleSend}
-              disabled={!isLoading && (!inputValue.trim() && attachedImages.length === 0)}
+              disabled={!hasModel}
               className="absolute right-3 bottom-3 p-2 rounded-xl z-20
                          bg-surface-active text-text-on-active
                          hover:bg-accent-hover
