@@ -251,6 +251,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       
       // Handle binary image data (e.g., from screenshots)
       if (item.type.startsWith('image/')) {
+        // Prevent image pasting if the current model does not support images
+        if (!supportsImages) {
+          e.preventDefault();
+          return;
+        }
+
         e.preventDefault(); // Prevent default paste behavior
         const file = item.getAsFile();
         if (file) {
@@ -273,53 +279,6 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           reader.readAsDataURL(file);
         }
         return; // Exit after handling the image
-      }
-      
-      // Handle text that might contain a file path
-      if (item.type === 'text/plain') {
-        item.getAsString((pastedText) => {
-          // Check if the text looks like a file URL for an image
-          if (pastedText.startsWith('file:///') && 
-              (pastedText.toLowerCase().endsWith('.png') || 
-               pastedText.toLowerCase().endsWith('.jpg') || 
-               pastedText.toLowerCase().endsWith('.jpeg') || 
-               pastedText.toLowerCase().endsWith('.gif') || 
-               pastedText.toLowerCase().endsWith('.webp') || 
-               pastedText.toLowerCase().endsWith('.bmp'))) {
-            e.preventDefault(); // Prevent default paste behavior
-            
-            // Try to load the image from the file path
-            fetch(pastedText)
-              .then(response => response.blob())
-              .then(blob => {
-                if (blob.type.startsWith('image/')) {
-                  const reader = new FileReader();
-                  reader.onload = (event) => {
-                    const base64 = event.target?.result as string;
-                    const base64Data = base64.split(',')[1];
-                    const fileName = pastedText.split('/').pop() || `pasted-file-${Date.now()}`;
-                    const imageId = `image-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-                    setAttachedImages(prev => [...prev, { name: fileName, base64: base64Data }]);
-                    // Add to unified attachments
-                    setAttachments(prev => [...prev, {
-                      id: imageId,
-                      type: 'image',
-                      name: fileName,
-                      base64: base64Data,
-                      timestamp: Date.now()
-                    }]);
-                  };
-                  reader.readAsDataURL(blob);
-                }
-              })
-              .catch(error => {
-                console.error('[RichTextInputArea] Failed to load image from file path:', error);
-                // If we can't load the image, the original text has already been prevented
-                // This is acceptable as file:/// URLs aren't typically useful as plain text
-              });
-          }
-        });
-        return; // Exit after handling the text
       }
     }
   };
@@ -850,7 +809,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 margin: '0',
                 outline: 'none',
                 padding: '16px',
-                paddingLeft: supportsImages ? '8px' : '16px',
+                paddingLeft: '8px',
                 paddingRight: '56px',
                 minHeight: '24px',
                 maxHeight: '200px',
