@@ -79,7 +79,7 @@ const Header: React.FC<HeaderProps> = ({
     }
   };
   return (
-    <header className="w-full h-[60px] bg-surface-header border-b border-border-primary px-4 flex items-center justify-between sticky top-0 z-50">
+    <header className="fixed inset-x-0 top-0 z-50 h-[var(--header-height)] glass-header border-b border-border-primary px-4 flex items-center justify-between">
       {/* Left Section: Logo + Title */}
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 rounded-lg flex items-center justify-center">

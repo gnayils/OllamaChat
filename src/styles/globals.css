@@ -3,12 +3,16 @@
 @tailwind utilities;
 
 :root {
+  --header-height: 60px;
+
   /* Surfaces */
   --surface-app: #ffffff;
   --surface-header: #f9f9f9;
   --surface-card: #ffffff;
   --surface-hover: #f3f3f3;
   --surface-active: #171717;
+  --surface-header-glass: rgba(249, 249, 249, 0.78);
+  --surface-app-glass: rgba(255, 255, 255, 0.74);
 
   /* Text */
   --text-primary: #171717;
@@ -54,6 +58,8 @@
     --surface-card: #292a2d;
     --surface-hover: #38393b;
     --surface-active: #444746;
+    --surface-header-glass: rgba(41, 42, 45, 0.78);
+    --surface-app-glass: rgba(32, 33, 36, 0.74);
 
     --text-primary: #e8eaed;
     --text-secondary: #9aa0a6;
@@ -84,6 +90,18 @@
 
     --scrollbar-thumb-hover: #606060;
   }
+}
+
+.glass-header {
+  background: var(--surface-header-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+.glass-composer {
+  background: var(--surface-app-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
 }
 
 * {

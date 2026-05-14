@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import type { CSSProperties } from 'react';
 import Header from './components/Header';
 import MessageList from './components/MessageList';
 import RichTextInputArea from './components/RichTextInputArea';
@@ -33,6 +34,8 @@ function App() {
     supportsThinking: false,
   });
   const [allModelCapabilities, setAllModelCapabilities] = useState<Record<string, ModelCapabilities>>({});
+  const composerRef = useRef<HTMLDivElement>(null);
+  const [composerHeight, setComposerHeight] = useState(132);
 
   // Eager load all model capabilities when models are loaded
   useEffect(() => {
@@ -136,8 +139,26 @@ function App() {
     clearMessages();
   }, [clearMessages]);
 
+  useEffect(() => {
+    const composer = composerRef.current;
+    if (!composer) return;
+
+    const updateComposerHeight = () => {
+      setComposerHeight(Math.ceil(composer.getBoundingClientRect().height));
+    };
+
+    updateComposerHeight();
+    const resizeObserver = new ResizeObserver(updateComposerHeight);
+    resizeObserver.observe(composer);
+
+    return () => resizeObserver.disconnect();
+  }, []);
+
   return (
-    <div className="w-screen h-screen flex flex-col bg-surface-app">
+    <div
+      className="w-screen h-screen bg-surface-app overflow-hidden relative"
+      style={{ '--composer-height': `${composerHeight}px` } as CSSProperties}
+    >
       <Header
         models={models}
         selectedModel={selectedModel}
@@ -160,9 +181,9 @@ function App() {
         onNewChat={handleNewChat}
       />
       
-      <main className="flex-1 flex flex-col overflow-hidden">
+      <main className="absolute inset-0 flex flex-col overflow-hidden">
         {connectionError && (
-          <div className="bg-status-warning-surface border-b border-status-warning-border px-4 py-3">
+          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 bg-status-warning-surface border-b border-status-warning-border px-4 py-3">
             <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
               <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -173,7 +194,7 @@ function App() {
         )}
         
         {chatError && (
-          <div className="bg-status-error-surface border-b border-status-error-border px-4 py-3">
+          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 bg-status-error-surface border-b border-status-error-border px-4 py-3">
             <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-error-text">
               <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -184,6 +205,9 @@ function App() {
         )}
         
         <MessageList messages={messages} isLoading={isChatLoading} />
+      </main>
+
+      <div ref={composerRef} className="fixed inset-x-0 bottom-0 z-40">
         <RichTextInputArea 
           onSendMessage={handleSendMessage} 
           onStopMessage={stopGeneration}
@@ -192,7 +216,7 @@ function App() {
           hasModel={models.length > 0}
           isConnected={isConnected}
         />
-      </main>
+      </div>
     </div>
   );
 }

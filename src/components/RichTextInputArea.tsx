@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { sendExtensionMessage } from '../shared/messaging';
 import type { TabInfo } from '../shared/messaging';
 import { extractPdfText, isValidPdf } from '../utils/pdfProcessor';
@@ -597,7 +598,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   return (
-    <div className="w-full bg-gradient-to-t from-surface-app via-surface-app to-transparent px-4 py-4">
+    <div className="w-full glass-composer border-t border-border-primary px-4 py-4">
       <div className="max-w-4xl mx-auto">
         <div className="relative bg-surface-card rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-200">
           
@@ -846,7 +847,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           </div>
           
           {/* Add Menu Popover */}
-          {showAddMenu && (
+          {showAddMenu && createPortal((
             <div
               ref={addMenuRef}
               onPointerDown={(e) => e.stopPropagation()}
@@ -957,7 +958,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 <span className="text-sm text-text-primary">Text File</span>
               </button>
             </div>
-          )}
+          ), document.body)}
           
           {/* Hidden file inputs */}
           <input

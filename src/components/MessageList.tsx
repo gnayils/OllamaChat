@@ -58,7 +58,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
 
   if (messages.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center px-6">
+      <div className="flex-1 flex items-center justify-center px-6 pt-[var(--header-height)] pb-[var(--composer-height)]">
         <div className="text-center max-w-md">
           <div className="w-16 h-16 mx-auto mb-6">
             <svg className="w-16 h-16" viewBox="0 0 1024 1024" fill="currentColor">
@@ -75,7 +75,10 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   }
 
   return (
-    <div ref={containerRef} className="flex-1 overflow-y-auto px-4 py-4 relative">
+    <div
+      ref={containerRef}
+      className="flex-1 min-h-0 overflow-y-auto px-4 pt-[calc(var(--header-height)+1rem)] pb-[calc(var(--composer-height)+1rem)] relative scroll-pt-[calc(var(--header-height)+1rem)] scroll-pb-[calc(var(--composer-height)+1rem)]"
+    >
       <div className="max-w-4xl mx-auto space-y-2">
         {displayMessages.map((message, index) => {
           const isLastAssistant = message.role === 'assistant' && index === displayMessages.length - 1;
@@ -91,7 +94,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       </div>
 
       {showScrollButton && (
-        <div className="sticky bottom-4 flex justify-center pointer-events-none">
+        <div className="sticky bottom-[calc(var(--composer-height)+1rem)] flex justify-center pointer-events-none">
           <button
             onClick={handleScrollToBottom}
             className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 bg-surface-active text-text-on-active rounded-full shadow-card hover:bg-accent-hover transition-colors text-sm font-medium"
