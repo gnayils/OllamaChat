@@ -7,9 +7,10 @@ import { formatFileSize } from '../utils/textFileProcessor';
 
 interface MessageBubbleProps {
   message: Message;
+  isLoading?: boolean;
 }
 
-const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
+const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLoading }) => {
   const isUser = message.role === 'user';
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
   const hasThinkingBlocks = message.thinkingBlocks && message.thinkingBlocks.filter(b => b.content.trim()).length > 0;
@@ -286,7 +287,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             <div className={`text-[15px] leading-relaxed ${isUser ? 'markdown-content' : 'markdown-content'}`}>
               {isUser ? (
                 <p className="whitespace-pre-wrap mb-2">{message.content}</p>
-              ) : (
+              ) : message.content ? (
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
@@ -334,7 +335,13 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 >
                   {message.content}
                 </ReactMarkdown>
-              )}
+              ) : isLoading ? (
+                <div className="flex items-center gap-2 text-text-secondary animate-pulse">
+                  <span className="w-2 h-2 bg-text-secondary rounded-full"></span>
+                  <span className="w-2 h-2 bg-text-secondary rounded-full animation-delay-200"></span>
+                  <span className="w-2 h-2 bg-text-secondary rounded-full animation-delay-400"></span>
+                </div>
+              ) : null}
             </div>
             
             </div>

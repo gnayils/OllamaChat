@@ -141,6 +141,28 @@ body {
   animation: fadeIn 0.3s ease-out;
 }
 
+/* Loading indicator animations */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animation-delay-200 {
+  animation-delay: 200ms;
+}
+
+.animation-delay-400 {
+  animation-delay: 400ms;
+}
+
 /* Shadow utilities */
 .shadow-card {
   box-shadow: var(--shadow-card);

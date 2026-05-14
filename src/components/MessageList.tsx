@@ -77,9 +77,16 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   return (
     <div ref={containerRef} className="flex-1 overflow-y-auto px-4 py-4 relative">
       <div className="max-w-4xl mx-auto space-y-2">
-        {displayMessages.map((message) => (
-          <MessageBubble key={message.id} message={message} />
-        ))}
+        {displayMessages.map((message, index) => {
+          const isLastAssistant = message.role === 'assistant' && index === displayMessages.length - 1;
+          return (
+            <MessageBubble 
+              key={message.id} 
+              message={message} 
+              isLoading={isLastAssistant ? isLoading : false}
+            />
+          );
+        })}
         <div ref={messagesEndRef} />
       </div>
 
