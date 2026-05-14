@@ -287,7 +287,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLoading }) => 
             <div className={`text-[15px] leading-relaxed ${isUser ? 'markdown-content' : 'markdown-content'}`}>
               {isUser ? (
                 <p className="whitespace-pre-wrap mb-2">{message.content}</p>
-              ) : message.content ? (
+              ) : message.content || hasThinkingBlocks || hasToolProgress ? (
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
@@ -336,7 +336,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLoading }) => 
                   {message.content}
                 </ReactMarkdown>
               ) : isLoading ? (
-                <div className="flex items-center gap-2 text-text-secondary animate-pulse">
+                <div className="flex items-center gap-1 text-text-secondary animate-pulse">
                   <span className="w-2 h-2 bg-text-secondary rounded-full"></span>
                   <span className="w-2 h-2 bg-text-secondary rounded-full animation-delay-200"></span>
                   <span className="w-2 h-2 bg-text-secondary rounded-full animation-delay-400"></span>
