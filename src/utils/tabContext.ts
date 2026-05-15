@@ -5,6 +5,7 @@
 
 import type { TabInfo } from '../shared/messaging';
 import type { ChatMessage, ReferencedTab } from '../types';
+import { logger } from './logger';
 
 /**
  * Pattern to match tab references in format @{tabId}
@@ -84,19 +85,19 @@ export function processTabReferences(
   systemMessages: ChatMessage[];
   referencedTabs: ReferencedTab[];
 } {
-  console.log('[tabContext] Processing content:', content);
-  console.log('[tabContext] Available tabs count:', availableTabs.length);
-  console.log('[tabContext] Available tabs:', availableTabs);
+  logger.log('[tabContext] Processing content:', content);
+  logger.log('[tabContext] Available tabs count:', availableTabs.length);
+  logger.log('[tabContext] Available tabs:', availableTabs);
   
   const tabIds = parseTabReferences(content);
-  console.log('[tabContext] Extracted tab IDs:', tabIds);
+  logger.log('[tabContext] Extracted tab IDs:', tabIds);
   
   const systemMessages = buildTabContextMessages(tabIds, availableTabs);
-  console.log('[tabContext] Built system messages:', systemMessages);
-  console.log('[tabContext] System messages count:', systemMessages.length);
+  logger.log('[tabContext] Built system messages:', systemMessages);
+  logger.log('[tabContext] System messages count:', systemMessages.length);
   
   const cleanedContent = removeTabReferences(content);
-  console.log('[tabContext] Cleaned content:', cleanedContent);
+  logger.log('[tabContext] Cleaned content:', cleanedContent);
 
   // Resolve tab IDs to full tab details for UI display
   const referencedTabs: ReferencedTab[] = tabIds
@@ -106,8 +107,8 @@ export function processTabReferences(
     })
     .filter((tab): tab is ReferencedTab => tab !== null);
 
-  console.log('[tabContext] Resolved referenced tabs:', referencedTabs);
-  console.log('[tabContext] Referenced tabs count:', referencedTabs.length);
+  logger.log('[tabContext] Resolved referenced tabs:', referencedTabs);
+  logger.log('[tabContext] Referenced tabs count:', referencedTabs.length);
 
   return {
     cleanedContent,

@@ -10,6 +10,7 @@ import { SEARCH_CONFIG } from '../constants/search';
 import { handleChatStream } from './ollamaService';
 import type { ExtensionRequest, MessageHandler } from '../shared/messaging';
 import type { SearchEngine } from '../types/search';
+import { logger } from '../utils/logger';
 
 // Track active streaming ports and abort controllers
 const activeStreams = new Map<string, chrome.runtime.Port>();
@@ -35,7 +36,7 @@ messageHandlers.set('WEB_SEARCH', async (request) => {
     }
     return { results };
   } catch (error) {
-    console.error(`[Web Search] ${searchEngine} search failed:`, error);
+    logger.error(`[Web Search] ${searchEngine} search failed:`, error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(
       `Web search failed: ${errorMessage}. ${searchEngine === 'bing' ? 'Bing' : 'DuckDuckGo'} may be blocking automated requests. Please try again later or use a different search query.`
@@ -64,12 +65,17 @@ messageHandlers.set('OLLAMA_GET_MODEL_CAPABILITIES', async (request) => {
 messageHandlers.set('OLLAMA_CHAT_STREAM', async (request, sender) => {
   const { request: chatRequest, hostUrl, requestId } = request as Extract<ExtensionRequest, { type: 'OLLAMA_CHAT_STREAM' }>;
 
+  logger.log('[Message Router] OLLAMA_CHAT_STREAM received, requestId:', requestId);
+  logger.log('[Message Router] Model:', chatRequest.model);
+  logger.log('[Message Router] Host URL:', hostUrl || 'default');
+  logger.log('[Message Router] Sender tab ID:', sender.tab?.id);
+
   const controller = new AbortController();
   streamControllers.set(requestId, controller);
 
   // Fire-and-forget stream handling; errors are sent via stream messages
   handleChatStream(chatRequest, hostUrl, sender.tab?.id, requestId, controller.signal).catch(async (error) => {
-    console.error('[Message Router] Ollama chat stream error:', error);
+    logger.error('[Message Router] Ollama chat stream error:', error);
     streamControllers.delete(requestId);
     const { sendStreamMessage } = await import('../shared/messaging');
     await sendStreamMessage({
@@ -119,7 +125,7 @@ messageHandlers.set('TAB_QUERY', async (request) => {
     
     return { tabs: filteredTabs };
   } catch (error) {
-    console.error('[Tab Query] Failed to query tabs:', error);
+    logger.error('[Tab Query] Failed to query tabs:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(`Failed to query tabs: ${errorMessage}`);
   }
@@ -239,7 +245,7 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
         // Step 12: Limit length to prevent excessive data
         const finalContent = cleanedText.substring(0, 100000);
         
-        console.log('[Tab Content Extraction] Extracted', finalContent.length, 'chars of cleaned text');
+        logger.log('[Tab Content Extraction] Extracted', finalContent.length, 'chars of cleaned text');
         
         return {
           title: document.title,
@@ -255,7 +261,7 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
     
     throw new Error('Failed to extract tab content');
   } catch (error) {
-    console.error('[Tab Content] Failed to extract content:', error);
+    logger.error('[Tab Content] Failed to extract content:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(`Failed to extract tab content: ${errorMessage}`);
   }
@@ -270,7 +276,7 @@ export function setupMessageRouter(): void {
     const handler = messageHandlers.get(request.type);
 
     if (!handler) {
-      console.warn('[Message Router] Unknown message type:', request.type);
+      logger.warn('[Message Router] Unknown message type:', request.type);
       sendResponse({ error: 'Unknown message type' });
       return false;
     }
@@ -278,7 +284,7 @@ export function setupMessageRouter(): void {
     Promise.resolve(handler(request as ExtensionRequest, sender))
       .then((response) => sendResponse(response))
       .catch((error) => {
-        console.error(`[Message Router] ${request.type} error:`, error);
+        logger.error(`[Message Router] ${request.type} error:`, error);
         sendResponse({ error: error instanceof Error ? error.message : String(error) });
       });
 
@@ -289,7 +295,7 @@ export function setupMessageRouter(): void {
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name.startsWith('ollama-stream-')) {
       const requestId = port.name.replace('ollama-stream-', '');
-      console.log('[Message Router] Port connected for streaming:', requestId);
+      logger.log('[Message Router] Port connected for streaming:', requestId);
 
       activeStreams.set(requestId, port);
 
@@ -302,7 +308,7 @@ export function setupMessageRouter(): void {
       });
 
       port.onDisconnect.addListener(() => {
-        console.log('[Message Router] Port disconnected for streaming:', requestId);
+        logger.log('[Message Router] Port disconnected for streaming:', requestId);
         activeStreams.delete(requestId);
         const controller = streamControllers.get(requestId);
         if (controller) {

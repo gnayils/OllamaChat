@@ -3,6 +3,7 @@
  */
 
 import type { SearchResult } from '../types';
+import { logger } from './logger';
 
 /**
  * HTML entity map for common named entities
@@ -81,7 +82,7 @@ export function cleanHtmlText(text?: string): string {
 export function parseBingResults(html: string, maxResults: number): SearchResult[] {
   const results: SearchResult[] = [];
   
-  console.log(`[HTML Parser] Bing HTML length: ${html.length}`);
+  logger.log(`[HTML Parser] Bing HTML length: ${html.length}`);
   
   // Bing result selectors - updated to be more flexible
   const resultRegex = /<li[^>]*class="[^"]*b_algo[^"]*"[^>]*>([\s\S]*?)<\/li>/gi;
@@ -107,13 +108,13 @@ export function parseBingResults(html: string, maxResults: number): SearchResult
       
       if (snippetMatch) {
         snippet = cleanHtmlText(snippetMatch[1]);
-        console.log(`[HTML Parser] Bing snippet found via class match`);
+        logger.log(`[HTML Parser] Bing snippet found via class match`);
       } else {
         // Fallback 1: Look for any <p> tag in the result
         const pMatch = resultHtml.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
         if (pMatch) {
           snippet = cleanHtmlText(pMatch[1]);
-          console.log(`[HTML Parser] Bing snippet found via <p> fallback`);
+          logger.log(`[HTML Parser] Bing snippet found via <p> fallback`);
         } else {
           // Fallback 2: Look for any <div> with text content
           const divMatch = resultHtml.match(/<div[^>]*>([\s\S]{20,}?)<\/div>/i);
@@ -121,13 +122,13 @@ export function parseBingResults(html: string, maxResults: number): SearchResult
             const text = cleanHtmlText(divMatch[1]);
             if (text.length > 10) {
               snippet = text;
-              console.log(`[HTML Parser] Bing snippet found via <div> fallback`);
+              logger.log(`[HTML Parser] Bing snippet found via <div> fallback`);
             }
           }
         }
       }
       
-      console.log(`[HTML Parser] Parsed Bing result ${count + 1}:`, { 
+      logger.log(`[HTML Parser] Parsed Bing result ${count + 1}:`, { 
         title, 
         url, 
         snippet,
@@ -143,7 +144,7 @@ export function parseBingResults(html: string, maxResults: number): SearchResult
     }
   }
   
-  console.log(`[HTML Parser] Total Bing results parsed: ${results.length}`);
+  logger.log(`[HTML Parser] Total Bing results parsed: ${results.length}`);
   return results;
 }
 
@@ -157,7 +158,7 @@ export function parseBingResults(html: string, maxResults: number): SearchResult
 export function parseDuckDuckGoResults(html: string, maxResults: number): SearchResult[] {
   const results: SearchResult[] = [];
   
-  console.log(`[HTML Parser] DDG HTML length: ${html.length}`);
+  logger.log(`[HTML Parser] DDG HTML length: ${html.length}`);
   
   // DuckDuckGo result selectors - updated for flexibility
   const resultRegex = /<div[^>]*class="[^"]*result[^"]*"[^>]*>([\s\S]*?)(?:<div class="clear"><\/div>|$)/g;
@@ -186,24 +187,24 @@ export function parseDuckDuckGoResults(html: string, maxResults: number): Search
       
       if (snippetMatch) {
         snippet = cleanHtmlText(snippetMatch[1]);
-        console.log(`[HTML Parser] DDG snippet found via class match`);
+        logger.log(`[HTML Parser] DDG snippet found via class match`);
       } else {
         // Fallback 1: Look for any <p> tag in the result
         const pMatch = resultHtml.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
         if (pMatch) {
           snippet = cleanHtmlText(pMatch[1]);
-          console.log(`[HTML Parser] DDG snippet found via <p> fallback`);
+          logger.log(`[HTML Parser] DDG snippet found via <p> fallback`);
         } else {
           // Fallback 2: Extract text content directly (more aggressive)
-          const textMatch = resultHtml.match(/>([^<]{30,})</);
+          const textMatch = resultHtml.match(/>[^<]{30,}</);
           if (textMatch) {
             snippet = cleanHtmlText(textMatch[1]);
-            console.log(`[HTML Parser] DDG snippet found via text fallback`);
+            logger.log(`[HTML Parser] DDG snippet found via text fallback`);
           }
         }
       }
       
-      console.log(`[HTML Parser] Parsed DDG result ${count + 1}:`, { 
+      logger.log(`[HTML Parser] Parsed DDG result ${count + 1}:`, { 
         title, 
         url, 
         snippet,
@@ -219,6 +220,6 @@ export function parseDuckDuckGoResults(html: string, maxResults: number): Search
     }
   }
   
-  console.log(`[HTML Parser] Total DDG results parsed: ${results.length}`);
+  logger.log(`[HTML Parser] Total DDG results parsed: ${results.length}`);
   return results;
 }

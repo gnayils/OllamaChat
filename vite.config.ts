@@ -18,6 +18,8 @@ export default defineConfig(({ mode }) => {
     define: {
       'process.env.NODE_ENV': JSON.stringify(isDev ? 'development' : 'production'),
       'process.env': JSON.stringify({}),
+      // Inject __DEV__ constant for logger utility
+      '__DEV__': JSON.stringify(isDev),
     },
     base: './',
     build: {

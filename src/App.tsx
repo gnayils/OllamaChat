@@ -6,6 +6,7 @@ import RichTextInputArea from './components/RichTextInputArea';
 import { useHostConnection } from './hooks/useHostConnection';
 import { useChat } from './hooks/useChat';
 import { getModelCapabilities } from './services/ollama';
+import { logger } from './utils/logger';
 import './styles/globals.css';
 import type { ModelCapabilities } from './types';
 
@@ -80,7 +81,7 @@ function App() {
   useEffect(() => {
     if (selectedModel && allModelCapabilities[selectedModel]) {
       const capabilities = allModelCapabilities[selectedModel];
-      console.log('Using cached capabilities for:', selectedModel, capabilities);
+      logger.log('Using cached capabilities for:', selectedModel, capabilities);
       setModelCapabilities(capabilities);
       // Reset web search if model doesn't support tools
       if (!capabilities.supportsTools) {

@@ -4,6 +4,7 @@
 
 import { SEARCH_CONFIG } from '../../constants/search';
 import { parseDuckDuckGoResults } from '../../utils/htmlParser';
+import { logger } from '../../utils/logger';
 import { safeFetch } from '../utils';
 import type { SearchResult } from '../../types';
 
@@ -16,7 +17,7 @@ export async function searchDuckDuckGo(
 ): Promise<SearchResult[]> {
   const searchUrl = `${SEARCH_CONFIG.DUCKDUCKGO_URL}?q=${encodeURIComponent(query)}`;
   
-  console.log(`[DuckDuckGo API] Search URL: ${searchUrl}`);
+  logger.log(`[DuckDuckGo API] Search URL: ${searchUrl}`);
   
   const response = await safeFetch(searchUrl, {
     headers: {

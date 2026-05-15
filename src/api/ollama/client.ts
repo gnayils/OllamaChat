@@ -6,6 +6,7 @@
 import { OLLAMA_ENDPOINTS } from '../../constants/ollama';
 import { TIMEOUTS } from '../../constants/timeouts';
 import { buildApiUrl, safeFetch } from '../utils';
+import { logger } from '../../utils/logger';
 import type {
   ChatRequest,
   ChatResponse,
@@ -101,7 +102,7 @@ export async function getModelCapabilities(
       }
     }
 
-    console.log(`[Ollama API] Model capabilities for ${modelName}:`, { 
+    logger.log(`[Ollama API] Model capabilities for ${modelName}:`, { 
       supportsImages, 
       supportsTools, 
       supportsThinking,

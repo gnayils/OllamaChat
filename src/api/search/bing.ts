@@ -4,6 +4,7 @@
 
 import { SEARCH_CONFIG } from '../../constants/search';
 import { parseBingResults } from '../../utils/htmlParser';
+import { logger } from '../../utils/logger';
 import { safeFetch } from '../utils';
 import type { SearchResult } from '../../types';
 
@@ -16,7 +17,7 @@ export async function searchBing(
 ): Promise<SearchResult[]> {
   const searchUrl = `${SEARCH_CONFIG.BING_URL}?q=${encodeURIComponent(query)}`;
   
-  console.log(`[Bing API] Search URL: ${searchUrl}`);
+  logger.log(`[Bing API] Search URL: ${searchUrl}`);
   
   const response = await safeFetch(searchUrl, {
     headers: {

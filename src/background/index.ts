@@ -5,6 +5,7 @@
 
 import { DNR_RULES } from '../constants/dnr';
 import { setupMessageRouter } from './messageRouter';
+import { logger } from '../utils/logger';
 
 /**
  * Setup declarative net request rules to remove Origin and Referer headers
@@ -31,7 +32,7 @@ function setupOllamaRules(): void {
         }
       }
     ]
-  }).catch((err: unknown) => console.error('[Background] Failed to setup Ollama rules:', err));
+  }).catch((err: unknown) => logger.error('[Background] Failed to setup Ollama rules:', err));
 }
 
 /**
@@ -45,20 +46,20 @@ function setupActionHandler(): void {
 }
 
 // Initialize background service worker
-console.log('[Background] Service worker starting...');
+logger.log('[Background] Service worker starting...');
 
 // Setup rules immediately when service worker starts
 setupOllamaRules();
 
 // Also setup on install/update
 chrome.runtime.onInstalled.addListener(() => {
-  console.log('[Background] Extension installed/updated');
+  logger.log('[Background] Extension installed/updated');
   setupOllamaRules();
 });
 
 // And on browser startup
 chrome.runtime.onStartup.addListener(() => {
-  console.log('[Background] Browser startup');
+  logger.log('[Background] Browser startup');
   setupOllamaRules();
 });
 
@@ -68,4 +69,4 @@ setupActionHandler();
 // Setup message router for handling API calls
 setupMessageRouter();
 
-console.log('[Background] Service worker initialized successfully');
+logger.log('[Background] Service worker initialized successfully');

@@ -1,5 +1,6 @@
 import { sendExtensionMessage } from '../shared/messaging';
 import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo } from '../types';
+import { logger } from '../utils/logger';
 
 /**
  * Fetch available models from Ollama
@@ -22,6 +23,10 @@ export async function* chatStream(
 ): AsyncGenerator<ChatResponse, void, unknown> {
   const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   
+  logger.log('[Ollama] Starting chat stream with requestId:', requestId);
+  logger.log('[Ollama] Request model:', request.model);
+  logger.log('[Ollama] Host URL:', hostUrl || 'default');
+  
   // Create a queue to buffer incoming chunks
   const chunkQueue: Array<ChatResponse | { done: true }> = [];
   const yieldedChunks = new Set<string>(); // Track yielded chunk IDs to avoid duplicates
@@ -40,7 +45,7 @@ export async function* chatStream(
         isComplete = true;
       }
     } else if (message.type === 'OLLAMA_STREAM_ERROR') {
-      console.error('[Ollama] Received OLLAMA_STREAM_ERROR:', message.error);
+      logger.error('[Ollama] Received OLLAMA_STREAM_ERROR:', message.error);
       error = new Error(message.error);
       lastActivityTime = Date.now();
       // Don't set isComplete here - let the loop throw the error on next iteration
@@ -77,13 +82,14 @@ export async function* chatStream(
     while (!isComplete) {
       // Check for abort signal
       if (signal?.aborted) {
+        logger.log('[Ollama] Stream aborted by user');
         throw new DOMException('Chat stream aborted', 'AbortError');
       }
 
       // Check for error first before waiting for chunks
       if (error !== null) {
         const err = error as Error;
-        console.log('[Ollama] Throwing error from polling loop:', err.message);
+        logger.log('[Ollama] Throwing error from polling loop:', err.message);
         throw err;
       }
 
@@ -91,6 +97,7 @@ export async function* chatStream(
       const inactivityTimeout = 180000; // 3 minutes
       const timeSinceLastActivity = Date.now() - lastActivityTime;
       if (timeSinceLastActivity > inactivityTimeout) {
+        logger.warn('[Ollama] Inactivity timeout detected after', timeSinceLastActivity, 'ms');
         throw new Error('Connection to Ollama server appears to be inactive. The model loading may have failed or the connection was closed.');
       }
       

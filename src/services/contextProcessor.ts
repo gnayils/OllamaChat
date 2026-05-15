@@ -3,6 +3,7 @@ import type { TabInfo } from '../shared/messaging';
 import type { ChatMessage, ReferencedTab, ReferencedPDF, ReferencedTextFile } from '../types';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';
 import { formatFileSize } from '../utils/textFileProcessor';
+import { logger } from '../utils/logger';
 
 export interface AttachmentProcessingResult {
   processedContent: string;
@@ -29,13 +30,13 @@ export async function processUserContext(
 
   // Process tab references if present
   if (hasTabReferences(content)) {
-    console.log('[contextProcessor] Detected tab references in content');
+    logger.log('[contextProcessor] Detected tab references in content');
     try {
       const response = await sendExtensionMessage<{ tabs: TabInfo[] }>({
         type: 'TAB_QUERY'
       });
       const availableTabs = response.tabs || [];
-      console.log('[contextProcessor] Fetched tabs from extension:', availableTabs.length);
+      logger.log('[contextProcessor] Fetched tabs from extension:', availableTabs.length);
       
       // Process tab references
       const result = processTabReferences(content, availableTabs);
@@ -43,7 +44,7 @@ export async function processUserContext(
       referencedTabs = result.referencedTabs;
       
       // Fetch actual content for each referenced tab
-      console.log('[contextProcessor] Fetching content for referenced tabs:', referencedTabs.length);
+      logger.log('[contextProcessor] Fetching content for referenced tabs:', referencedTabs.length);
       const contentPromises = referencedTabs.map(async (tab) => {
         try {
           const contentResponse = await sendExtensionMessage<{ content: string; title: string; url: string }>({
@@ -67,7 +68,7 @@ export async function processUserContext(
       
       systemMessages.push(...tabSystemMessages);
       
-      console.log('[contextProcessor] Processed tab result:', {
+      logger.log('[contextProcessor] Processed tab result:', {
         cleanedContent: result.cleanedContent,
         systemMessagesCount: tabSystemMessages.length,
         referencedTabsCount: referencedTabs.length
@@ -80,7 +81,7 @@ export async function processUserContext(
 
   // Process PDF attachments
   if (pdfs && pdfs.length > 0) {
-    console.log('[contextProcessor] Processing PDF attachments:', pdfs.length);
+    logger.log('[contextProcessor] Processing PDF attachments:', pdfs.length);
     
     // Build system messages for each PDF
     const pdfSystemMessages = pdfs.map(pdf => ({
@@ -97,12 +98,12 @@ export async function processUserContext(
       content: pdf.content
     }));
     
-    console.log('[contextProcessor] Created', pdfSystemMessages.length, 'PDF system messages');
+    logger.log('[contextProcessor] Created', pdfSystemMessages.length, 'PDF system messages');
   }
 
   // Process text file attachments
   if (textFiles && textFiles.length > 0) {
-    console.log('[contextProcessor] Processing text file attachments:', textFiles.length);
+    logger.log('[contextProcessor] Processing text file attachments:', textFiles.length);
     
     // Build system messages for each text file
     const textFileSystemMessages = textFiles.map(file => ({
@@ -119,7 +120,7 @@ export async function processUserContext(
       content: file.content
     }));
     
-    console.log('[contextProcessor] Created', textFileSystemMessages.length, 'text file system messages');
+    logger.log('[contextProcessor] Created', textFileSystemMessages.length, 'text file system messages');
   }
 
   return {

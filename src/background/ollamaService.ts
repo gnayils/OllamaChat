@@ -7,6 +7,7 @@ import { TIMEOUTS, RETRY_CONFIG } from '../constants/timeouts';
 import * as ollamaApi from '../api/ollama/client';
 import { sendStreamMessage } from '../shared/messaging';
 import type { ChatRequest } from '../types';
+import { logger } from '../utils/logger';
 
 /**
  * Handle chat streaming via background service worker
@@ -24,21 +25,21 @@ export async function handleChatStream(
   requestId: string,
   signal?: AbortSignal
 ): Promise<void> {
-  console.log('[Ollama Service] handleChatStream starting for requestId:', requestId);
+  logger.log('[Ollama Service] handleChatStream starting for requestId:', requestId);
   
   // Retry logic for first request after service worker wake-up
   let lastError: Error | undefined;
   
   // Keepalive interval to prevent service worker from sleeping during long requests
   const keepaliveInterval = setInterval(() => {
-    console.log('[Ollama Service] Keepalive ping for requestId:', requestId);
+    logger.log('[Ollama Service] Keepalive ping for requestId:', requestId);
   }, TIMEOUTS.KEEPALIVE_INTERVAL);
   
   for (let attempt = 0; attempt < RETRY_CONFIG.MAX_ATTEMPTS; attempt++) {
     // Create abort controller with extended timeout for model loading
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
-      console.log(`[Ollama Service] Chat request timeout after ${TIMEOUTS.CHAT_REQUEST / 1000}s`);
+      logger.log(`[Ollama Service] Chat request timeout after ${TIMEOUTS.CHAT_REQUEST / 1000}s`);
       controller.abort();
     }, TIMEOUTS.CHAT_REQUEST);
     
@@ -52,14 +53,14 @@ export async function handleChatStream(
       const response = await ollamaApi.streamChat(request, hostUrl || '', fetchController.signal);
       
       clearTimeout(timeoutId);
-      console.log('[Ollama Service] Fetch response received, status:', response.status);
+      logger.log('[Ollama Service] Fetch response received, status:', response.status);
 
       if (!response.ok) {
         const errorText = `${response.status} ${response.statusText}`;
-        console.error('[Ollama Service] Chat request failed with status:', errorText);
+        logger.error('[Ollama Service] Chat request failed with status:', errorText);
         
         // Send error to content script and wait for delivery before throwing
-        console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR to content script, requestId:', requestId);
+        logger.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR to content script, requestId:', requestId);
         await sendStreamMessage({
           type: 'OLLAMA_STREAM_ERROR',
           requestId: requestId,
@@ -84,7 +85,7 @@ export async function handleChatStream(
           const { done, value } = await reader.read();
 
           if (done) {
-            console.log('[Ollama Service] Stream ended, receivedAnyData:', receivedAnyData);
+            logger.log('[Ollama Service] Stream ended, receivedAnyData:', receivedAnyData);
             // If stream ended without any data, it means connection was closed
             if (!receivedAnyData) {
               throw new Error('Connection closed before receiving any data. The Ollama server may have rejected the request or the connection was terminated.');
@@ -112,7 +113,7 @@ export async function handleChatStream(
 
                 if (parsed.done) {
                   // Send completion signal
-                  console.log('[Ollama Service] Stream complete received from server');
+                  logger.log('[Ollama Service] Stream complete received from server');
                   await sendStreamMessage({
                     type: 'OLLAMA_STREAM_COMPLETE',
                     requestId: requestId,
@@ -121,7 +122,7 @@ export async function handleChatStream(
                   return;
                 }
               } catch (e) {
-                console.error('[Ollama Service] Error parsing JSON:', e, line);
+                logger.error('[Ollama Service] Error parsing JSON:', e, line);
               }
             }
           }
@@ -137,7 +138,7 @@ export async function handleChatStream(
               response: parsed,
             });
           } catch (e) {
-            console.error('[Ollama Service] Error parsing final buffer:', e);
+            logger.error('[Ollama Service] Error parsing final buffer:', e);
           }
         }
         
@@ -160,15 +161,15 @@ export async function handleChatStream(
       
       // Don't retry on user-initiated abort
       if (isAbortError) {
-        console.log('[Ollama Service] Stream was aborted, stopping without retry');
+        logger.log('[Ollama Service] Stream was aborted, stopping without retry');
         clearInterval(keepaliveInterval);
         return; // Exit immediately without sending error or retrying
       }
       
-      console.error(`[Ollama Service] Chat attempt ${attempt + 1} failed:`, lastError);
-      console.error(`[Ollama Service] Error name:`, lastError.name);
-      console.error(`[Ollama Service] Error message:`, lastError.message);
-      console.error(`[Ollama Service] Error stack:`, lastError.stack);
+      logger.error(`[Ollama Service] Chat attempt ${attempt + 1} failed:`, lastError);
+      logger.error(`[Ollama Service] Error name:`, lastError.name);
+      logger.error(`[Ollama Service] Error message:`, lastError.message);
+      logger.error(`[Ollama Service] Error stack:`, lastError.stack);
       
       // Check if this was a timeout (AbortError from our timeout controller)
       const isTimeout = isAbortError;
@@ -184,7 +185,7 @@ export async function handleChatStream(
       }
       
       // Send error to content script and wait for delivery
-      console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (catch block), requestId:', requestId);
+      logger.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (catch block), requestId:', requestId);
       await sendStreamMessage({
         type: 'OLLAMA_STREAM_ERROR',
         requestId: requestId,
@@ -216,7 +217,7 @@ export async function handleChatStream(
     }
     
     // Await delivery before throwing
-    console.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (final), requestId:', requestId);
+    logger.log('[Ollama Service] Sending OLLAMA_STREAM_ERROR (final), requestId:', requestId);
     await sendStreamMessage({
       type: 'OLLAMA_STREAM_ERROR',
       requestId: requestId,

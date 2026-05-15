@@ -4,6 +4,7 @@ import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, Thi
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
 import { processUserContext } from '../services/contextProcessor';
+import { logger } from '../utils/logger';
 
 interface UseChatReturn {
   messages: Message[];
@@ -92,7 +93,7 @@ async function executeChatRounds(
       }
     }
 
-    console.log('Stream ended. toolCalls:', toolCalls, 'isDone:', isDone);
+    logger.log('Stream ended. toolCalls:', toolCalls, 'isDone:', isDone);
 
     // No tool calls — finalize thinking and exit
     if (!toolCalls || toolCalls.length === 0) {
@@ -111,7 +112,7 @@ async function executeChatRounds(
       break;
     }
 
-    console.log('Executing tool calls:', toolCalls);
+    logger.log('Executing tool calls:', toolCalls);
 
     // Save completed thinking block
     thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
@@ -146,7 +147,7 @@ async function executeChatRounds(
     updateMessage(currentContent, [...thinkingBlocks], [...toolProgressBlocks]);
 
     const toolResults = await executeToolCalls(toolCalls);
-    console.log('Tool results:', toolResults);
+    logger.log('Tool results:', toolResults);
 
     for (const result of toolResults) {
       currentToolEntries.push({
@@ -275,7 +276,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
         name: msg.name,
       }));
 
-    console.log('[useChat] Conversation history includes', attachmentSystemMessages.length, 'attachment context messages');
+    logger.log('[useChat] Conversation history includes', attachmentSystemMessages.length, 'attachment context messages');
 
     try {
       abortControllerRef.current = new AbortController();
@@ -324,7 +325,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
     } catch (err) {
       // Don't show error if the stream was intentionally aborted (e.g., new chat)
       if (isCancelledRef.current || (err instanceof DOMException && err.name === 'AbortError')) {
-        console.log('[useChat] Stream was cancelled, not showing error');
+        logger.log('[useChat] Stream was cancelled, not showing error');
         return;
       }
 
