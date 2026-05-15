@@ -70,12 +70,19 @@ function App() {
     return () => { cancelled = true; };
   }, [models, isConnected, fullHostUrl]);
 
-  // Auto-select first model when models are loaded
+  // Auto-select first model with text capability when models are loaded
   useEffect(() => {
     if (models.length > 0 && !selectedModel) {
-      setSelectedModel(models[0].name);
+      const textCapableModel = models.find((model) => {
+        const capabilities = allModelCapabilities[model.name];
+        // Only select if capabilities are loaded AND model has text capability
+        return capabilities?.capabilities?.includes('completion');
+      });
+      if (textCapableModel) {
+        setSelectedModel(textCapableModel.name);
+      }
     }
-  }, [models, selectedModel]);
+  }, [models, selectedModel, allModelCapabilities]);
 
   // Update model capabilities when selected model changes (using cached data)
   useEffect(() => {

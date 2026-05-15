@@ -167,18 +167,24 @@ const Header: React.FC<HeaderProps> = ({
                   {isLoading ? (
                     <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
                   ) : (
-                    models.map((model) => {
-                      const capabilities = modelCapabilitiesCache[model.name];
-                      return (
-                        <button
-                          key={model.name}
-                          onClick={() => handleSelect(model.name)}
-                          className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
-                            selectedModel === model.name
-                              ? 'bg-surface-active text-text-on-active'
-                              : 'text-text-primary hover:bg-surface-hover'
-                          }`}
-                        >
+                    models
+                      .filter((model) => {
+                        const capabilities = modelCapabilitiesCache[model.name];
+                        // Show models that have text (completion) capability or don't have capabilities loaded yet
+                        return !capabilities?.capabilities || capabilities.capabilities.includes('completion');
+                      })
+                      .map((model) => {
+                        const capabilities = modelCapabilitiesCache[model.name];
+                        return (
+                          <button
+                            key={model.name}
+                            onClick={() => handleSelect(model.name)}
+                            className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
+                              selectedModel === model.name
+                                ? 'bg-surface-active text-text-on-active'
+                                : 'text-text-primary hover:bg-surface-hover'
+                            }`}
+                          >
                           <div className="flex items-center justify-between gap-2">
                             <div className="font-medium">{model.name}</div>
                             {capabilities?.contextLength && (
@@ -194,36 +200,37 @@ const Header: React.FC<HeaderProps> = ({
                               </span>
                             )}
                           </div>
-                          {capabilities && capabilities.capabilities && capabilities.capabilities.length > 0 && (
+                          {capabilities?.capabilities && capabilities.capabilities.some(c => c !== 'completion') && (
                             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                              {/* Capability chips */}
-                              {capabilities.capabilities.map((cap) => {
-                                const capLabels: Record<string, string> = {
-                                  'vision': 'vision',
-                                  'tools': 'tools',
-                                  'thinking': 'thinking',
-                                  'completion': 'text',
-                                  'audio': 'audio'
-                                };
-                                const label = capLabels[cap] || cap;
-                                return (
-                                  <span
-                                    key={cap}
-                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${
-                                      selectedModel === model.name
-                                        ? 'bg-white/20 text-text-on-active'
-                                        : 'bg-surface-hover text-text-secondary'
-                                    }`}
-                                  >
-                                    {label}
-                                  </span>
-                                );
-                              })}
+                              {/* Capability chips - hide 'completion' (text) since all models have it */}
+                              {capabilities.capabilities
+                                .filter((cap) => cap !== 'completion')
+                                .map((cap) => {
+                                  const capLabels: Record<string, string> = {
+                                    'vision': 'vision',
+                                    'tools': 'tools',
+                                    'thinking': 'thinking',
+                                    'audio': 'audio'
+                                  };
+                                  const label = capLabels[cap] || cap;
+                                  return (
+                                    <span
+                                      key={cap}
+                                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${
+                                        selectedModel === model.name
+                                          ? 'bg-white/20 text-text-on-active'
+                                          : 'bg-surface-hover text-text-secondary'
+                                      }`}
+                                    >
+                                      {label}
+                                    </span>
+                                  );
+                                })}
                             </div>
                           )}
-                        </button>
-                      );
-                    })
+                          </button>
+                        );
+                      })
                   )}
                 </div>
               </div>
