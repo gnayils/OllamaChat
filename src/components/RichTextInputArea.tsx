@@ -771,7 +771,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             <button
               ref={addButtonRef}
               onClick={handleAddMenuClick}
-              disabled={isLoading || !isConnected || !hasModel}
+              disabled={!isConnected || !hasModel}
               className="ml-3 mb-3 p-2 rounded-xl
                          bg-transparent text-text-secondary
                          hover:bg-surface-hover hover:text-text-primary
