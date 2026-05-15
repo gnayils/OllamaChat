@@ -243,9 +243,7 @@ messageHandlers.set('TAB_CONTENT', async (request) => {
           .trim();
         
         // Step 12: Limit length to prevent excessive data
-        const finalContent = cleanedText.substring(0, 100000);
-        
-        logger.log('[Tab Content Extraction] Extracted', finalContent.length, 'chars of cleaned text');
+        const finalContent = cleanedText.substring(0, 102400);
         
         return {
           title: document.title,
