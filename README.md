@@ -1,169 +1,113 @@
 # Ollama Chat
 
-A Chrome browser extension that provides a seamless chat interface for interacting with locally-hosted Ollama language models.
+A powerful Chrome browser extension that provides a seamless chat interface for interacting with locally-hosted Ollama language models, enhanced with web search tools and document context processing.
 
 ![Ollama Chat Screenshot](screenshot.png)
 
-## Features
+## Project Overview
+
+Ollama Chat bridges the gap between your browser and local Large Language Models (LLMs). It allows you to leverage the power of Ollama directly within Chrome, offering features like real-time streaming responses, automated web searches via Bing or DuckDuckGo, and the ability to analyze PDFs, text files, and active browser tabs as context for your conversations.
+
+## Key Features
 
 ### Core Capabilities
-- **Real-time Chat**: Stream responses from Ollama models directly in your browser
-- **Model Management**: Select from any locally available Ollama model via dropdown
-- **Markdown Rendering**: Full markdown support with syntax highlighting for code blocks
-- **Conversation History**: Maintains context across multi-turn conversations
-- **New Chat**: Start fresh conversations with a single click
+- **Real-time Streaming**: Receive token-by-token responses from Ollama models for immediate feedback.
+- **Model Management**: Automatically detect and switch between locally available Ollama models.
+- **Markdown & Code Support**: Full rendering of Markdown content with syntax highlighting for code blocks using `highlight.js`.
+- **Conversation History**: Maintains multi-turn context for coherent dialogues.
 
-### Advanced Features
-- **Thinking Mode**: Enable reasoning/thinking for compatible models to see step-by-step reasoning
-- **Web Search**: Built-in web search tool to get up-to-date information from the internet
-- **Image Processing**: Upload images for vision-capable models to analyze and describe
-- **Tool Calling**: Extensible tool execution framework (currently supports web search)
-- **Multi-round Tool Calls**: Automatic multi-turn tool calling with up to 3 rounds
-- **Model Capabilities Detection**: Automatically detects if a model supports images, tools, or thinking
+### Advanced Integrations
+- **Web Search Tool**: Built-in tool calling support allowing models to fetch up-to-date information from the internet using DuckDuckGo or Bing.
+- **Document Processing**: Upload and process PDF documents and text files, which are automatically converted into system context for the LLM.
+- **Tab Context Awareness**: Reference open browser tabs in your chat to have the model analyze current web page content.
+- **Vision Support**: Upload images for analysis by vision-capable models (e.g., llava).
+- **Thinking Mode**: Enable step-by-step reasoning for compatible models to improve complex problem-solving.
 
-### User Experience
-- **Customizable Host**: Connect to any Ollama instance (default: localhost:11434)
-- **Connection Status**: Real-time connection indicator with error handling
-- **Responsive UI**: Clean, modern interface optimized for browser extension usage
-- **Streaming Responses**: Real-time token streaming for immediate feedback
-- **Progress Tracking**: Visual indicators for thinking and tool execution progress
+### Developer Experience
+- **Development Logging**: Integrated logger utility that outputs detailed debug information only in development mode.
+- **Type Safety**: Built with strict TypeScript configurations for robust code quality.
+- **Hot Reloading**: Fast development workflow using Vite.
 
-## Prerequisites
+## Tech Stack
 
-- [Ollama](https://ollama.ai/) installed and running locally
-- Node.js 18+ and npm
-- Chrome browser (or Chromium-based browsers)
+- **Frontend**: React 19, TypeScript
+- **Build Tool**: Vite, `vite-plugin-web-extension`
+- **Styling**: Tailwind CSS, PostCSS
+- **Rendering**: `react-markdown`, `remark-gfm`, `highlight.js`
+- **PDF Processing**: `pdfjs-dist`
+- **Browser API**: Chrome Extension Manifest V3 (Service Workers, Declarative Net Request)
+- **AI Integration**: Ollama API (`/api/chat`, `/api/tags`, `/api/show`)
 
-## Installation
-
-### 1. Install Dependencies
-
-```bash
-npm install
-```
-
-### 2. Build the Extension
-
-```bash
-npm run build
-```
-
-This will create a `dist/` folder containing the built extension files.
-
-### 3. Load in Chrome
-
-1. Open Chrome and navigate to `chrome://extensions/`
-2. Enable "Developer mode" (toggle in the top-right corner)
-3. Click "Load unpacked"
-4. Select the `dist/` folder from this project
-
-## Development
-
-```bash
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-
-# Lint code
-npm run lint
-```
-
-## Usage
-
-1. **Connect to Ollama**: Enter your Ollama host URL (e.g., `localhost:11434`) and click "Connect"
-2. **Select a Model**: Choose from available models in the dropdown menu
-3. **Start Chatting**: Type your message and press Enter or click the send button
-4. **Upload Images**: Click the image icon to upload images for vision-capable models
-5. **Enable Features**: Toggle "Thinking" or "Web Search" as needed
-
-## Architecture
-
-### Project Structure
+## Project Structure
 
 ```
-├── src/
-│   ├── components/          # React UI components
-│   │   ├── Header.tsx       # Top bar with controls
-│   │   ├── MessageList.tsx  # Chat message container
-│   │   ├── MessageBubble.tsx # Individual message display
-│   │   └── InputArea.tsx    # Message input with image upload
-│   ├── hooks/               # Custom React hooks
-│   │   ├── useChat.ts       # Chat logic and streaming
-│   │   ├── useHostConnection.ts  # Connection management
-│   │   └── useOllamaModels.ts   # Model fetching
-│   ├── services/            # API and tool services
-│   │   ├── ollama.ts        # Ollama API integration
-│   │   ├── toolExecutor.ts  # Tool calling framework
-│   │   └── webSearch.ts     # Web search implementation
-│   ├── types/               # TypeScript type definitions
-│   └── styles/              # Global styles
-├── public/                  # Extension static assets
-│   ├── manifest.json        # Chrome extension manifest
-│   └── background.js        # Extension background worker
-└── dist/                    # Built extension (after build)
+src/
+├── api/              # Low-level API clients for Ollama and Search engines
+├── background/       # Chrome Service Worker logic (message routing, DNR rules)
+├── components/       # Reusable React UI components (Header, MessageList, etc.)
+├── hooks/            # Custom React hooks for state management (useChat, useHostConnection)
+├── services/         # Business logic (webSearch, contextProcessor, toolExecutor)
+├── shared/           # Shared types and messaging utilities between UI and Background
+├── types/            # Centralized TypeScript type definitions
+├── utils/            # Helper functions (logger, pdfProcessor, htmlParser)
+└── constants/        # Configuration constants (API endpoints, timeouts, search config)
 ```
 
-### Key Components
+### Key Directories
+- **`src/background`**: Handles the extension's service worker, including message routing between the popup and external APIs, and setting up Declarative Net Request rules to manage CORS headers.
+- **`src/services`**: Contains the core logic for tool execution, web searching, and processing user-provided context like PDFs and browser tabs.
+- **`src/api`**: Pure HTTP communication layers for interacting with the Ollama server and search engine HTML scraping.
+- **`src/components`**: The visual building blocks of the extension, including the rich text input area and message bubbles.
 
-- **Background Worker**: Handles Ollama API calls via Chrome extension messaging
-- **Streaming Architecture**: Uses Chrome runtime messaging for efficient streaming responses
-- **Type Safety**: Full TypeScript coverage for all components and services
+## Getting Started
 
-## Technology Stack
+### Prerequisites
+- [Ollama](https://ollama.ai/) installed and running locally.
+- Node.js 18+ and npm.
+- Chrome browser (or Chromium-based browsers).
 
-- **React 19** - UI framework
-- **TypeScript** - Type-safe development
-- **Vite** - Build tool and dev server
-- **Tailwind CSS** - Utility-first styling
-- **React Markdown** - Markdown rendering with GFM support
-- **Highlight.js** - Code syntax highlighting
-- **Chrome Extension API** - Browser extension functionality
+### Installation & Development
+
+1. **Clone and Install Dependencies**:
+   ```bash
+   npm install
+   ```
+
+2. **Start Development Server**:
+   ```bash
+   npm run dev
+   ```
+   This will start the Vite dev server and watch for changes.
+
+3. **Load the Extension**:
+   - Open Chrome and go to `chrome://extensions/`.
+   - Enable "Developer mode".
+   - Click "Load unpacked" and select the `dist/` folder (after running `npm run build`).
+
+4. **Production Build**:
+   ```bash
+   npm run build
+   ```
 
 ## Configuration
 
 ### Ollama Host
+The extension defaults to connecting to `http://127.0.0.1:11434`. You can change this URL directly in the extension's header UI. 
+*Note: Using `127.0.0.1` is recommended over `localhost` to avoid potential DNS resolution issues in some network configurations.*
 
-By default, the extension connects to `http://localhost:11434`. You can change this in the UI by editing the host URL field.
+### Constants & Environment
+Key configurations are managed in the `src/constants/` directory:
+- **`ollama.ts`**: Defines default base URLs and API endpoint paths.
+- **`search.ts`**: Configures default search engines and result limits.
+- **`timeouts.ts`**: Manages request timeout durations for API calls.
 
-**Note**: Use `127.0.0.1` instead of `localhost` if you encounter CORS issues in Chrome extensions.
-
-### Model Capabilities
-
-The extension automatically detects model capabilities:
-- **Image Support**: Available for vision models (e.g., llava, bakllava)
-- **Tool Support**: Models that support function calling
-- **Thinking Support**: Models with reasoning capabilities (e.g., o1, thinking models)
-
-## Troubleshooting
-
-### Connection Issues
-- Ensure Ollama is running: `ollama serve`
-- Verify the host URL is correct (try `127.0.0.1:11434` instead of `localhost:11434`)
-- Check that CORS is enabled in your Ollama configuration
-
-### Model Not Loading
-- Verify models are downloaded: `ollama list`
-- Pull a model if needed: `ollama pull gemma4:2b`
-
-### Streaming Issues
-- Check Chrome extension permissions in `manifest.json`
-- Ensure background worker is running
+### Logging
+The project uses a custom `logger` utility (`src/utils/logger.ts`). Logs are automatically suppressed in production builds to keep the console clean, while errors are always reported for debugging purposes.
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit issues and pull requests.
+Contributions are welcome! Please feel free to submit issues and pull requests to help improve the extension.
 
 ## License
 
 This project is open source.
-
-## Acknowledgments
-
-- [Ollama](https://ollama.ai/) - Local LLM runtime
-- [React](https://react.dev/) - UI framework
-- [Vite](https://vitejs.dev/) - Build tool

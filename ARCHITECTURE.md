@@ -25,9 +25,9 @@
 │  Frontend        │                      │  Background Services │
 │  Services        │                      │                      │
 │                  │                      │  • ollamaService     │
-│  • ollama.ts     │◄──── messages ──────►│  • webSearchService  │
-│  • webSearch.ts  │                      │  • messageRouter     │
-│  • toolExecutor  │                      └──────────┬───────────┘
+│  • contextProc.  │◄──── messages ──────►│  • webSearchService  │
+│  • toolExecutor  │                      │  • messageRouter     │
+│  • webSearch.ts  │                      └──────────┬───────────┘
 └────────┬─────────┘                                 │
          │                                           │
          │                                           │
@@ -38,12 +38,13 @@
 │  ┌──────────────────────┐          ┌────────────────────────┐  │
 │  │  api/ollama/         │          │  api/search/           │  │
 │  │                      │          │                        │  │
-│  │  • client.ts         │          │  • duckduckgo.ts       │  │
-│  │    - fetchModels     │          │    - searchDuckDuckGo  │  │
-│  │    - checkConnection │          └────────────────────────┘  │
-│  │    - streamChat      │                                      │
-│  │    - parseStream     │          ┌────────────────────────┐  │
-│  └──────────────────────┘          │  api/utils.ts          │  │
+│  │  • client.ts         │          │  • bing.ts             │  │
+│  │    - fetchModels     │          │  • duckduckgo.ts       │  │
+│  │    - checkConnection │          │    - searchDuckDuckGo  │  │
+│  │    - streamChat      │          └────────────────────────┘  │
+│  │    - parseStream     │                                      │
+│  └──────────────────────┘          ┌────────────────────────┐  │
+│                                    │  api/utils.ts          │  │
 │                                    │  - buildApiUrl         │  │
 │                                    │  - validateHostUrl     │  │
 │                                    └────────────────────────┘  │
@@ -52,8 +53,8 @@
              │ HTTP Requests                   │ HTTP Requests
              ▼                                 ▼
   ┌──────────────────────┐          ┌──────────────────────┐
-  │  Ollama Server       │          │  DuckDuckGo Search   │
-  │  localhost:11434     │          │  html.duckduckgo.com │
+  │  Ollama Server       │          │  Search Engines      │
+  │  localhost:11434     │          │  (Bing/DDG)          │
   └──────────────────────┘          └──────────────────────┘
 
 ## Type System Architecture
@@ -66,7 +67,8 @@ src/types/
 │   ├── ModelInfo
 │   ├── Tool
 │   ├── ToolCall
-│   └── ModelCapabilities
+│   ├── ModelCapabilities
+│   └── ReferencedTab/PDF/TextFile
 │
 ├── messages.ts         # UI Message Types
 │   ├── Message
@@ -77,9 +79,6 @@ src/types/
 ├── search.ts           # Search & Tool Types
 │   ├── SearchResult
 │   └── ToolResult
-│
-├── legacy.ts           # Backward Compatibility
-│   └── OllamaModel (= ModelInfo)
 │
 └── index.ts            # Central Export Point
     └── Re-exports all types
@@ -144,38 +143,29 @@ src/types/
                                               │ real-time        │
                                               └──────────────────┘
 
-### 3. Web Search (Tool Calling)
+### 3. Context Processing (Tabs, PDFs, Text Files)
 ┌──────────────────┐
-│ Ollama Model     │
-│ (decides to      │
-│  call tool)      │
-└────────┬─────────┘
-         │ tool_call: web_search
-         ▼
-┌──────────────────┐
-│ useChat hook     │
-│ (detects tool    │
-│  call)           │
+│ User Input       │
+│ (with @mentions) │
 └────────┬─────────┘
          │
          ▼
 ┌──────────────────┐
-│ toolExecutor.ts  │
-│ (routes to       │
-│  web_search)     │
+│ useChat hook     │
 └────────┬─────────┘
          │
          ▼
 ┌──────────────────┐    ┌───────────────┐    ┌──────────┐
-│ services/        │──► │ Background    │──► │ api/     │
-│ webSearch.ts     │    │ webSearch     │    │ search/  │
-└──────────────────┘    └───────────────┘    └────┬─────┘
-                                                  │
-                                                  ▼
-                                        ┌─────────────────┐
-                                        │ DuckDuckGo      │
-                                        │ HTML scrape     │
-                                        └─────────────────┘
+│ services/        │──► │ Background    │──► │ Content  │
+│ contextProcessor │    │ Message Router│    │ Script   │
+└────────┬─────────┘    └───────────────┘    └────┬─────┘
+         │                                        │
+         ▼                                        ▼
+┌──────────────────┐                    ┌─────────────────┐
+│ pdfProcessor/    │                    │ Tab Content     │
+│ textFileProcessor│                    │ Extraction      │
+└──────────────────┘                    └─────────────────┘
+
 
 
 ## Key Architectural Principles
