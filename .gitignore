@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Chrome extension build artifacts
+*.crx
+*.pem
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
