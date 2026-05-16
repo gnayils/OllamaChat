@@ -94,7 +94,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       </div>
 
       {showScrollButton && (
-        <div className="sticky bottom-[calc(var(--composer-height)+1rem)] flex justify-center pointer-events-none">
+        <div className="fixed inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: `calc(var(--composer-height) + 2rem)` }}>
           <button
             onClick={handleScrollToBottom}
             className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 bg-surface-active text-text-on-active rounded-full shadow-card hover:bg-accent-hover transition-colors text-sm font-medium"
