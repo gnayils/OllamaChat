@@ -207,7 +207,7 @@ const Header: React.FC<HeaderProps> = ({
                 className="fixed glass border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in min-w-[200px] max-w-[400px] max-h-[400px] flex flex-col"
                 style={{ top: dropdownPosition.top, left: dropdownPosition.left }}
               >
-                <div className="flex-1 overflow-y-auto py-1">
+                <div className="flex-1 overflow-y-auto">
                   {isLoading ? (
                     <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
                   ) : (
