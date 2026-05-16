@@ -372,9 +372,45 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   // Handle tab selection from dropdown
-  const handleTabSelect = (tab: TabInfo) => {
-    insertTabReference(tab);
-    handleCloseTabDropdown();
+  const handleTabSelect = async (tab: TabInfo) => {
+    try {
+      // Request host permission for this tab's URL before adding it
+      if (tab.url) {
+        const url = new URL(tab.url);
+        const origin = `${url.protocol}//${url.hostname}${url.port ? ':' + url.port : ''}/*`;
+        
+        // Check if we already have permission
+        const hasPermission = await new Promise<boolean>((resolve) => {
+          chrome.permissions.contains(
+            { origins: [origin] },
+            (result) => resolve(result)
+          );
+        });
+        
+        if (!hasPermission) {
+          // Request permission - this must be during a user gesture
+          const granted = await new Promise<boolean>((resolve) => {
+            chrome.permissions.request(
+              { origins: [origin] },
+              (result) => resolve(result)
+            );
+          });
+          
+          if (!granted) {
+            console.log(`[RichTextInputArea] Permission denied by user for ${tab.url}`);
+            handleCloseTabDropdown();
+            return; // Don't add the tab if permission is denied
+          }
+        }
+      }
+      
+      insertTabReference(tab);
+      handleCloseTabDropdown();
+    } catch (error) {
+      console.error('[RichTextInputArea] Error requesting permission:', error);
+      handleCloseTabDropdown();
+      // Don't add the tab if there was an error
+    }
   };
 
   // Get dynamic accept attribute based on model capabilities

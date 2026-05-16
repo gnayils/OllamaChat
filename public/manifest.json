@@ -19,8 +19,8 @@
   "host_permissions": [
     "http://localhost/*",
     "http://127.0.0.1/*",
-    "https://www.bing.com/*",
-    "https://html.duckduckgo.com/*"
+    "https://bing.com/*",
+    "https://duckduckgo.com/*"
   ],
   "optional_host_permissions": [
     "http://*/*",
