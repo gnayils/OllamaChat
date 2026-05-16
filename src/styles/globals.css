@@ -94,14 +94,14 @@
 
 .glass-header {
   background: var(--surface-header-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(8px) saturate(75%);
+  backdrop-filter: blur(8px) saturate(75%);
 }
 
 .glass-composer {
   background: var(--surface-app-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(8px) saturate(75%);
+  backdrop-filter: blur(8px) saturate(75%);
 }
 
 * {
