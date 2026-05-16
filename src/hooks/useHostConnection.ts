@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
 import { normalizeHostUrl } from '../api/utils';
+import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import type { ModelInfo } from '../types';
 
 interface UseHostConnectionReturn {
@@ -47,6 +48,28 @@ export function useHostConnection(): UseHostConnectionReturn {
 
       // Normalize URL using utility function
       const finalUrl = normalizeHostUrl(hostUrl);
+
+      // Check if we need to request permission for this host
+      // Skip permission check for localhost and 127.0.0.1 (already in host_permissions)
+      const isLocalhost = finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1');
+      
+      if (!isLocalhost) {
+        const hasPermission = await hasHostPermission(finalUrl);
+        
+        if (!hasPermission) {
+          console.log('[useHostConnection] Requesting permission for:', finalUrl);
+          const granted = await requestHostPermission(hostUrl);
+          
+          if (!granted) {
+            setConnectionError('Permission denied. Please allow access to the Ollama server to continue.');
+            setIsConnected(false);
+            setModels([]);
+            return;
+          }
+          
+          console.log('[useHostConnection] Permission granted for:', finalUrl);
+        }
+      }
 
       const isConnected = await checkOllamaConnection(finalUrl);
       
