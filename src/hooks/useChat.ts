@@ -186,7 +186,9 @@ export function useChat(hostUrl?: string): UseChatReturn {
   const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => {
     isCancelledRef.current = false;
 
-    if (!content.trim() || !model) {
+    // Allow sending if there's content OR if there are attachments (images, PDFs, text files)
+    const hasAttachments = (images && images.length > 0) || (pdfs && pdfs.length > 0) || (textFiles && textFiles.length > 0);
+    if ((!content.trim() && !hasAttachments) || !model) {
       return;
     }
 

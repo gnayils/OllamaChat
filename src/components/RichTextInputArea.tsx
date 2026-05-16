@@ -527,7 +527,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
         finalContent = trimmedValue ? `${trimmedValue} ${tabReferences}` : tabReferences;
       }
       
-      onSendMessage(finalContent || 'Describe this image', images, pdfs, textFiles);
+      onSendMessage(finalContent, images, pdfs, textFiles);
       setInputValue('');
       setAttachedImages([]);
       setSelectedTabs([]);
