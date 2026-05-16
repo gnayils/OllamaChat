@@ -511,8 +511,9 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Only send on Enter when not currently loading; otherwise allow default behavior (e.g., newline)
-    if (e.key === 'Enter' && !e.shiftKey && !isLoading) {
+    // Only send on Enter when not currently loading and not composing with IME
+    // IME composition (CJK input methods) should not trigger send on Enter
+    if (e.key === 'Enter' && !e.shiftKey && !isLoading && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSend();
     }
