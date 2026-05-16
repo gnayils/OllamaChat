@@ -79,32 +79,32 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   
-  // Tab reference dropdown state
-  const [showTabDropdown, setShowTabDropdown] = useState(false);
-  const [tabDropdownPosition, setTabDropdownPosition] = useState({ top: 0, left: 0 });
+  // Unified attachment menu state
   const [menuTabs, setMenuTabs] = useState<TabInfo[]>([]);
   const [isMenuLoading, setIsMenuLoading] = useState(false);
-  const tabButtonRef = useRef<HTMLButtonElement>(null);
-  const tabDropdownRef = useRef<HTMLDivElement>(null);
   const tabButtonRect = useRef<DOMRect | null>(null);
+  const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
+  const [attachmentMenuPosition, setAttachmentMenuPosition] = useState({ top: 0, left: 0 });
+  const attachmentButtonRef = useRef<HTMLButtonElement>(null);
+  const attachmentMenuRef = useRef<HTMLDivElement>(null);
 
   // Tab dropdown click outside handler
   useEffect(() => {
-    if (!showTabDropdown) return;
+    if (!showAttachmentMenu) return;
     
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      const isClickInsideButton = tabButtonRef.current && tabButtonRef.current.contains(target);
-      const isClickInsideDropdown = tabDropdownRef.current && tabDropdownRef.current.contains(target);
+      const isClickInsideButton = attachmentButtonRef.current && attachmentButtonRef.current.contains(target);
+      const isClickInsideDropdown = attachmentMenuRef.current && attachmentMenuRef.current.contains(target);
       
       if (!isClickInsideButton && !isClickInsideDropdown) {
-        setShowTabDropdown(false);
+        setShowAttachmentMenu(false);
       }
     };
     
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showTabDropdown]);
+  }, [showAttachmentMenu]);
 
   // Auto-focus textarea when loading completes
   useEffect(() => {
@@ -272,8 +272,8 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     }
   };
 
-  // Handle tab button click - opens tab selection dropdown
-  const handleTabButtonClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  // Handle unified attachment button click - opens consolidated menu
+  const handleAttachmentButtonClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     const buttonRect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
     
@@ -293,16 +293,21 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     
     // Store button position for later calculation
     tabButtonRect.current = buttonRect;
-    setShowTabDropdown(true);
+    setShowAttachmentMenu(true);
   };
 
-  // Calculate tab dropdown position after tabs are loaded and dropdown renders
+  // Close attachment menu
+  const handleCloseAttachmentMenu = () => {
+    setShowAttachmentMenu(false);
+  };
+
+  // Calculate attachment menu position after tabs are loaded and menu renders
   useEffect(() => {
-    if (!showTabDropdown || !tabButtonRect.current) return;
+    if (!showAttachmentMenu || !tabButtonRect.current) return;
 
     // Wait for DOM to update with new tab content
     requestAnimationFrame(() => {
-      if (!tabDropdownRef.current || !tabButtonRect.current) return;
+      if (!attachmentMenuRef.current || !tabButtonRect.current) return;
 
       const buttonRect = tabButtonRect.current;
       const viewportHeight = window.innerHeight;
@@ -310,10 +315,10 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       const dropdownMaxHeight = 400;
       const dropdownMaxWidth = 400;
       
-      // Get actual dropdown dimensions from rendered DOM
-      const dropdownRect = tabDropdownRef.current.getBoundingClientRect();
-      const actualHeight = dropdownRect.height || Math.min(dropdownMaxHeight, (menuTabs.length + 1) * 44 + 20);
-      const actualWidth = dropdownRect.width || dropdownMaxWidth;
+      // Get actual menu dimensions from rendered DOM
+      const menuRect = attachmentMenuRef.current.getBoundingClientRect();
+      const actualHeight = menuRect.height || Math.min(dropdownMaxHeight, (menuTabs.length + 3) * 44 + 20); // +3 for separator and file option
+      const actualWidth = menuRect.width || dropdownMaxWidth;
       
       // Check space above and below
       const spaceAbove = buttonRect.top;
@@ -353,26 +358,21 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       
       let left = buttonRect.left;
       
-      // Check if dropdown would overflow right edge
+      // Check if menu would overflow right edge
       if (left + actualWidth > viewportWidth - 16) {
         left = Math.max(0, viewportWidth - actualWidth - 16);
       }
       
-      // Check if dropdown would overflow left edge
+      // Check if menu would overflow left edge
       if (left < 8) {
         left = 8;
       }
       
-      setTabDropdownPosition({ top, left });
+      setAttachmentMenuPosition({ top, left });
     });
-  }, [showTabDropdown, menuTabs]);
+  }, [showAttachmentMenu, menuTabs]);
 
-  // Close tab dropdown
-  const handleCloseTabDropdown = () => {
-    setShowTabDropdown(false);
-  };
-
-  // Handle tab selection from dropdown
+  // Handle tab selection from attachment menu
   const handleTabSelect = async (tab: TabInfo) => {
     try {
       // Request host permission for this tab's URL before adding it
@@ -389,17 +389,17 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           
           if (!granted) {
             console.log(`[RichTextInputArea] Permission denied by user for ${tab.url}`);
-            handleCloseTabDropdown();
+            handleCloseAttachmentMenu();
             return; // Don't add the tab if permission is denied
           }
         }
       }
       
       insertTabReference(tab);
-      handleCloseTabDropdown();
+      handleCloseAttachmentMenu();
     } catch (error) {
       console.error('[RichTextInputArea] Error requesting permission:', error);
-      handleCloseTabDropdown();
+      handleCloseAttachmentMenu();
       // Don't add the tab if there was an error
     }
   };
@@ -413,15 +413,6 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       return `image/*,${pdfTypes},${textExtensions}`;
     } else {
       return `${pdfTypes},${textExtensions}`;
-    }
-  };
-
-  // Get dynamic tooltip/label based on model capabilities
-  const getFileButtonTooltip = () => {
-    if (supportsImages) {
-      return 'Add Image, PDF, or Text File';
-    } else {
-      return 'Add PDF or Text File';
     }
   };
 
@@ -760,33 +751,17 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           )}
           
           <div className="flex items-end gap-2">
-            {/* Tab reference button */}
+            {/* Unified attachment button */}
             <button
-              ref={tabButtonRef}
-              onClick={handleTabButtonClick}
+              ref={attachmentButtonRef}
+              onClick={handleAttachmentButtonClick}
               disabled={!isConnected || !hasModel}
               className="ml-3 mb-3 p-2 rounded-xl
                          bg-transparent text-text-secondary
                          hover:bg-surface-hover hover:text-text-primary
                          disabled:opacity-30 disabled:cursor-not-allowed
                          transition-all duration-200"
-              title="Reference browser tab"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-              </svg>
-            </button>
-            
-            {/* Unified file attachment button */}
-            <button
-              onClick={handleFileButtonClick}
-              disabled={!isConnected || !hasModel}
-              className="mb-3 p-2 rounded-xl
-                         bg-transparent text-text-secondary
-                         hover:bg-surface-hover hover:text-text-primary
-                         disabled:opacity-30 disabled:cursor-not-allowed
-                         transition-all duration-200"
-              title={getFileButtonTooltip()}
+              title="Add attachments"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
@@ -855,13 +830,13 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             </button>
           </div>
           
-          {/* Tab Dropdown Popover */}
-          {showTabDropdown && createPortal((
+          {/* Unified Attachment Menu Popover */}
+          {showAttachmentMenu && createPortal((
             <div
-              ref={tabDropdownRef}
+              ref={attachmentMenuRef}
               onPointerDown={(e) => e.stopPropagation()}
               className="fixed z-50 glass border border-border-primary rounded-xl shadow-lg overflow-hidden min-w-[280px] max-w-[400px] max-h-[400px] flex flex-col"
-              style={{ top: tabDropdownPosition.top, left: tabDropdownPosition.left }}
+              style={{ top: attachmentMenuPosition.top, left: attachmentMenuPosition.left }}
             >
               {/* Tabs Section */}
               <div className="flex-1 overflow-y-auto">
@@ -870,7 +845,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 ) : menuTabs.length === 0 ? (
                   <div className="px-4 py-3 text-sm text-text-secondary">No tabs found</div>
                 ) : (
-                  <div className="py-1">
+                  <div>
                     {menuTabs.map((tab) => (
                       <button
                         key={tab.id}
@@ -903,6 +878,28 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     ))}
                   </div>
                 )}
+                
+                {/* Separator */}
+                {menuTabs.length > 0 && (
+                  <div className="border-t border-border-primary"></div>
+                )}
+                
+                {/* File Attachment Option */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCloseAttachmentMenu();
+                    handleFileButtonClick();
+                  }}
+                  className="w-full px-4 py-2.5 flex items-center gap-3 text-left
+                             hover:bg-surface-hover transition-colors"
+                >
+                  <svg className="w-4 h-4 text-text-secondary flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                  </svg>
+                  <span className="text-sm text-text-primary">{supportsImages ? 'Image, PDF or Text File' : 'PDF or Text File'}</span>
+                </button>
               </div>
             </div>
           ), document.body)}
