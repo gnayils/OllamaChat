@@ -3,6 +3,8 @@
  * Reads and processes text-based files for LLM context injection
  */
 
+import { logger } from './logger';
+
 // Supported text file extensions
 const SUPPORTED_EXTENSIONS = [
   '.txt', '.log', '.sh', '.bash',
@@ -89,7 +91,7 @@ export async function extractTextFileContent(file: File): Promise<TextFileExtrac
       content: limitedText.trim(),
     };
   } catch (error) {
-    console.error('[Text File Processor] Error extracting text:', error);
+    logger.error('[Text File Processor] Error extracting text:', error);
     
     let errorMessage = 'Failed to read text file';
     if (error instanceof Error) {

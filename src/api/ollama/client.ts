@@ -56,7 +56,7 @@ export async function checkConnection(hostUrl: string): Promise<boolean> {
     clearTimeout(timeoutId);
     return response.ok;
   } catch (error) {
-    console.error('[Ollama API] Connection check failed:', error);
+    logger.error('[Ollama API] Connection check failed:', error);
     return false;
   }
 }
@@ -176,7 +176,7 @@ export async function* parseStreamChunks(
             const parsed = JSON.parse(buffer);
             yield parsed;
           } catch (e) {
-            console.error('[Ollama API] Error parsing final buffer:', e);
+            logger.error('[Ollama API] Error parsing final buffer:', e);
           }
         }
         break;
@@ -198,7 +198,7 @@ export async function* parseStreamChunks(
               return;
             }
           } catch (e) {
-            console.error('[Ollama API] Error parsing JSON:', e, line);
+            logger.error('[Ollama API] Error parsing JSON:', e, line);
           }
         }
       }

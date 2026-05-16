@@ -5,6 +5,7 @@ import type { TabInfo } from '../shared/messaging';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import { extractPdfText, isValidPdf } from '../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile, formatFileSize } from '../utils/textFileProcessor';
+import { logger } from '../utils/logger';
 
 // Unified attachment type to track all context items chronologically
 type AttachmentType = 'tab' | 'image' | 'pdf' | 'textFile';
@@ -203,7 +204,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             ));
           }
         } catch (error) {
-          console.error('[RichTextInputArea] PDF extraction failed:', error);
+          logger.error('[RichTextInputArea] PDF extraction failed:', error);
           setAttachedPdfs(prev => prev.map(pdf => 
             pdf.file === file ? { ...pdf, extracting: false, error: 'Failed to extract PDF content' } : pdf
           ));
@@ -255,7 +256,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             ));
           }
         } catch (error) {
-          console.error('[RichTextInputArea] Text file extraction failed:', error);
+          logger.error('[RichTextInputArea] Text file extraction failed:', error);
           setAttachedTextFiles(prev => prev.map(f => 
             f.file === file ? { ...f, extracting: false, error: 'Failed to extract file content' } : f
           ));
@@ -285,7 +286,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       });
       setMenuTabs(response.tabs || []);
     } catch (error) {
-      console.error('[RichTextInputArea] Failed to fetch tabs for dropdown:', error);
+      logger.error('[RichTextInputArea] Failed to fetch tabs for dropdown:', error);
       setMenuTabs([]);
     } finally {
       setIsMenuLoading(false);
@@ -388,7 +389,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           const granted = await requestHostPermission(hostUrl);
           
           if (!granted) {
-            console.log(`[RichTextInputArea] Permission denied by user for ${tab.url}`);
+            logger.log(`[RichTextInputArea] Permission denied by user for ${tab.url}`);
             handleCloseAttachmentMenu();
             return; // Don't add the tab if permission is denied
           }
@@ -398,7 +399,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       insertTabReference(tab);
       handleCloseAttachmentMenu();
     } catch (error) {
-      console.error('[RichTextInputArea] Error requesting permission:', error);
+      logger.error('[RichTextInputArea] Error requesting permission:', error);
       handleCloseAttachmentMenu();
       // Don't add the tab if there was an error
     }

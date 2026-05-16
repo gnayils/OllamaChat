@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     build: {
       // Generate source maps for better debugging
-      sourcemap: isDev ? 'inline' : true,
+      sourcemap: isDev ? 'inline' : false,
       // Disable minification in development mode for easier debugging
       minify: isDev ? false : 'esbuild',
       // Increase chunk size warning limit to 1000KB for Chrome extension

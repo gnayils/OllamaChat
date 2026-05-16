@@ -3,6 +3,7 @@ import { fetchModels, checkOllamaConnection } from '../services/ollama';
 import { normalizeHostUrl } from '../api/utils';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import type { ModelInfo } from '../types';
+import { logger } from '../utils/logger';
 
 interface UseHostConnectionReturn {
   hostUrl: string;
@@ -57,7 +58,7 @@ export function useHostConnection(): UseHostConnectionReturn {
         const hasPermission = await hasHostPermission(finalUrl);
         
         if (!hasPermission) {
-          console.log('[useHostConnection] Requesting permission for:', finalUrl);
+          logger.log('[useHostConnection] Requesting permission for:', finalUrl);
           const granted = await requestHostPermission(hostUrl);
           
           if (!granted) {
@@ -67,7 +68,7 @@ export function useHostConnection(): UseHostConnectionReturn {
             return;
           }
           
-          console.log('[useHostConnection] Permission granted for:', finalUrl);
+          logger.log('[useHostConnection] Permission granted for:', finalUrl);
         }
       }
 
@@ -92,7 +93,7 @@ export function useHostConnection(): UseHostConnectionReturn {
       setConnectionError(errorMessage);
       setIsConnected(false);
       setModels([]);
-      console.error('Connection error:', err);
+      logger.error('Connection error:', err);
     } finally {
       setIsConnecting(false);
     }

@@ -4,6 +4,7 @@
  */
 
 import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult } from '../types';
+import { logger } from '../utils/logger';
 
 // ============================================================================
 // Request Messages (Popup/Content -> Background)
@@ -191,7 +192,7 @@ export async function sendStreamMessage(
   } catch (err) {
     const error = err instanceof Error ? err : new Error(String(err));
     if (!error.message.includes('could not establish connection')) {
-      console.error('[Stream] Failed to send message:', error);
+      logger.error('[Stream] Failed to send message:', error);
     }
   }
 }

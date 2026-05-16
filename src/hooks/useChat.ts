@@ -336,7 +336,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
         : 'Failed to get response from Ollama';
 
       setError(errorMessage);
-      console.error('Chat error:', err);
+      logger.error('Chat error:', err);
 
       setMessages((prev) =>
         prev.filter((msg) => msg.id !== assistantMessageId || msg.content.length > 0)

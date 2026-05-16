@@ -160,7 +160,7 @@ export async function checkOllamaConnection(hostUrl?: string): Promise<boolean> 
     });
     return response.isConnected || false;
   } catch (error) {
-    console.error('Connection check failed:', error);
+    logger.error('Connection check failed:', error);
     return false;
   }
 }

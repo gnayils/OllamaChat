@@ -4,6 +4,7 @@
  */
 
 import { pdfjsLib } from './pdfConfig';
+import { logger } from './logger';
 
 export interface PdfExtractResult {
   fileName: string;
@@ -55,7 +56,7 @@ export async function extractPdfText(file: File): Promise<PdfExtractResult> {
       content: limitedText.trim(),
     };
   } catch (error) {
-    console.error('[PDF Processor] Error extracting text:', error);
+    logger.error('[PDF Processor] Error extracting text:', error);
     
     let errorMessage = 'Failed to extract text from PDF';
     if (error instanceof Error) {

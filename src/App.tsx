@@ -54,7 +54,7 @@ function App() {
               const capabilities = await getModelCapabilities(model.name, fullHostUrl);
               updates[model.name] = capabilities;
             } catch (error) {
-              console.error(`Failed to fetch capabilities for ${model.name}:`, error);
+              logger.error(`Failed to fetch capabilities for ${model.name}:`, error);
             }
           }
         })
@@ -103,12 +103,12 @@ function App() {
 
   const handleSendMessage = (content: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => {
     if (!selectedModel) {
-      console.error('No model selected');
+      logger.error('No model selected');
       return;
     }
     // Don't send images if model doesn't support vision
     if (images && images.length > 0 && !modelCapabilities.supportsImages) {
-      console.error('Selected model does not support image processing');
+      logger.error('Selected model does not support image processing');
       return;
     }
     sendMessage(content, selectedModel, thinkingEnabled, webSearchEnabled, images, pdfs, textFiles);

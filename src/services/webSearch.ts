@@ -1,6 +1,7 @@
 import { sendExtensionMessage } from '../shared/messaging';
 import { SEARCH_CONFIG } from '../constants/search';
 import type { SearchResult, SearchEngine } from '../types';
+import { logger } from '../utils/logger';
 
 // Web search configuration
 const WEB_SEARCH_CONFIG = {
@@ -24,7 +25,7 @@ export async function performWebSearch(query: string, numResults?: number, engin
     });
     return response.results || [];
   } catch (error) {
-    console.error('Web search failed:', error);
+    logger.error('Web search failed:', error);
     throw new Error(`Web search failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }

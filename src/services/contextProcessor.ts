@@ -53,7 +53,7 @@ export async function processUserContext(
           });
           return { id: tab.id, title: tab.title, url: tab.url, content: contentResponse.content };
         } catch (error) {
-          console.error('[contextProcessor] Failed to fetch content for tab', tab.id, error);
+          logger.error('[contextProcessor] Failed to fetch content for tab', tab.id, error);
           return { id: tab.id, title: tab.title, url: tab.url, content: '' };
         }
       });
@@ -74,7 +74,7 @@ export async function processUserContext(
         referencedTabsCount: referencedTabs.length
       });
     } catch (error) {
-      console.error('[contextProcessor] Failed to process tab references:', error);
+      logger.error('[contextProcessor] Failed to process tab references:', error);
       // Continue with original content if processing fails
     }
   }
