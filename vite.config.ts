@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
       sourcemap: isDev ? 'inline' : true,
       // Disable minification in development mode for easier debugging
       minify: isDev ? false : 'esbuild',
+      // Increase chunk size warning limit to 1000KB for Chrome extension
+      chunkSizeWarningLimit: 1000,
     },
     // Optimize dev server experience
     server: {
