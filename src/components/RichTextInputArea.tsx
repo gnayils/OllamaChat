@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { sendExtensionMessage } from '../shared/messaging';
 import type { TabInfo } from '../shared/messaging';
+import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import { extractPdfText, isValidPdf } from '../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile, formatFileSize } from '../utils/textFileProcessor';
 
@@ -377,24 +378,14 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       // Request host permission for this tab's URL before adding it
       if (tab.url) {
         const url = new URL(tab.url);
-        const origin = `${url.protocol}//${url.hostname}${url.port ? ':' + url.port : ''}/*`;
+        const hostUrl = `${url.protocol}//${url.hostname}${url.port ? ':' + url.port : ''}`;
         
-        // Check if we already have permission
-        const hasPermission = await new Promise<boolean>((resolve) => {
-          chrome.permissions.contains(
-            { origins: [origin] },
-            (result) => resolve(result)
-          );
-        });
+        // Check if we already have permission using utility function
+        const hasPermission = await hasHostPermission(hostUrl);
         
         if (!hasPermission) {
           // Request permission - this must be during a user gesture
-          const granted = await new Promise<boolean>((resolve) => {
-            chrome.permissions.request(
-              { origins: [origin] },
-              (result) => resolve(result)
-            );
-          });
+          const granted = await requestHostPermission(hostUrl);
           
           if (!granted) {
             console.log(`[RichTextInputArea] Permission denied by user for ${tab.url}`);
