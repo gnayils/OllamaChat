@@ -76,36 +76,34 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   // Unified chronological list of all attachments
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pdfInputRef = useRef<HTMLInputElement>(null);
-  const textInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   
-  // Unified "+" menu state
-  const [showAddMenu, setShowAddMenu] = useState(false);
-  const [addMenuPosition, setAddMenuPosition] = useState({ top: 0, left: 0 });
+  // Tab reference dropdown state
+  const [showTabDropdown, setShowTabDropdown] = useState(false);
+  const [tabDropdownPosition, setTabDropdownPosition] = useState({ top: 0, left: 0 });
   const [menuTabs, setMenuTabs] = useState<TabInfo[]>([]);
   const [isMenuLoading, setIsMenuLoading] = useState(false);
-  const addButtonRef = useRef<HTMLButtonElement>(null);
-  const addMenuRef = useRef<HTMLDivElement>(null);
-  const addButtonRect = useRef<DOMRect | null>(null);
+  const tabButtonRef = useRef<HTMLButtonElement>(null);
+  const tabDropdownRef = useRef<HTMLDivElement>(null);
+  const tabButtonRect = useRef<DOMRect | null>(null);
 
-  // Add menu click outside handler
+  // Tab dropdown click outside handler
   useEffect(() => {
-    if (!showAddMenu) return;
+    if (!showTabDropdown) return;
     
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      const isClickInsideButton = addButtonRef.current && addButtonRef.current.contains(target);
-      const isClickInsideMenu = addMenuRef.current && addMenuRef.current.contains(target);
+      const isClickInsideButton = tabButtonRef.current && tabButtonRef.current.contains(target);
+      const isClickInsideDropdown = tabDropdownRef.current && tabDropdownRef.current.contains(target);
       
-      if (!isClickInsideButton && !isClickInsideMenu) {
-        setShowAddMenu(false);
+      if (!isClickInsideButton && !isClickInsideDropdown) {
+        setShowTabDropdown(false);
       }
     };
     
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showAddMenu]);
+  }, [showTabDropdown]);
 
   // Auto-focus textarea when loading completes
   useEffect(() => {
@@ -134,95 +132,23 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     }
   }, [supportsImages, attachedImages.length]);
 
-  // Handle PDF file selection
-  const handlePdfSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle unified file selection
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (!isValidPdf(file)) continue;
-
-      // Add placeholder entry while extracting
-      const pdfId = `pdf-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      setAttachedPdfs(prev => [...prev, { name: file.name, file, extracting: true }]);
-      // Add to unified attachments
-      setAttachments(prev => [...prev, {
-        id: pdfId,
-        type: 'pdf',
-        name: file.name,
-        file,
-        extracting: true,
-        timestamp: Date.now()
-      }]);
-
-      try {
-        // Extract text from PDF
-        const result = await extractPdfText(file);
-        
-        if (result.error) {
-          // Update with error
-          setAttachedPdfs(prev => prev.map(pdf => 
-            pdf.file === file ? { ...pdf, extracting: false, error: result.error } : pdf
-          ));
-          // Update unified attachments
-          setAttachments(prev => prev.map(att => 
-            att.type === 'pdf' && att.file === file ? { ...att, extracting: false, error: result.error } : att
-          ));
-        } else {
-          // Update with extracted content
-          setAttachedPdfs(prev => prev.map(pdf => 
-            pdf.file === file ? { 
-              ...pdf, 
-              extracting: false, 
-              error: undefined,
-              content: result.content,
-              pageCount: result.pageCount
-            } : pdf
-          ));
-          // Update unified attachments
-          setAttachments(prev => prev.map(att => 
-            att.type === 'pdf' && att.file === file ? { 
-              ...att, 
-              extracting: false, 
-              error: undefined,
-              content: result.content,
-              pageCount: result.pageCount
-            } : att
-          ));
-        }
-      } catch (error) {
-        console.error('[RichTextInputArea] PDF extraction failed:', error);
-        setAttachedPdfs(prev => prev.map(pdf => 
-          pdf.file === file ? { ...pdf, extracting: false, error: 'Failed to extract PDF content' } : pdf
-        ));
-        // Update unified attachments
-        setAttachments(prev => prev.map(att => 
-          att.type === 'pdf' && att.file === file ? { ...att, extracting: false, error: 'Failed to extract PDF content' } : att
-        ));
-      }
-    }
-    
-    // Reset input value so same file can be selected again
-    if (pdfInputRef.current) {
-      pdfInputRef.current.value = '';
-    }
-  };
-
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-
-    Array.from(files).forEach(file => {
+      
+      // Route to appropriate handler based on file type
       if (file.type.startsWith('image/')) {
+        // Handle image
         const reader = new FileReader();
         reader.onload = (event) => {
           const base64 = event.target?.result as string;
-          // Extract just the base64 data after the comma
           const base64Data = base64.split(',')[1];
           const imageId = `image-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
           setAttachedImages(prev => [...prev, { name: file.name, base64: base64Data }]);
-          // Add to unified attachments
           setAttachments(prev => [...prev, {
             id: imageId,
             type: 'image',
@@ -232,13 +158,249 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           }]);
         };
         reader.readAsDataURL(file);
+      } else if (isValidPdf(file)) {
+        // Handle PDF
+        const pdfId = `pdf-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        setAttachedPdfs(prev => [...prev, { name: file.name, file, extracting: true }]);
+        setAttachments(prev => [...prev, {
+          id: pdfId,
+          type: 'pdf',
+          name: file.name,
+          file,
+          extracting: true,
+          timestamp: Date.now()
+        }]);
+
+        try {
+          const result = await extractPdfText(file);
+          
+          if (result.error) {
+            setAttachedPdfs(prev => prev.map(pdf => 
+              pdf.file === file ? { ...pdf, extracting: false, error: result.error } : pdf
+            ));
+            setAttachments(prev => prev.map(att => 
+              att.type === 'pdf' && att.file === file ? { ...att, extracting: false, error: result.error } : att
+            ));
+          } else {
+            setAttachedPdfs(prev => prev.map(pdf => 
+              pdf.file === file ? { 
+                ...pdf, 
+                extracting: false, 
+                error: undefined,
+                content: result.content,
+                pageCount: result.pageCount
+              } : pdf
+            ));
+            setAttachments(prev => prev.map(att => 
+              att.type === 'pdf' && att.file === file ? { 
+                ...att, 
+                extracting: false, 
+                error: undefined,
+                content: result.content,
+                pageCount: result.pageCount
+              } : att
+            ));
+          }
+        } catch (error) {
+          console.error('[RichTextInputArea] PDF extraction failed:', error);
+          setAttachedPdfs(prev => prev.map(pdf => 
+            pdf.file === file ? { ...pdf, extracting: false, error: 'Failed to extract PDF content' } : pdf
+          ));
+          setAttachments(prev => prev.map(att => 
+            att.type === 'pdf' && att.file === file ? { ...att, extracting: false, error: 'Failed to extract PDF content' } : att
+          ));
+        }
+      } else if (isValidTextFile(file)) {
+        // Handle text file
+        const textFileId = `textfile-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        setAttachedTextFiles(prev => [...prev, { name: file.name, file, extracting: true }]);
+        setAttachments(prev => [...prev, {
+          id: textFileId,
+          type: 'textFile',
+          name: file.name,
+          file,
+          extracting: true,
+          timestamp: Date.now()
+        }]);
+
+        try {
+          const result = await extractTextFileContent(file);
+          
+          if (result.error) {
+            setAttachedTextFiles(prev => prev.map(f => 
+              f.file === file ? { ...f, extracting: false, error: result.error } : f
+            ));
+            setAttachments(prev => prev.map(att => 
+              att.type === 'textFile' && att.file === file ? { ...att, extracting: false, error: result.error } : att
+            ));
+          } else {
+            setAttachedTextFiles(prev => prev.map(f => 
+              f.file === file ? { 
+                ...f, 
+                extracting: false, 
+                error: undefined,
+                content: result.content,
+                size: result.fileSize
+              } : f
+            ));
+            setAttachments(prev => prev.map(att => 
+              att.type === 'textFile' && att.file === file ? { 
+                ...att, 
+                extracting: false, 
+                error: undefined,
+                content: result.content,
+                size: result.fileSize
+              } : att
+            ));
+          }
+        } catch (error) {
+          console.error('[RichTextInputArea] Text file extraction failed:', error);
+          setAttachedTextFiles(prev => prev.map(f => 
+            f.file === file ? { ...f, extracting: false, error: 'Failed to extract file content' } : f
+          ));
+          setAttachments(prev => prev.map(att => 
+            att.type === 'textFile' && att.file === file ? { ...att, extracting: false, error: 'Failed to extract file content' } : att
+          ));
+        }
       }
-    });
+    }
     
     // Reset input value so same file can be selected again
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+  };
+
+  // Handle tab button click - opens tab selection dropdown
+  const handleTabButtonClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const buttonRect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+    
+    // Fetch tabs when opening dropdown
+    setIsMenuLoading(true);
+    try {
+      const response = await sendExtensionMessage<{ tabs: TabInfo[] }>({
+        type: 'TAB_QUERY'
+      });
+      setMenuTabs(response.tabs || []);
+    } catch (error) {
+      console.error('[RichTextInputArea] Failed to fetch tabs for dropdown:', error);
+      setMenuTabs([]);
+    } finally {
+      setIsMenuLoading(false);
+    }
+    
+    // Store button position for later calculation
+    tabButtonRect.current = buttonRect;
+    setShowTabDropdown(true);
+  };
+
+  // Calculate tab dropdown position after tabs are loaded and dropdown renders
+  useEffect(() => {
+    if (!showTabDropdown || !tabButtonRect.current) return;
+
+    // Wait for DOM to update with new tab content
+    requestAnimationFrame(() => {
+      if (!tabDropdownRef.current || !tabButtonRect.current) return;
+
+      const buttonRect = tabButtonRect.current;
+      const viewportHeight = window.innerHeight;
+      const viewportWidth = window.innerWidth;
+      const dropdownMaxHeight = 400;
+      const dropdownMaxWidth = 400;
+      
+      // Get actual dropdown dimensions from rendered DOM
+      const dropdownRect = tabDropdownRef.current.getBoundingClientRect();
+      const actualHeight = dropdownRect.height || Math.min(dropdownMaxHeight, (menuTabs.length + 1) * 44 + 20);
+      const actualWidth = dropdownRect.width || dropdownMaxWidth;
+      
+      // Check space above and below
+      const spaceAbove = buttonRect.top;
+      const spaceBelow = viewportHeight - buttonRect.bottom;
+      
+      // Calculate positions for both directions
+      const aboveTop = buttonRect.top - actualHeight - 8;
+      const belowTop = buttonRect.bottom + 8;
+      
+      // Check which direction fits better
+      const aboveFits = aboveTop >= 8;
+      const belowFits = belowTop + actualHeight <= viewportHeight - 8;
+      
+      let top;
+      
+      // Choose the best direction that fits
+      if (aboveFits && belowFits) {
+        // Both fit, prefer the one with more space
+        top = spaceAbove > spaceBelow ? aboveTop : belowTop;
+      } else if (aboveFits) {
+        // Only above fits
+        top = aboveTop;
+      } else if (belowFits) {
+        // Only below fits
+        top = belowTop;
+      } else {
+        // Neither fits perfectly, choose the one that clips less
+        top = spaceAbove > spaceBelow ? aboveTop : belowTop;
+      }
+      
+      // Final constraint to ensure it's within viewport
+      if (top < 8) {
+        top = 8;
+      } else if (top + actualHeight > viewportHeight - 8) {
+        top = viewportHeight - actualHeight - 8;
+      }
+      
+      let left = buttonRect.left;
+      
+      // Check if dropdown would overflow right edge
+      if (left + actualWidth > viewportWidth - 16) {
+        left = Math.max(0, viewportWidth - actualWidth - 16);
+      }
+      
+      // Check if dropdown would overflow left edge
+      if (left < 8) {
+        left = 8;
+      }
+      
+      setTabDropdownPosition({ top, left });
+    });
+  }, [showTabDropdown, menuTabs]);
+
+  // Close tab dropdown
+  const handleCloseTabDropdown = () => {
+    setShowTabDropdown(false);
+  };
+
+  // Handle tab selection from dropdown
+  const handleTabSelect = (tab: TabInfo) => {
+    insertTabReference(tab);
+    handleCloseTabDropdown();
+  };
+
+  // Get dynamic accept attribute based on model capabilities
+  const getAcceptAttribute = () => {
+    const textExtensions = '.txt,.log,.sh,.bash,.xml,.json,.yaml,.yml,.md,.markdown,.csv,.html,.htm,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.rb,.go,.rs,.swift,.kt,.scala';
+    const pdfTypes = '.pdf,application/pdf';
+    
+    if (supportsImages) {
+      return `image/*,${pdfTypes},${textExtensions}`;
+    } else {
+      return `${pdfTypes},${textExtensions}`;
+    }
+  };
+
+  // Get dynamic tooltip/label based on model capabilities
+  const getFileButtonTooltip = () => {
+    if (supportsImages) {
+      return 'Add Image, PDF, or Text File';
+    } else {
+      return 'Add PDF or Text File';
+    }
+  };
+
+  // Handle file button click
+  const handleFileButtonClick = () => {
+    fileInputRef.current?.click();
   };
 
   // Handle pasting images from clipboard
@@ -298,80 +460,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     setAttachments(prev => prev.filter(att => !(att.type === 'pdf' && att.file === pdfToRemove.file)));
   };
 
-  // Handle text file selection
-  const handleTextFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (!isValidTextFile(file)) continue;
-
-      // Add placeholder entry while extracting
-      const textFileId = `textfile-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      setAttachedTextFiles(prev => [...prev, { name: file.name, file, extracting: true }]);
-      // Add to unified attachments
-      setAttachments(prev => [...prev, {
-        id: textFileId,
-        type: 'textFile',
-        name: file.name,
-        file,
-        extracting: true,
-        timestamp: Date.now()
-      }]);
-
-      try {
-        // Extract text from file
-        const result = await extractTextFileContent(file);
-        
-        if (result.error) {
-          // Update with error
-          setAttachedTextFiles(prev => prev.map(f => 
-            f.file === file ? { ...f, extracting: false, error: result.error } : f
-          ));
-          // Update unified attachments
-          setAttachments(prev => prev.map(att => 
-            att.type === 'textFile' && att.file === file ? { ...att, extracting: false, error: result.error } : att
-          ));
-        } else {
-          // Update with extracted content
-          setAttachedTextFiles(prev => prev.map(f => 
-            f.file === file ? { 
-              ...f, 
-              extracting: false, 
-              error: undefined,
-              content: result.content,
-              size: result.fileSize
-            } : f
-          ));
-          // Update unified attachments
-          setAttachments(prev => prev.map(att => 
-            att.type === 'textFile' && att.file === file ? { 
-              ...att, 
-              extracting: false, 
-              error: undefined,
-              content: result.content,
-              size: result.fileSize
-            } : att
-          ));
-        }
-      } catch (error) {
-        console.error('[RichTextInputArea] Text file extraction failed:', error);
-        setAttachedTextFiles(prev => prev.map(f => 
-          f.file === file ? { ...f, extracting: false, error: 'Failed to extract file content' } : f
-        ));
-        // Update unified attachments
-        setAttachments(prev => prev.map(att => 
-          att.type === 'textFile' && att.file === file ? { ...att, extracting: false, error: 'Failed to extract file content' } : att
-        ));
-      }
-    }
-    
-    // Reset input value so same file can be selected again
-    if (textInputRef.current) {
-      textInputRef.current.value = '';
-    }
-  };
 
   const removeTextFile = (index: number) => {
     const fileToRemove = attachedTextFiles[index];
@@ -458,130 +547,6 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
         textareaRef.current.focus();
       }
     }, 0);
-  };
-
-  // Handle add menu button click
-  const handleAddMenuClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    const buttonRect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
-    
-    // Fetch tabs when opening menu
-    setIsMenuLoading(true);
-    try {
-      const response = await sendExtensionMessage<{ tabs: TabInfo[] }>({
-        type: 'TAB_QUERY'
-      });
-      setMenuTabs(response.tabs || []);
-    } catch (error) {
-      console.error('[RichTextInputArea] Failed to fetch tabs for menu:', error);
-      setMenuTabs([]);
-    } finally {
-      setIsMenuLoading(false);
-    }
-    
-    // Store button position for later calculation
-    addButtonRect.current = buttonRect;
-    setShowAddMenu(true);
-  };
-
-  // Calculate menu position after tabs are loaded and menu renders
-  useEffect(() => {
-    if (!showAddMenu || !addButtonRect.current) return;
-
-    // Wait for DOM to update with new tab content
-    requestAnimationFrame(() => {
-      if (!addMenuRef.current || !addButtonRect.current) return;
-
-      const buttonRect = addButtonRect.current;
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-      const menuMaxHeight = 400;
-      const menuMaxWidth = 400;
-      
-      // Get actual menu dimensions from rendered DOM
-      const menuRect = addMenuRef.current.getBoundingClientRect();
-      const actualHeight = menuRect.height || Math.min(menuMaxHeight, (menuTabs.length + 1) * 44 + 20);
-      const actualWidth = menuRect.width || menuMaxWidth;
-      
-      // Check space above and below
-      const spaceAbove = buttonRect.top;
-      const spaceBelow = viewportHeight - buttonRect.bottom;
-      
-      // Calculate positions for both directions
-      const aboveTop = buttonRect.top - actualHeight - 8;
-      const belowTop = buttonRect.bottom + 8;
-      
-      // Check which direction fits better
-      const aboveFits = aboveTop >= 8;
-      const belowFits = belowTop + actualHeight <= viewportHeight - 8;
-      
-      let top;
-      
-      // Choose the best direction that fits
-      if (aboveFits && belowFits) {
-        // Both fit, prefer the one with more space
-        top = spaceAbove > spaceBelow ? aboveTop : belowTop;
-      } else if (aboveFits) {
-        // Only above fits
-        top = aboveTop;
-      } else if (belowFits) {
-        // Only below fits
-        top = belowTop;
-      } else {
-        // Neither fits perfectly, choose the one that clips less
-        top = spaceAbove > spaceBelow ? aboveTop : belowTop;
-      }
-      
-      // Final constraint to ensure it's within viewport
-      if (top < 8) {
-        top = 8;
-      } else if (top + actualHeight > viewportHeight - 8) {
-        top = viewportHeight - actualHeight - 8;
-      }
-      
-      let left = buttonRect.left;
-      
-      // Check if menu would overflow right edge
-      if (left + actualWidth > viewportWidth - 16) {
-        left = Math.max(0, viewportWidth - actualWidth - 16);
-      }
-      
-      // Check if menu would overflow left edge
-      if (left < 8) {
-        left = 8;
-      }
-      
-      setAddMenuPosition({ top, left });
-    });
-  }, [showAddMenu, menuTabs]);
-
-  // Close add menu
-  const handleCloseAddMenu = () => {
-    setShowAddMenu(false);
-  };
-
-  // Handle image option from add menu
-  const handleAddImage = () => {
-    fileInputRef.current?.click();
-    handleCloseAddMenu();
-  };
-
-  // Handle PDF option from add menu
-  const handleAddPdf = () => {
-    pdfInputRef.current?.click();
-    handleCloseAddMenu();
-  };
-
-  // Handle text file option from add menu
-  const handleAddTextFile = () => {
-    textInputRef.current?.click();
-    handleCloseAddMenu();
-  };
-
-  // Handle direct tab selection from menu
-  const handleMenuTabSelect = (tab: TabInfo) => {
-    insertTabReference(tab);
-    handleCloseAddMenu();
   };
 
   // Handle input changes in textarea
@@ -767,20 +732,36 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
           )}
           
           <div className="flex items-end gap-2">
-            {/* Unified "+" menu button */}
+            {/* Tab reference button */}
             <button
-              ref={addButtonRef}
-              onClick={handleAddMenuClick}
+              ref={tabButtonRef}
+              onClick={handleTabButtonClick}
               disabled={!isConnected || !hasModel}
               className="ml-3 mb-3 p-2 rounded-xl
                          bg-transparent text-text-secondary
                          hover:bg-surface-hover hover:text-text-primary
                          disabled:opacity-30 disabled:cursor-not-allowed
                          transition-all duration-200"
-              title="Add context"
+              title="Reference browser tab"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+            </button>
+            
+            {/* Unified file attachment button */}
+            <button
+              onClick={handleFileButtonClick}
+              disabled={!isConnected || !hasModel}
+              className="mb-3 p-2 rounded-xl
+                         bg-transparent text-text-secondary
+                         hover:bg-surface-hover hover:text-text-primary
+                         disabled:opacity-30 disabled:cursor-not-allowed
+                         transition-all duration-200"
+              title={getFileButtonTooltip()}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
               </svg>
             </button>
             
@@ -846,13 +827,13 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             </button>
           </div>
           
-          {/* Add Menu Popover */}
-          {showAddMenu && createPortal((
+          {/* Tab Dropdown Popover */}
+          {showTabDropdown && createPortal((
             <div
-              ref={addMenuRef}
+              ref={tabDropdownRef}
               onPointerDown={(e) => e.stopPropagation()}
               className="fixed z-50 bg-surface-card border border-border-primary rounded-xl shadow-lg overflow-hidden min-w-[280px] max-w-[400px] max-h-[400px] flex flex-col"
-              style={{ top: addMenuPosition.top, left: addMenuPosition.left }}
+              style={{ top: tabDropdownPosition.top, left: tabDropdownPosition.left }}
             >
               {/* Tabs Section */}
               <div className="flex-1 overflow-y-auto">
@@ -868,7 +849,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleMenuTabSelect(tab);
+                          handleTabSelect(tab);
                         }}
                         className="w-full px-4 py-2.5 flex items-center gap-3 text-left
                                    hover:bg-surface-hover transition-colors"
@@ -895,94 +876,16 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                   </div>
                 )}
               </div>
-              
-              {/* Separator and Image Option (only if model supports images) */}
-              {supportsImages && (
-                <>
-                  {/* Separator */}
-                  <div className="border-t border-border-primary"></div>
-                  
-                  {/* Image Option */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleAddImage();
-                    }}
-                    className="w-full px-4 py-2.5 flex items-center gap-3 text-left
-                               hover:bg-surface-hover transition-colors"
-                  >
-                    <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    <span className="text-sm text-text-primary">Image</span>
-                  </button>
-                </>
-              )}
-              
-              {/* Separator */}
-              <div className="border-t border-border-primary"></div>
-              
-              {/* PDF Option - available for all models */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleAddPdf();
-                }}
-                className="w-full px-4 py-2.5 flex items-center gap-3 text-left
-                           hover:bg-surface-hover transition-colors"
-              >
-                <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-                <span className="text-sm text-text-primary">PDF</span>
-              </button>
-              
-              {/* Separator */}
-              <div className="border-t border-border-primary"></div>
-              
-              {/* Text File Option - available for all models */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleAddTextFile();
-                }}
-                className="w-full px-4 py-2.5 flex items-center gap-3 text-left
-                           hover:bg-surface-hover transition-colors"
-              >
-                <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span className="text-sm text-text-primary">Text File</span>
-              </button>
             </div>
           ), document.body)}
           
-          {/* Hidden file inputs */}
+          {/* Hidden file input for all attachment types */}
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept={getAcceptAttribute()}
             multiple
-            onChange={handleImageSelect}
-            className="hidden"
-          />
-          <input
-            ref={pdfInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            multiple
-            onChange={handlePdfSelect}
-            className="hidden"
-          />
-          <input
-            ref={textInputRef}
-            type="file"
-            accept=".txt,.log,.sh,.bash,.xml,.json,.yaml,.yml,.md,.markdown,.csv,.html,.htm,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.rb,.go,.rs,.swift,.kt,.scala,text/*,application/json,application/xml,application/javascript,application/x-yaml,application/x-sh"
-            multiple
-            onChange={handleTextFileSelect}
+            onChange={handleFileSelect}
             className="hidden"
           />
         </div>
