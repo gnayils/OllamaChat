@@ -563,7 +563,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   return (
-    <div className="w-full glass-composer border-t border-border-primary px-4 py-4">
+    <div className="w-full glass border-t border-border-primary px-4 py-4">
       <div className="max-w-4xl mx-auto">
         <div className="relative bg-surface-card rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-200">
           
@@ -832,7 +832,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             <div
               ref={tabDropdownRef}
               onPointerDown={(e) => e.stopPropagation()}
-              className="fixed z-50 bg-surface-card border border-border-primary rounded-xl shadow-lg overflow-hidden min-w-[280px] max-w-[400px] max-h-[400px] flex flex-col"
+              className="fixed z-50 glass border border-border-primary rounded-xl shadow-lg overflow-hidden min-w-[280px] max-w-[400px] max-h-[400px] flex flex-col"
               style={{ top: tabDropdownPosition.top, left: tabDropdownPosition.left }}
             >
               {/* Tabs Section */}

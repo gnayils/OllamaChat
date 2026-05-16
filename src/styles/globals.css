@@ -11,8 +11,7 @@
   --surface-card: #ffffff;
   --surface-hover: #f3f3f3;
   --surface-active: #171717;
-  --surface-header-glass: rgba(249, 249, 249, 0.78);
-  --surface-app-glass: rgba(255, 255, 255, 0.74);
+  --surface-glass: rgba(255, 255, 255, 0.74);
 
   /* Text */
   --text-primary: #171717;
@@ -58,8 +57,7 @@
     --surface-card: #292a2d;
     --surface-hover: #38393b;
     --surface-active: #444746;
-    --surface-header-glass: rgba(41, 42, 45, 0.78);
-    --surface-app-glass: rgba(32, 33, 36, 0.74);
+    --surface-glass: rgba(32, 33, 36, 0.75);
 
     --text-primary: #e8eaed;
     --text-secondary: #9aa0a6;
@@ -92,16 +90,10 @@
   }
 }
 
-.glass-header {
-  background: var(--surface-header-glass);
-  -webkit-backdrop-filter: blur(8px) saturate(75%);
-  backdrop-filter: blur(8px) saturate(75%);
-}
-
-.glass-composer {
-  background: var(--surface-app-glass);
-  -webkit-backdrop-filter: blur(8px) saturate(75%);
-  backdrop-filter: blur(8px) saturate(75%);
+.glass {
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(8px) saturate(100%);
+  backdrop-filter: blur(8px) saturate(100%);
 }
 
 * {

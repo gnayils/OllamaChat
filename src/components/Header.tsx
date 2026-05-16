@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { ModelInfo, ModelCapabilities } from '../types';
 import { ThinkingIcon, WebSearchIcon, NewChatIcon } from '../assets/icons';
 
@@ -47,6 +48,8 @@ const Header: React.FC<HeaderProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const dropdownButtonRef = useRef<HTMLButtonElement>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -59,6 +62,42 @@ const Header: React.FC<HeaderProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Calculate dropdown position after it opens
+  useEffect(() => {
+    if (!isOpen || !dropdownButtonRef.current) return;
+
+    requestAnimationFrame(() => {
+      if (!dropdownButtonRef.current || !dropdownRef.current) return;
+
+      const buttonRect = dropdownButtonRef.current.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const viewportWidth = window.innerWidth;
+      
+      // Get dropdown dimensions
+      const dropdownRect = dropdownRef.current.getBoundingClientRect();
+      const dropdownHeight = dropdownRect.height || 300;
+      const dropdownWidth = dropdownRect.width || 200;
+      
+      // Calculate position
+      let top = buttonRect.bottom + 4;
+      let left = buttonRect.right - dropdownWidth;
+      
+      // Ensure it stays within viewport
+      if (top + dropdownHeight > viewportHeight - 8) {
+        top = Math.max(8, viewportHeight - dropdownHeight - 8);
+      }
+      
+      if (left < 8) {
+        left = 8;
+      }
+      if (left + dropdownWidth > viewportWidth - 8) {
+        left = viewportWidth - dropdownWidth - 8;
+      }
+      
+      setDropdownPosition({ top, left });
+    });
+  }, [isOpen]);
 
   const handleSelect = (model: string) => {
     onModelChange(model);
@@ -79,7 +118,7 @@ const Header: React.FC<HeaderProps> = ({
     }
   };
   return (
-    <header className="fixed inset-x-0 top-0 z-50 h-[var(--header-height)] glass-header border-b border-border-primary px-4 flex items-center justify-between">
+    <header className="fixed inset-x-0 top-0 z-50 h-[var(--header-height)] glass border-b border-border-primary px-4 flex items-center justify-between">
       {/* Left Section: Logo + Title */}
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 rounded-lg flex items-center justify-center">
@@ -140,8 +179,9 @@ const Header: React.FC<HeaderProps> = ({
           )}
           
           {/* Model Selector */}
-          <div className="relative" ref={dropdownRef}>
+          <div className="relative">
             <button
+              ref={dropdownButtonRef}
               onClick={() => !isLoading && setIsOpen(!isOpen)}
               disabled={isLoading}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-transparent border border-border-primary rounded-lg text-sm font-medium text-text-primary
@@ -160,10 +200,14 @@ const Header: React.FC<HeaderProps> = ({
               </svg>
             </button>
             
-            {/* Dropdown Menu */}
-            {isOpen && models.length > 0 && (
-              <div className="absolute right-0 top-full mt-1 min-w-max max-w-min bg-surface-card border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in">
-                <div className="max-h-96 overflow-y-auto py-1">
+            {/* Dropdown Menu - Portal to body for backdrop-filter */}
+            {isOpen && models.length > 0 && createPortal((
+              <div 
+                ref={dropdownRef}
+                className="fixed glass border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in min-w-[200px] max-w-[400px] max-h-[400px] flex flex-col"
+                style={{ top: dropdownPosition.top, left: dropdownPosition.left }}
+              >
+                <div className="flex-1 overflow-y-auto py-1">
                   {isLoading ? (
                     <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
                   ) : (
@@ -234,7 +278,7 @@ const Header: React.FC<HeaderProps> = ({
                   )}
                 </div>
               </div>
-            )}
+            ), document.body)}
           </div>
         </div>
         
