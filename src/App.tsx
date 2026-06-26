@@ -191,7 +191,7 @@ function App() {
       
       <main className="absolute inset-0 flex flex-col overflow-hidden">
         {connectionError && (
-          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 bg-status-warning-surface border-b border-status-warning-border px-4 py-3">
+          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
             <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
               <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -202,7 +202,7 @@ function App() {
         )}
         
         {chatError && (
-          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 bg-status-error-surface border-b border-status-error-border px-4 py-3">
+          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 backdrop-blur-md border-b border-status-error-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-error-surface) 40%, var(--surface-glass))' }}>
             <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-error-text">
               <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
