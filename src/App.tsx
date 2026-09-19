@@ -19,6 +19,7 @@ function App() {
     isConnecting,
     connectionError,
     models,
+    hostHistory,
     connect,
     clearConnectionError,
   } = useHostConnection();
@@ -180,6 +181,7 @@ function App() {
         supportsThinking={modelCapabilities.supportsThinking}
         hasModels={models.length > 0}
         hostUrl={hostUrl}
+        hostHistory={hostHistory}
         modelCapabilitiesCache={allModelCapabilities}
         onHostUrlChange={handleHostUrlChange}
         isConnected={isConnected}

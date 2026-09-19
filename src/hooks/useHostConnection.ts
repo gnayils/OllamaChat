@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
 import { normalizeHostUrl } from '../api/utils';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
+import { getHostHistory, addHostToHistory, getMostRecentHost } from '../utils/hostHistory';
 import type { ModelInfo } from '../types';
 import { logger } from '../utils/logger';
 
@@ -13,6 +14,7 @@ interface UseHostConnectionReturn {
   isConnecting: boolean;
   connectionError: string | null;
   models: ModelInfo[];
+  hostHistory: string[];
   connect: () => Promise<void>;
   clearConnectionError: () => void;
 }
@@ -20,11 +22,12 @@ interface UseHostConnectionReturn {
 const DEFAULT_HOST = 'localhost:11434';
 
 export function useHostConnection(): UseHostConnectionReturn {
-  const [hostUrl, setHostUrl] = useState<string>(DEFAULT_HOST);
+  const [hostUrl, setHostUrl] = useState<string>(() => getMostRecentHost() ?? DEFAULT_HOST);
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
+  const [hostHistory, setHostHistory] = useState<string[]>(() => getHostHistory());
 
   const handleSetHostUrl = (url: string) => {
     setHostUrl(url);
@@ -82,7 +85,10 @@ export function useHostConnection(): UseHostConnectionReturn {
       }
 
       setIsConnected(true);
-      
+
+      // Remember the address once it has been used successfully
+      setHostHistory(addHostToHistory(hostUrl));
+
       // Load models after successful connection
       const modelsData = await fetchModels(finalUrl);
       setModels(modelsData);
@@ -111,6 +117,7 @@ export function useHostConnection(): UseHostConnectionReturn {
     isConnecting,
     connectionError,
     models,
+    hostHistory,
     connect,
     clearConnectionError,
   };

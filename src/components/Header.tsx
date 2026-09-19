@@ -16,6 +16,7 @@ interface HeaderProps {
   supportsThinking: boolean;
   hasModels: boolean;
   hostUrl: string;
+  hostHistory: string[];
   modelCapabilitiesCache: Record<string, ModelCapabilities>;
   onHostUrlChange: (url: string) => void;
   isConnected: boolean;
@@ -24,6 +25,8 @@ interface HeaderProps {
   hasMessages: boolean;
   onNewChat: () => void;
 }
+
+const isSameHost = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const Header: React.FC<HeaderProps> = ({ 
   models, 
@@ -38,6 +41,7 @@ const Header: React.FC<HeaderProps> = ({
   supportsThinking,
   hasModels,
   hostUrl,
+  hostHistory,
   modelCapabilitiesCache,
   onHostUrlChange,
   isConnected,
@@ -50,6 +54,11 @@ const Header: React.FC<HeaderProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dropdownButtonRef = useRef<HTMLButtonElement>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
+
+  const [isHostDropdownOpen, setIsHostDropdownOpen] = useState(false);
+  const hostInputRef = useRef<HTMLInputElement>(null);
+  const hostDropdownRef = useRef<HTMLDivElement>(null);
+  const [hostDropdownPosition, setHostDropdownPosition] = useState({ top: 0, left: 0 });
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -99,9 +108,75 @@ const Header: React.FC<HeaderProps> = ({
     });
   }, [isOpen]);
 
+  // Close host history dropdown when clicking outside of the input or the menu
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        hostDropdownRef.current && !hostDropdownRef.current.contains(target) &&
+        hostInputRef.current && !hostInputRef.current.contains(target)
+      ) {
+        setIsHostDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Calculate host history dropdown position after it opens
+  useEffect(() => {
+    if (!isHostDropdownOpen || !hostInputRef.current) return;
+
+    requestAnimationFrame(() => {
+      if (!hostInputRef.current || !hostDropdownRef.current) return;
+
+      const inputRect = hostInputRef.current.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const viewportWidth = window.innerWidth;
+
+      // Get dropdown dimensions
+      const dropdownRect = hostDropdownRef.current.getBoundingClientRect();
+      const dropdownHeight = dropdownRect.height || 300;
+      const dropdownWidth = dropdownRect.width || 200;
+
+      // Calculate position
+      let top = inputRect.bottom + 4;
+      let left = inputRect.left;
+
+      // Ensure it stays within viewport
+      if (top + dropdownHeight > viewportHeight - 8) {
+        top = Math.max(8, viewportHeight - dropdownHeight - 8);
+      }
+
+      if (left < 8) {
+        left = 8;
+      }
+      if (left + dropdownWidth > viewportWidth - 8) {
+        left = viewportWidth - dropdownWidth - 8;
+      }
+
+      setHostDropdownPosition({ top, left });
+    });
+  }, [isHostDropdownOpen]);
+
   const handleSelect = (model: string) => {
     onModelChange(model);
     setIsOpen(false);
+  };
+
+  const handleHostDropdownOpen = () => {
+    if (hostHistory.length > 0) {
+      setIsHostDropdownOpen(true);
+    }
+  };
+
+  const handleHostSelect = (address: string) => {
+    setIsHostDropdownOpen(false);
+    // Skip the change when the address is already the one in the box, so the
+    // connection state is not needlessly reset
+    if (isSameHost(address, hostUrl)) return;
+    onHostUrlChange(address);
   };
 
   const handleConnectClick = () => {
@@ -114,7 +189,10 @@ const Header: React.FC<HeaderProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
+      setIsHostDropdownOpen(false);
       onConnect();
+    } else if (e.key === 'Escape') {
+      setIsHostDropdownOpen(false);
     }
   };
   return (
@@ -288,10 +366,13 @@ const Header: React.FC<HeaderProps> = ({
         {/* Group 3: Host Connection */}
         <div className="flex items-center gap-2">
           <input
+            ref={hostInputRef}
             type="text"
             value={hostUrl}
             onChange={(e) => onHostUrlChange(e.target.value)}
             onKeyDown={handleKeyDown}
+            onFocus={handleHostDropdownOpen}
+            onClick={handleHostDropdownOpen}
             placeholder="localhost:11434"
             className="w-48 px-2 py-1.5 text-sm border border-border-primary rounded-lg bg-transparent text-text-primary
                        placeholder:text-text-muted focus:outline-none focus:border-text-primary transition-all"
@@ -308,6 +389,31 @@ const Header: React.FC<HeaderProps> = ({
           >
             {isConnecting ? 'Connecting...' : isConnected ? 'Connected' : 'Connect'}
           </button>
+
+          {/* Host History Dropdown - Portal to body for backdrop-filter */}
+          {isHostDropdownOpen && hostHistory.length > 0 && createPortal((
+            <div
+              ref={hostDropdownRef}
+              className="fixed glass border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in min-w-[200px] max-w-[400px] max-h-[400px] flex flex-col"
+              style={{ top: hostDropdownPosition.top, left: hostDropdownPosition.left }}
+            >
+              <div className="flex-1 overflow-y-auto">
+                {hostHistory.map((address) => (
+                  <button
+                    key={address}
+                    onClick={() => handleHostSelect(address)}
+                    className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
+                      isSameHost(hostUrl, address)
+                        ? 'bg-surface-active text-text-on-active'
+                        : 'text-text-primary hover:bg-surface-hover'
+                    }`}
+                  >
+                    <div className="font-medium truncate">{address}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ), document.body)}
         </div>
       </div>
     </header>
