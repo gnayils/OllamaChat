@@ -824,7 +824,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeWidth={2.5}
-                    d="M5 12h14M12 5l7 7-7 7"
+                    d="M12 19V5M5 12l7-7 7 7"
                   />
                 </svg>
               )}
