@@ -97,13 +97,12 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
         <div className="fixed inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: `calc(var(--composer-height) + 2rem)` }}>
           <button
             onClick={handleScrollToBottom}
-            className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 bg-surface-active text-text-on-active rounded-full shadow-card hover:bg-accent-hover transition-colors text-sm font-medium"
+            className="pointer-events-auto flex items-center justify-center w-9 h-9 bg-surface-active text-text-on-active rounded-full shadow-card hover:bg-accent-hover transition-colors"
             aria-label="Scroll to bottom"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
             </svg>
-            <span>New message</span>
           </button>
         </div>
       )}
