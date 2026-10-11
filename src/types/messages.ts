@@ -3,6 +3,7 @@
  */
 
 import type { ToolCall } from './api';
+import type { RetrievedChunkRef } from './rag';
 
 export interface ThinkingBlock {
   round: number;
@@ -33,6 +34,9 @@ export interface ReferencedPDF {
   name: string;
   pageCount: number;
   content: string;
+  /** True when the document was indexed into the vector store rather than stuffed. */
+  indexed?: boolean;
+  chunkCount?: number;
 }
 
 export interface ReferencedTextFile {
@@ -55,6 +59,10 @@ export interface Message {
   referencedTabs?: ReferencedTab[];
   referencedPdfs?: ReferencedPDF[];
   referencedTextFiles?: ReferencedTextFile[];
+  /** Display-only record of the chunks retrieved for this turn; the text itself is never persisted. */
+  retrievedContext?: RetrievedChunkRef[];
+  /** Set when retrieval failed and the turn was sent without context. */
+  retrievalError?: string;
 }
 
 // Re-export ToolCall from api types

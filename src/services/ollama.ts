@@ -178,5 +178,6 @@ export async function getModelCapabilities(modelName: string, hostUrl?: string):
     supportsImages: false,
     supportsTools: false,
     supportsThinking: false,
+    supportsEmbedding: false,
   };
 }

@@ -18,6 +18,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLoading }) => 
   const hasReferencedTabs = message.referencedTabs && message.referencedTabs.length > 0;
   const hasReferencedPdfs = message.referencedPdfs && message.referencedPdfs.length > 0;
   const hasReferencedTextFiles = message.referencedTextFiles && message.referencedTextFiles.length > 0;
+  const hasRetrievedContext = message.retrievedContext && message.retrievedContext.length > 0;
+  const isContextExpanded = expandedSections.has('retrieved-context');
 
   const toggleSection = (key: string) => {
     setExpandedSections(prev => {
@@ -238,8 +240,52 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLoading }) => 
                       {pdf.name}
                       <span className="text-xs opacity-75 ml-1">({pdf.pageCount}p)</span>
                     </span>
+                    {pdf.indexed && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 opacity-75">
+                        {pdf.chunkCount} passages indexed
+                      </span>
+                    )}
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Retrieved context indicator */}
+            {isUser && (hasRetrievedContext || message.retrievalError) && (
+              <div className="mb-3">
+                {hasRetrievedContext && (
+                  <div className="inline-flex flex-col gap-1 px-3 py-1.5 bg-gray-50 dark:bg-gray-900/20
+                                  border border-gray-200 dark:border-gray-800 rounded-lg
+                                  text-gray-700 dark:text-gray-300 text-xs">
+                    <button
+                      onClick={() => toggleSection('retrieved-context')}
+                      className="flex items-center gap-2 cursor-pointer hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
+                      title="Show which passages were sent to the model"
+                    >
+                      <svg className={`w-3 h-3 flex-shrink-0 transition-transform ${isContextExpanded ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                      <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                      <span>
+                        Answered from {message.retrievedContext!.length} retrieved passage{message.retrievedContext!.length === 1 ? '' : 's'}
+                      </span>
+                    </button>
+                    {isContextExpanded && (
+                      <ul className="flex flex-col gap-0.5 pl-[22px]">
+                        {message.retrievedContext!.map((ref) => (
+                          <li key={ref.chunkId} className="opacity-80">
+                            {ref.docName} · page {ref.page} · {Math.round(ref.score * 100)}% match
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+                {message.retrievalError && (
+                  <p className="mt-1 text-xs text-status-warning-text">{message.retrievalError}</p>
+                )}
               </div>
             )}
 

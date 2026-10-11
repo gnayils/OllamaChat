@@ -5,10 +5,11 @@ import MessageList from './components/MessageList';
 import RichTextInputArea from './components/RichTextInputArea';
 import { useHostConnection } from './hooks/useHostConnection';
 import { useChat } from './hooks/useChat';
+import { useEmbedModel } from './hooks/useEmbedModel';
 import { getModelCapabilities } from './services/ollama';
 import { logger } from './utils/logger';
 import './styles/globals.css';
-import type { ModelCapabilities } from './types';
+import type { ModelCapabilities, PdfAttachmentPayload } from './types';
 
 function App() {
   const {
@@ -21,12 +22,12 @@ function App() {
     models,
     hostHistory,
     connect,
+    refreshModels,
     clearConnectionError,
   } = useHostConnection();
   
   // Memoize chat host URL to prevent unnecessary re-renders
   const chatHostUrl = useMemo(() => isConnected ? fullHostUrl : undefined, [isConnected, fullHostUrl]);
-  const { messages, isLoading: isChatLoading, error: chatError, sendMessage, clearMessages, stopGeneration } = useChat(chatHostUrl);
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
@@ -34,10 +35,25 @@ function App() {
     supportsImages: false,
     supportsTools: false,
     supportsThinking: false,
+    supportsEmbedding: false,
   });
   const [allModelCapabilities, setAllModelCapabilities] = useState<Record<string, ModelCapabilities>>({});
   const composerRef = useRef<HTMLDivElement>(null);
   const [composerHeight, setComposerHeight] = useState(132);
+
+  const {
+    embedModel,
+    install: embedModelInstall,
+    startInstall: startEmbedModelInstall,
+    cancelInstall: cancelEmbedModelInstall,
+    dismissInstallError: dismissEmbedModelError,
+  } = useEmbedModel(models, allModelCapabilities, chatHostUrl, refreshModels);
+
+  const { messages, isLoading: isChatLoading, error: chatError, sendMessage, clearMessages, stopGeneration } = useChat({
+    hostUrl: chatHostUrl,
+    embedModel,
+    contextLength: modelCapabilities.contextLength,
+  });
 
   // Eager load all model capabilities when models are loaded
   useEffect(() => {
@@ -102,7 +118,7 @@ function App() {
     }
   }, [selectedModel, allModelCapabilities]);
 
-  const handleSendMessage = (content: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => {
+  const handleSendMessage = (content: string, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => {
     if (!selectedModel) {
       logger.error('No model selected');
       return;
@@ -137,6 +153,7 @@ function App() {
       supportsImages: false,
       supportsTools: false,
       supportsThinking: false,
+      supportsEmbedding: false,
     });
   };
 
@@ -192,28 +209,52 @@ function App() {
       />
       
       <main className="absolute inset-0 flex flex-col overflow-hidden">
-        {connectionError && (
-          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
-            <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
-              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="text-sm">{connectionError}</p>
+        {/* Stacked so simultaneous notices do not overlap on the same line. */}
+        <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 flex flex-col">
+          {connectionError && (
+            <div className="backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
+              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
+                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p className="text-sm">{connectionError}</p>
+              </div>
             </div>
-          </div>
-        )}
-        
-        {chatError && (
-          <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 backdrop-blur-md border-b border-status-error-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-error-surface) 40%, var(--surface-glass))' }}>
-            <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-error-text">
-              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="text-sm">Chat error: {chatError}</p>
+          )}
+
+          {embedModelInstall.status === 'error' && (
+            <div className="backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
+              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
+                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p className="text-sm">Embedding model install failed: {embedModelInstall.error}</p>
+                <button
+                  type="button"
+                  onClick={dismissEmbedModelError}
+                  className="flex-shrink-0 hover:opacity-70 transition-opacity"
+                  title="Dismiss"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-        
+          )}
+
+          {chatError && (
+            <div className="backdrop-blur-md border-b border-status-error-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-error-surface) 40%, var(--surface-glass))' }}>
+              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-error-text">
+                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p className="text-sm">Chat error: {chatError}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
         <MessageList messages={messages} isLoading={isChatLoading} />
       </main>
 
@@ -225,6 +266,14 @@ function App() {
           supportsImages={modelCapabilities.supportsImages}
           hasModel={models.length > 0}
           isConnected={isConnected}
+          rag={{
+            hostUrl: chatHostUrl,
+            embedModel,
+            install: embedModelInstall,
+            onStartInstall: startEmbedModelInstall,
+            onCancelInstall: cancelEmbedModelInstall,
+            onDismissInstallError: dismissEmbedModelError,
+          }}
         />
       </div>
     </div>

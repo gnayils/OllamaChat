@@ -1,13 +1,28 @@
 import { sendExtensionMessage } from '../shared/messaging';
 import type { TabInfo } from '../shared/messaging';
-import type { ChatMessage, ReferencedTab, ReferencedPDF, ReferencedTextFile } from '../types';
+import type {
+  ChatMessage,
+  ReferencedTab,
+  ReferencedPDF,
+  ReferencedTextFile,
+  PdfAttachmentPayload,
+} from '../types';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';
 import { formatFileSize } from '../utils/textFileProcessor';
+import { getIndex } from '../utils/rag/vectorStore';
 import { logger } from '../utils/logger';
 
 export interface AttachmentProcessingResult {
   processedContent: string;
+  /** Attachment context that belongs in conversation history (tabs, stuffed files). */
   systemMessages: ChatMessage[];
+  /**
+   * Per-turn context only. An indexed document's text never enters history, so
+   * its notice must not either — otherwise a stale "excerpts supplied
+   * separately" promise outlives the excerpts and the model asks the user for
+   * the document.
+   */
+  transientSystemMessages: ChatMessage[];
   referencedTabs: ReferencedTab[];
   referencedPdfs: ReferencedPDF[];
   referencedTextFiles: ReferencedTextFile[];
@@ -19,13 +34,14 @@ export interface AttachmentProcessingResult {
  */
 export async function processUserContext(
   content: string,
-  pdfs?: Array<{ name: string; content: string; pageCount: number }>,
+  pdfs?: PdfAttachmentPayload[],
   textFiles?: Array<{ name: string; content: string; size: number }>
 ): Promise<AttachmentProcessingResult> {
   let processedContent = content.trim();
   const systemMessages: ChatMessage[] = [];
+  const transientSystemMessages: ChatMessage[] = [];
   let referencedTabs: ReferencedTab[] = [];
-  let referencedPdfs: ReferencedPDF[] = [];
+  const referencedPdfs: ReferencedPDF[] = [];
   let referencedTextFiles: ReferencedTextFile[] = [];
 
   // Process tab references if present
@@ -82,23 +98,47 @@ export async function processUserContext(
   // Process PDF attachments
   if (pdfs && pdfs.length > 0) {
     logger.log('[contextProcessor] Processing PDF attachments:', pdfs.length);
-    
-    // Build system messages for each PDF
-    const pdfSystemMessages = pdfs.map(pdf => ({
-      role: 'system' as const,
-      content: `The user has attached this PDF document:\n\n[PDF Document]\nFilename: ${pdf.name}\nPages: ${pdf.pageCount}\nContent:\n${pdf.content}\n\nPlease use this PDF content to answer the user's questions.`
-    }));
-    
-    systemMessages.push(...pdfSystemMessages);
-    
-    // Store PDF references for display
-    referencedPdfs = pdfs.map(pdf => ({
-      name: pdf.name,
-      pageCount: pdf.pageCount,
-      content: pdf.content
-    }));
-    
-    logger.log('[contextProcessor] Created', pdfSystemMessages.length, 'PDF system messages');
+
+    for (const pdf of pdfs) {
+      if (pdf.docId) {
+        // A retrieved document is never inlined; its text lives in the vector
+        // store and only the matching excerpts are sent, in a separate message.
+        // The notice is per-turn: it describes an index that is rebuilt (or
+        // reused) each turn, not a fact that stays true in history.
+        const index = getIndex(pdf.docId);
+        transientSystemMessages.push({
+          role: 'system',
+          content: index
+            ? `The user has attached this PDF document:\n\n[PDF Document]\nFilename: ${pdf.name}\nPages: ${pdf.pageCount}\nThis document is too large to include in full. It is indexed locally and the relevant excerpts are supplied separately in a [Retrieved Context] message.`
+            : `The user has attached this PDF document:\n\n[PDF Document]\nFilename: ${pdf.name}\nPages: ${pdf.pageCount}\nThis document is too large to include in full and its local index is not ready yet, so you cannot see its contents. Tell the user it is still being indexed.`
+        });
+        referencedPdfs.push({
+          name: pdf.name,
+          pageCount: pdf.pageCount,
+          content: '',
+          indexed: index !== undefined,
+          chunkCount: index?.chunks.length
+        });
+        continue;
+      }
+
+      if (pdf.content.trim().length === 0) {
+        logger.warn('[contextProcessor] Skipping PDF with no content:', pdf.name);
+        continue;
+      }
+
+      systemMessages.push({
+        role: 'system',
+        content: `The user has attached this PDF document:\n\n[PDF Document]\nFilename: ${pdf.name}\nPages: ${pdf.pageCount}\nContent:\n${pdf.content}\n\nPlease use this PDF content to answer the user's questions.`
+      });
+      referencedPdfs.push({
+        name: pdf.name,
+        pageCount: pdf.pageCount,
+        content: pdf.content
+      });
+    }
+
+    logger.log('[contextProcessor] Created', referencedPdfs.length, 'PDF system messages');
   }
 
   // Process text file attachments
@@ -126,6 +166,7 @@ export async function processUserContext(
   return {
     processedContent,
     systemMessages,
+    transientSystemMessages,
     referencedTabs,
     referencedPdfs,
     referencedTextFiles,

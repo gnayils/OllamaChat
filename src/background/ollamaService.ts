@@ -6,6 +6,7 @@
 import { TIMEOUTS, RETRY_CONFIG } from '../constants/timeouts';
 import * as ollamaApi from '../api/ollama/client';
 import { sendStreamMessage } from '../shared/messaging';
+import type { ExtensionStreamResponse } from '../shared/messaging';
 import type { ChatRequest } from '../types';
 import { logger } from '../utils/logger';
 
@@ -226,4 +227,114 @@ export async function handleChatStream(
   }
   
   throw lastError;
+}
+
+/**
+ * Ask the Ollama server to download a model, streaming /api/pull progress to
+ * the page.
+ *
+ * A pull is a long-running job, so it uses the fire-and-forget + long-lived-port
+ * pattern rather than request/response, which would hit the 30s MESSAGE_TIMEOUT.
+ * The download itself is executed server-side by Ollama, so it survives this
+ * service worker being evicted and resumes where it left off.
+ */
+export async function handleModelPull(
+  model: string,
+  hostUrl: string | undefined,
+  requestId: string,
+  signal?: AbortSignal
+): Promise<void> {
+  logger.log('[Ollama Service] handleModelPull starting for', model, 'requestId:', requestId);
+
+  const controller = new AbortController();
+  let timedOut = false;
+  let inactivityTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Liveness guard, not a wall clock limit: a large download on a slow
+  // connection legitimately runs for minutes, but silence means something died.
+  const resetInactivityTimer = (): void => {
+    if (inactivityTimer !== undefined) {
+      clearTimeout(inactivityTimer);
+    }
+    inactivityTimer = setTimeout(() => {
+      logger.error('[Ollama Service] Pull inactive for', TIMEOUTS.PULL_INACTIVITY / 1000, 'seconds, aborting');
+      timedOut = true;
+      controller.abort();
+    }, TIMEOUTS.PULL_INACTIVITY);
+  };
+
+  const propagateAbort = (): void => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort();
+    } else {
+      signal.addEventListener('abort', propagateAbort, { once: true });
+    }
+  }
+
+  // Serialize delivery. chrome.runtime.sendMessage ordering is not guaranteed
+  // under load, and a reordered progress line would make the bar jump backwards.
+  let sendChain: Promise<void> = Promise.resolve();
+  const enqueue = (message: ExtensionStreamResponse): void => {
+    sendChain = sendChain.then(() => sendStreamMessage(message));
+  };
+
+  const keepaliveInterval = setInterval(() => {
+    logger.log('[Ollama Service] Pull keepalive for requestId:', requestId);
+  }, TIMEOUTS.KEEPALIVE_INTERVAL);
+
+  resetInactivityTimer();
+
+  try {
+    await ollamaApi.pullModel(model, hostUrl || '', {
+      signal: controller.signal,
+      onProgress: (progress) => {
+        resetInactivityTimer();
+        enqueue({
+          type: 'OLLAMA_PULL_PROGRESS',
+          requestId,
+          status: progress.status,
+          digest: progress.digest,
+          total: progress.total,
+          completed: progress.completed,
+        });
+      },
+    });
+
+    if (inactivityTimer !== undefined) {
+      clearTimeout(inactivityTimer);
+    }
+    clearInterval(keepaliveInterval);
+
+    enqueue({ type: 'OLLAMA_PULL_COMPLETE', requestId });
+    await sendChain;
+    logger.log('[Ollama Service] Pull complete for', model);
+  } catch (error) {
+    if (inactivityTimer !== undefined) {
+      clearTimeout(inactivityTimer);
+    }
+    clearInterval(keepaliveInterval);
+
+    const isAbort = error instanceof Error && error.name === 'AbortError';
+    if (isAbort && !timedOut) {
+      // User cancelled. Ollama resumes a cancelled pull, so there is nothing to
+      // clean up and no error worth surfacing.
+      logger.log('[Ollama Service] Pull cancelled by user for', model);
+      await sendChain;
+      return;
+    }
+
+    const errorMessage = timedOut
+      ? `No progress from the Ollama server for ${TIMEOUTS.PULL_INACTIVITY / 1000}s while pulling ${model}.`
+      : error instanceof Error
+        ? error.message
+        : String(error);
+
+    logger.error('[Ollama Service] Pull failed for', model, ':', error);
+    await sendChain;
+    enqueue({ type: 'OLLAMA_PULL_ERROR', requestId, error: errorMessage });
+    await sendChain;
+  } finally {
+    signal?.removeEventListener('abort', propagateAbort);
+  }
 }

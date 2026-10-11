@@ -8,4 +8,9 @@ export {
   getModelCapabilities,
   streamChat,
   parseStreamChunks,
+  embedBatch,
+  embedOne,
+  pullModel,
 } from './client';
+
+export type { PullOptions } from './client';

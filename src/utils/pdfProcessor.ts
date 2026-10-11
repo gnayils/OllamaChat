@@ -5,77 +5,100 @@
 
 import { pdfjsLib } from './pdfConfig';
 import { logger } from './logger';
+import { STUFFING_CHAR_LIMIT } from '../constants/rag';
+import type { PdfPage, PdfPageExtractResult } from '../types';
 
-export interface PdfExtractResult {
-  fileName: string;
-  pageCount: number;
-  content: string;
-  error?: string;
+/**
+ * pdfjs text items. Declared locally rather than importing pdfjs types because
+ * the item union also includes marked-content entries that carry no text.
+ */
+interface PdfTextItemLike {
+  str?: string;
+  hasEOL?: boolean;
+}
+
+function describeExtractionError(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.message.includes('password')) {
+      return 'This PDF is password-protected and cannot be processed';
+    }
+    if (error.message.includes('Invalid PDF')) {
+      return 'Invalid or corrupted PDF file';
+    }
+    return `PDF extraction error: ${error.message}`;
+  }
+  return 'Failed to extract text from PDF';
 }
 
 /**
- * Extract text content from a PDF file
- * @param file - The PDF file to extract text from
- * @returns Promise resolving to extracted content and metadata
+ * Extract a PDF page by page, keeping the full text of every page.
+ *
+ * Deliberately NOT truncated: the STUFFING_CHAR_LIMIT ceiling applied when
+ * flattening for the prompt would silently drop most of a large document, which
+ * is the failure RAG exists to fix. Page numbers are carried per page so chunks
+ * can cite them exactly.
  */
-export async function extractPdfText(file: File): Promise<PdfExtractResult> {
+export async function extractPdfPages(file: File): Promise<PdfPageExtractResult> {
   try {
-    // Convert file to ArrayBuffer
     const arrayBuffer = await file.arrayBuffer();
-    
-    // Load the PDF document
-    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-    const pdf = await loadingTask.promise;
-    
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
     const pageCount = pdf.numPages;
-    let fullText = '';
-    
-    // Extract text from each page
+    const pages: PdfPage[] = [];
+    let totalChars = 0;
+    let emptyPageCount = 0;
+
     for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
       const page = await pdf.getPage(pageNum);
       const textContent = await page.getTextContent();
-      
-      // Extract text items and join them
-      const pageText = textContent.items
-        .map((item: any) => item.str)
-        .join(' ');
-      
-      // Add page marker and content
-      fullText += `\n\n--- Page ${pageNum} ---\n${pageText}`;
-    }
-    
-    // Clean and format the extracted text
-    const cleanedText = cleanAndFormatText(fullText);
-    
-    // Limit to prevent token overflow (same as tab content limit)
-    const limitedText = cleanedText.substring(0, 100000);
-    
-    return {
-      fileName: file.name,
-      pageCount,
-      content: limitedText.trim(),
-    };
-  } catch (error) {
-    logger.error('[PDF Processor] Error extracting text:', error);
-    
-    let errorMessage = 'Failed to extract text from PDF';
-    if (error instanceof Error) {
-      if (error.message.includes('password')) {
-        errorMessage = 'This PDF is password-protected and cannot be processed';
-      } else if (error.message.includes('Invalid PDF')) {
-        errorMessage = 'Invalid or corrupted PDF file';
-      } else {
-        errorMessage = `PDF extraction error: ${error.message}`;
+
+      // hasEOL preserves line structure. Joining items with ' ' flattens a page
+      // into one run-on line, which leaves the chunker no boundaries to split on.
+      const text = textContent.items
+        .map((item) => {
+          const textItem = item as PdfTextItemLike;
+          const str = textItem.str ?? '';
+          return textItem.hasEOL ? `${str}\n` : `${str} `;
+        })
+        .join('')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+      if (text.length === 0) {
+        emptyPageCount++;
+        continue;
       }
+
+      totalChars += text.length;
+      pages.push({ page: pageNum, text });
     }
-    
+
+    return { fileName: file.name, pageCount, pages, totalChars, emptyPageCount };
+  } catch (error) {
+    logger.error('[PDF Processor] Error extracting pages:', error);
+
     return {
       fileName: file.name,
       pageCount: 0,
-      content: '',
-      error: errorMessage,
+      pages: [],
+      totalChars: 0,
+      emptyPageCount: 0,
+      error: describeExtractionError(error),
     };
   }
+}
+
+/**
+ * Flatten extracted pages into one string for full-context stuffing.
+ * Applies the historical 100k ceiling so small documents behave exactly as before.
+ */
+export function formatPagesForContext(pages: PdfPage[]): string {
+  const fullText = pages
+    .map((page) => `\n\n--- Page ${page.page} ---\n${page.text}`)
+    .join('');
+
+  return cleanAndFormatText(fullText).substring(0, STUFFING_CHAR_LIMIT).trim();
 }
 
 /**

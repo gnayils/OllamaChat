@@ -1,16 +1,25 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, PdfAttachmentPayload, RetrievedChunkRef } from '../types';
 import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
 import { webSearchToolDefinition } from '../services/webSearch';
 import { processUserContext } from '../services/contextProcessor';
+import { contextBudgetChars, formatRetrievedContext, retrieveContext } from '../services/rag/retrieve';
 import { logger } from '../utils/logger';
+
+export interface UseChatOptions {
+  hostUrl?: string;
+  /** Embedding model for local RAG. Retrieval is skipped when undefined. */
+  embedModel?: string;
+  /** Context window of the selected chat model, used to size injected excerpts. */
+  contextLength?: number;
+}
 
 interface UseChatReturn {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => Promise<void>;
+  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => Promise<void>;
   clearMessages: () => void;
   stopGeneration: () => void;
 }
@@ -176,14 +185,15 @@ async function executeChatRounds(
 }
 
 
-export function useChat(hostUrl?: string): UseChatReturn {
+export function useChat(options: UseChatOptions = {}): UseChatReturn {
+  const { hostUrl, embedModel, contextLength } = options;
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isCancelledRef = useRef<boolean>(false);
 
-  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => {
+  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => {
     isCancelledRef.current = false;
 
     // Allow sending if there's content OR if there are attachments (images, PDFs, text files)
@@ -203,6 +213,72 @@ export function useChat(hostUrl?: string): UseChatReturn {
     const referencedPdfs = contextResult.referencedPdfs;
     const referencedTextFiles = contextResult.referencedTextFiles;
 
+    // Hoisted above retrieval so Stop also cancels an in-flight retrieval.
+    const docIds = (pdfs ?? []).map(pdf => pdf.docId).filter((docId): docId is string => !!docId);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    // Context that is specific to this turn is never written to message state:
+    // turn one's excerpts (and indexed-document notice) would otherwise still be
+    // in the prompt when turn two asks about a different part of the document.
+    const ephemeralSystemMessages: Message[] = [];
+
+    contextResult.transientSystemMessages.forEach((ctxMsg, idx) => {
+      ephemeralSystemMessages.push({
+        id: `ctx-doc-${Date.now()}-${idx}`,
+        role: 'system',
+        content: ctxMsg.content,
+        timestamp: new Date(),
+      });
+    });
+
+    let retrievedContext: RetrievedChunkRef[] | undefined;
+    let retrievalError: string | undefined;
+
+    if (docIds.length > 0 && embedModel) {
+      // With no question this turn, fall back to the previous user turn; if there
+      // is none either, retrieveContext returns a head/tail document overview.
+      const lastUserContent = [...messages].reverse().find(msg => msg.role === 'user')?.content ?? '';
+      const effectiveQuery = processedContent.trim().length > 0 ? processedContent : lastUserContent;
+
+      const outcome = await retrieveContext({
+        docIds,
+        query: effectiveQuery,
+        embedModel,
+        hostUrl,
+        signal: controller.signal,
+      });
+
+      if (outcome.ok) {
+        const formatted = formatRetrievedContext(outcome.chunks, contextBudgetChars(contextLength), {
+          bestScore: outcome.bestScore,
+          mode: outcome.mode,
+        });
+        retrievedContext = formatted.refs.length > 0 ? formatted.refs : undefined;
+        ephemeralSystemMessages.push({
+          id: `ctx-rag-${Date.now()}`,
+          role: 'system',
+          content: formatted.text,
+          timestamp: new Date(),
+        });
+        logger.log(
+          '[useChat] Injected',
+          formatted.refs.length,
+          `excerpt(s) (${outcome.mode}),`,
+          formatted.usedChars,
+          'chars'
+        );
+      } else {
+        retrievalError = outcome.message;
+        logger.warn('[useChat] Retrieval unavailable:', outcome.message);
+      }
+    }
+
+    if (isCancelledRef.current || controller.signal.aborted) {
+      abortControllerRef.current = null;
+      return;
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
@@ -212,6 +288,8 @@ export function useChat(hostUrl?: string): UseChatReturn {
       referencedTabs: referencedTabs.length > 0 ? referencedTabs : undefined,
       referencedPdfs: referencedPdfs.length > 0 ? referencedPdfs : undefined,
       referencedTextFiles: referencedTextFiles.length > 0 ? referencedTextFiles : undefined,
+      retrievedContext,
+      retrievalError,
     };
 
     // Create system messages for attachments to persist in conversation history
@@ -267,9 +345,11 @@ export function useChat(hostUrl?: string): UseChatReturn {
 
     const tools: Tool[] | undefined = enableWebSearch ? [webSearchToolDefinition] : undefined;
 
-    // Build conversation history from persisted messages (now includes system messages)
+    // Build conversation history from persisted messages plus this turn's
+    // documented notice and retrieved excerpts, which live only in the request.
     const conversationHistory: ChatMessage[] = messages
       .concat(...attachmentSystemMessages)
+      .concat(...ephemeralSystemMessages)
       .concat(userMessage)
       .map((msg) => ({
         role: msg.role,
@@ -281,8 +361,6 @@ export function useChat(hostUrl?: string): UseChatReturn {
     logger.log('[useChat] Conversation history includes', attachmentSystemMessages.length, 'attachment context messages');
 
     try {
-      abortControllerRef.current = new AbortController();
-
       const result = await executeChatRounds(
         {
           model,
@@ -291,7 +369,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
           tools,
           hostUrl,
           assistantMessageId,
-          signal: abortControllerRef.current.signal,
+          signal: controller.signal,
           isCancelled: () => isCancelledRef.current,
         },
         (content, thinkingBlocks, toolProgressBlocks) => {
@@ -345,7 +423,7 @@ export function useChat(hostUrl?: string): UseChatReturn {
       setIsLoading(false);
       abortControllerRef.current = null;
     }
-  }, [messages, hostUrl]);
+  }, [messages, hostUrl, embedModel, contextLength]);
 
   const clearMessages = useCallback(() => {
     isCancelledRef.current = true;

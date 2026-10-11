@@ -3,9 +3,15 @@ import { createPortal } from 'react-dom';
 import { sendExtensionMessage } from '../shared/messaging';
 import type { TabInfo } from '../shared/messaging';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
-import { extractPdfText, isValidPdf } from '../utils/pdfProcessor';
+import { extractPdfPages, formatPagesForContext, isValidPdf } from '../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile, formatFileSize } from '../utils/textFileProcessor';
+import { makeDocId } from '../utils/rag/chunker';
+import { useRagIndex } from '../hooks/useRagIndex';
+import { EMBED_MODEL, RAG_THRESHOLD_CHARS } from '../constants/rag';
+import EmbedModelInstallDialog from './EmbedModelInstallDialog';
+import RagIndexChip from './RagIndexChip';
 import { logger } from '../utils/logger';
+import type { EmbedModelInstallState, PdfAttachmentPayload, PdfPage } from '../types';
 
 // Unified attachment type to track all context items chronologically
 type AttachmentType = 'tab' | 'image' | 'pdf' | 'textFile';
@@ -35,6 +41,8 @@ interface PdfAttachment extends BaseAttachment {
   error?: string;
   content?: string;
   pageCount?: number;
+  /** Set when the document is large enough to be indexed instead of stuffed. */
+  docId?: string;
 }
 
 interface TextFileAttachment extends BaseAttachment {
@@ -49,13 +57,35 @@ interface TextFileAttachment extends BaseAttachment {
 
 type Attachment = TabAttachment | ImageAttachment | PdfAttachment | TextFileAttachment;
 
+/**
+ * A large document held back until the embedding model exists. It is not shown
+ * as a chip while the user is deciding, so declining leaves nothing behind.
+ */
+interface PendingRagDoc {
+  file: File;
+  pages: PdfPage[];
+  totalChars: number;
+  pageCount: number;
+}
+
+/** Local-RAG plumbing owned by App and consumed by the composer. */
+export interface RagComposerProps {
+  hostUrl?: string;
+  embedModel?: string;
+  install: EmbedModelInstallState;
+  onStartInstall: () => void;
+  onCancelInstall: () => void;
+  onDismissInstallError: () => void;
+}
+
 interface RichTextInputAreaProps {
-  onSendMessage: (message: string, images?: string[], pdfs?: Array<{ name: string; content: string; pageCount: number }>, textFiles?: Array<{ name: string; content: string; size: number }>) => void;
+  onSendMessage: (message: string, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => void;
   onStopMessage: () => void;
   isLoading: boolean;
   supportsImages: boolean;
   hasModel: boolean;
   isConnected: boolean;
+  rag: RagComposerProps;
 }
 
 const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({ 
@@ -64,13 +94,18 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   isLoading, 
   supportsImages, 
   hasModel,
-  isConnected
+  isConnected,
+  rag
 }) => {
   const [inputValue, setInputValue] = useState('');
   // Keep individual state arrays for backward compatibility with existing logic
   const [attachedImages, setAttachedImages] = useState<Array<{ name: string; base64: string }>>([]);
-  const [attachedPdfs, setAttachedPdfs] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; pageCount?: number }>>([]);
+  const [attachedPdfs, setAttachedPdfs] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; pageCount?: number; docId?: string }>>([]);
   const [attachedTextFiles, setAttachedTextFiles] = useState<Array<{ name: string; file: File; extracting: boolean; error?: string; content?: string; size?: number }>>([]);
+  const [pendingRagDocs, setPendingRagDocs] = useState<PendingRagDoc[]>([]);
+  const [installDialogOpen, setInstallDialogOpen] = useState(false);
+
+  const { statuses: ragStatuses, startIndex, cancelIndex } = useRagIndex(rag.embedModel, rag.hostUrl);
   
   // Tab reference state
   const [selectedTabs, setSelectedTabs] = useState<TabInfo[]>([]);
@@ -134,6 +169,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     }
   }, [supportsImages, attachedImages.length]);
 
+  // Remove a PDF from both the per-type list and the unified attachment list.
+  const dropPdf = (file: File) => {
+    setAttachedPdfs(prev => prev.filter(pdf => pdf.file !== file));
+    setAttachments(prev => prev.filter(att => !(att.type === 'pdf' && att.file === file)));
+  };
+
   // Handle unified file selection
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -174,8 +215,8 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
         }]);
 
         try {
-          const result = await extractPdfText(file);
-          
+          const result = await extractPdfPages(file);
+
           if (result.error) {
             setAttachedPdfs(prev => prev.map(pdf => 
               pdf.file === file ? { ...pdf, extracting: false, error: result.error } : pdf
@@ -184,24 +225,62 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
               att.type === 'pdf' && att.file === file ? { ...att, extracting: false, error: result.error } : att
             ));
           } else {
-            setAttachedPdfs(prev => prev.map(pdf => 
-              pdf.file === file ? { 
-                ...pdf, 
-                extracting: false, 
-                error: undefined,
-                content: result.content,
-                pageCount: result.pageCount
-              } : pdf
-            ));
-            setAttachments(prev => prev.map(att => 
-              att.type === 'pdf' && att.file === file ? { 
-                ...att, 
-                extracting: false, 
-                error: undefined,
-                content: result.content,
-                pageCount: result.pageCount
-              } : att
-            ));
+            // Small documents go into the prompt whole, which is strictly more
+            // accurate than top-k retrieval. Large ones are searched instead:
+            // stuffing them either truncates or pushes the question out of the
+            // model's context window.
+            const useRag = result.totalChars > RAG_THRESHOLD_CHARS;
+            const content = useRag ? '' : formatPagesForContext(result.pages);
+
+            if (useRag && !rag.embedModel) {
+              // No model yet: hold the document back and ask for the download.
+              // Nothing is attached, so declining leaves the composer untouched.
+              dropPdf(file);
+              setPendingRagDocs(prev => [...prev, {
+                file,
+                pages: result.pages,
+                totalChars: result.totalChars,
+                pageCount: result.pageCount,
+              }]);
+              setInstallDialogOpen(true);
+            } else {
+              const docId = useRag ? makeDocId(file) : undefined;
+
+              setAttachedPdfs(prev => prev.map(pdf => 
+                pdf.file === file ? { 
+                  ...pdf, 
+                  extracting: false, 
+                  error: undefined,
+                  content,
+                  pageCount: result.pageCount,
+                  docId,
+                } : pdf
+              ));
+              setAttachments(prev => prev.map(att => 
+                att.type === 'pdf' && att.file === file ? { 
+                  ...att, 
+                  extracting: false, 
+                  error: undefined,
+                  content,
+                  pageCount: result.pageCount,
+                  docId
+                } : att
+              ));
+
+              if (docId) {
+                startIndex({
+                  docId,
+                  file,
+                  pages: result.pages,
+                  totalChars: result.totalChars,
+                  pageCount: result.pageCount,
+                  embedModel: EMBED_MODEL,
+                });
+                if (result.emptyPageCount > 0) {
+                  logger.warn('[RichTextInputArea]', file.name, 'had', result.emptyPageCount, 'pages with no text layer');
+                }
+              }
+            }
           }
         } catch (error) {
           logger.error('[RichTextInputArea] PDF extraction failed:', error);
@@ -474,6 +553,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
 
   const removePdf = (index: number) => {
     const pdfToRemove = attachedPdfs[index];
+    // The same file can be attached twice and shares one index; only drop it
+    // when no other chip still needs it.
+    const stillAttached = attachedPdfs.some((pdf, i) => i !== index && pdf.docId === pdfToRemove.docId);
+    if (pdfToRemove.docId && !stillAttached) {
+      cancelIndex(pdfToRemove.docId);
+    }
     setAttachedPdfs(prev => prev.filter((_, i) => i !== index));
     // Remove from unified attachments
     setAttachments(prev => prev.filter(att => !(att.type === 'pdf' && att.file === pdfToRemove.file)));
@@ -493,13 +578,16 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     if ((trimmedValue || attachedImages.length > 0 || selectedTabs.length > 0 || attachedPdfs.length > 0 || attachedTextFiles.length > 0) && !isLoading && hasModel) {
       const images = attachedImages.map(img => img.base64);
       
-      // Prepare PDF data (only include successfully extracted PDFs)
-      const pdfs = attachedPdfs
+      // Prepare PDF data (only include successfully extracted PDFs).
+      // Indexed documents travel with an empty `content` and a `docId`; the text
+      // lives in the vector store and is retrieved per question.
+      const pdfs: PdfAttachmentPayload[] = attachedPdfs
         .filter(pdf => !pdf.extracting && !pdf.error && pdf.content !== undefined && pdf.pageCount !== undefined)
         .map(pdf => ({
           name: pdf.name,
           content: pdf.content!,
-          pageCount: pdf.pageCount!
+          pageCount: pdf.pageCount!,
+          docId: pdf.docId
         }));
       
       // Prepare text file data (only include successfully extracted files)
@@ -520,12 +608,19 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       }
       
       onSendMessage(finalContent, images, pdfs, textFiles);
+
+      // Indexed documents stay attached: their text never enters the
+      // conversation, so the index and its docId must survive for follow-up
+      // questions. Everything else is one-shot and cleared.
+      const retainedPdfs = attachedPdfs.filter(pdf => pdf.docId);
+      const retainedFiles = new Set(retainedPdfs.map(pdf => pdf.file));
+
       setInputValue('');
       setAttachedImages([]);
       setSelectedTabs([]);
-      setAttachedPdfs([]);
       setAttachedTextFiles([]);
-      setAttachments([]);
+      setAttachedPdfs(retainedPdfs);
+      setAttachments(prev => prev.filter(att => att.type === 'pdf' && retainedFiles.has(att.file)));
     }
   };
 
@@ -582,6 +677,70 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     setAttachments(prev => prev.filter(att => !(att.type === 'tab' && att.tab.id === tabId)));
   };
 
+  // The download finished: attach the deferred documents and start indexing.
+  useEffect(() => {
+    if (rag.install.status !== 'installed' || pendingRagDocs.length === 0) return;
+
+    for (const doc of pendingRagDocs) {
+      const docId = makeDocId(doc.file);
+      const attachmentId = `pdf-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+      setAttachedPdfs(prev => [...prev, {
+        name: doc.file.name,
+        file: doc.file,
+        extracting: false,
+        content: '',
+        pageCount: doc.pageCount,
+        docId,
+      }]);
+      setAttachments(prev => [...prev, {
+        id: attachmentId,
+        type: 'pdf',
+        name: doc.file.name,
+        file: doc.file,
+        extracting: false,
+        pageCount: doc.pageCount,
+        docId,
+        timestamp: Date.now(),
+      }]);
+      startIndex({
+        docId,
+        file: doc.file,
+        pages: doc.pages,
+        totalChars: doc.totalChars,
+        pageCount: doc.pageCount,
+        embedModel: EMBED_MODEL,
+      });
+    }
+
+    setPendingRagDocs([]);
+    setInstallDialogOpen(false);
+  }, [rag.install.status, pendingRagDocs, startIndex]);
+
+  // The download failed: its message is surfaced in the App warning banner, so
+  // the dialog closes and the deferred documents are discarded — the user
+  // re-attaches the PDF to try again.
+  useEffect(() => {
+    if (rag.install.status !== 'error') return;
+    setPendingRagDocs([]);
+    setInstallDialogOpen(false);
+  }, [rag.install.status]);
+
+  const handleConfirmInstall = () => {
+    rag.onStartInstall();
+  };
+
+  const handleDeclineInstall = () => {
+    setPendingRagDocs([]);
+    setInstallDialogOpen(false);
+  };
+
+  const handleAbortInstall = () => {
+    rag.onCancelInstall();
+    setPendingRagDocs([]);
+    setInstallDialogOpen(false);
+  };
+
   return (
     <div className="w-full glass border-t border-border-primary px-4 py-4">
       <div className="max-w-4xl mx-auto">
@@ -595,52 +754,18 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 .map((attachment) => {
                   if (attachment.type === 'pdf') {
                     return (
-                      <span
+                      <RagIndexChip
                         key={attachment.id}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-md
-                                   text-[13px] font-medium select-none cursor-default whitespace-nowrap relative group
-                                   ${attachment.extracting ? 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400' :
-                                     attachment.error ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300' :
-                                     'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300'}`}
-                        title={attachment.error || attachment.name}
-                      >
-                        <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                        </svg>
-                        <span className="truncate max-w-[150px]">
-                          {attachment.name}
-                          {attachment.pageCount && !attachment.extracting && !attachment.error && (
-                            <span className="text-xs opacity-75 ml-1">({attachment.pageCount}p)</span>
-                          )}
-                        </span>
-                        {attachment.extracting && (
-                          <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                          </svg>
-                        )}
-                        {attachment.error && (
-                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
-                        )}
-                        
-                        {/* Remove button */}
-                        <button
-                          onClick={() => {
-                            const index = attachedPdfs.findIndex(pdf => pdf.file === attachment.file);
-                            if (index !== -1) removePdf(index);
-                          }}
-                          className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full 
-                                     flex items-center justify-center opacity-0 group-hover:opacity-100 
-                                     transition-opacity hover:bg-red-600"
-                          title="Remove PDF"
-                        >
-                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
-                      </span>
+                        name={attachment.name}
+                        pageCount={attachment.pageCount}
+                        extracting={attachment.extracting}
+                        error={attachment.error}
+                        indexState={attachment.docId ? ragStatuses[attachment.docId] : undefined}
+                        onRemove={() => {
+                          const index = attachedPdfs.findIndex(pdf => pdf.file === attachment.file);
+                          if (index !== -1) removePdf(index);
+                        }}
+                      />
                     );
                   } else if (attachment.type === 'textFile') {
                     return (
@@ -751,6 +876,15 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             </div>
           )}
           
+          {installDialogOpen && pendingRagDocs.length > 0 && (
+            <EmbedModelInstallDialog
+              documentCount={pendingRagDocs.length}
+              install={rag.install}
+              onConfirm={handleConfirmInstall}
+              onCancel={rag.install.status === 'installing' ? handleAbortInstall : handleDeclineInstall}
+            />
+          )}
+
           <div className="flex items-end gap-2">
             {/* Unified attachment button */}
             <button

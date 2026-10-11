@@ -99,7 +99,68 @@ export interface ModelCapabilities {
   supportsImages: boolean;
   supportsTools: boolean;
   supportsThinking: boolean;
+  supportsEmbedding: boolean;
   template?: string;
   capabilities?: string[];
   contextLength?: number;
+}
+
+/**
+ * POST /api/embed — the batched embedding endpoint.
+ * `input` accepts a single string or an array; array is what makes a 700-chunk
+ * document 44 requests instead of 700.
+ */
+export interface EmbedRequest {
+  model: string;
+  input: string | string[];
+  truncate?: boolean;
+  keep_alive?: string;
+  options?: Record<string, unknown>;
+}
+
+export interface EmbedResponse {
+  model: string;
+  embeddings: number[][];
+  total_duration?: number;
+  load_duration?: number;
+  prompt_eval_count?: number;
+}
+
+/**
+ * POST /api/embeddings — deprecated single-text endpoint, kept only as a
+ * fallback when /api/embed returns 404 on an older server.
+ */
+export interface LegacyEmbedRequest {
+  model: string;
+  prompt: string;
+  options?: Record<string, unknown>;
+  keep_alive?: string;
+}
+
+export interface LegacyEmbedResponse {
+  embedding: number[];
+}
+
+/**
+ * POST /api/pull. Both `model` and `name` are sent: current servers read
+ * `model`, older builds read `name`.
+ */
+export interface PullRequest {
+  model: string;
+  name: string;
+  stream?: boolean;
+  insecure?: boolean;
+}
+
+/**
+ * One NDJSON line of a pull stream. The download lines carry byte progress;
+ * the remaining lines carry only a human-readable `status`. An `error` field
+ * instead of `status` is a failure and ends the stream.
+ */
+export interface PullProgress {
+  status?: string;
+  digest?: string;
+  total?: number;
+  completed?: number;
+  error?: string;
 }

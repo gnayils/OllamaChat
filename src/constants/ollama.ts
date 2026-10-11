@@ -8,4 +8,7 @@ export const OLLAMA_ENDPOINTS = {
   MODELS: '/api/tags',
   CHAT: '/api/chat',
   SHOW_MODEL: '/api/show',
+  EMBED: '/api/embed',
+  EMBED_LEGACY: '/api/embeddings',
+  PULL: '/api/pull',
 } as const;

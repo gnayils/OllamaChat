@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
 import { normalizeHostUrl } from '../api/utils';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
@@ -16,6 +16,8 @@ interface UseHostConnectionReturn {
   models: ModelInfo[];
   hostHistory: string[];
   connect: () => Promise<void>;
+  /** Re-reads /api/tags without re-running the permission and connection checks. */
+  refreshModels: () => Promise<void>;
   clearConnectionError: () => void;
 }
 
@@ -109,6 +111,15 @@ export function useHostConnection(): UseHostConnectionReturn {
     setConnectionError(null);
   };
 
+  const refreshModels = useCallback(async () => {
+    if (!isConnected) return;
+    try {
+      setModels(await fetchModels(fullHostUrl));
+    } catch (err) {
+      logger.error('[useHostConnection] Failed to refresh models:', err);
+    }
+  }, [isConnected, fullHostUrl]);
+
   return {
     hostUrl,
     fullHostUrl,
@@ -119,6 +130,7 @@ export function useHostConnection(): UseHostConnectionReturn {
     models,
     hostHistory,
     connect,
+    refreshModels,
     clearConnectionError,
   };
 }

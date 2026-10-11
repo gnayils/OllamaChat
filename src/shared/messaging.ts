@@ -40,6 +40,24 @@ export interface OllamaChatStreamRequest {
   requestId: string;
 }
 
+export interface OllamaEmbedRequest {
+  type: 'OLLAMA_EMBED';
+  model: string;
+  input: string | string[];
+  hostUrl?: string;
+}
+
+/**
+ * Fire-and-forget like OLLAMA_CHAT_STREAM: a pull runs for minutes and cannot
+ * go through the 30s MESSAGE_TIMEOUT below.
+ */
+export interface OllamaPullRequest {
+  type: 'OLLAMA_PULL';
+  model: string;
+  hostUrl?: string;
+  requestId: string;
+}
+
 export interface TabQueryRequest {
   type: 'TAB_QUERY';
   filter?: string;
@@ -62,6 +80,8 @@ export type ExtensionRequest =
   | OllamaCheckConnectionRequest
   | OllamaGetCapabilitiesRequest
   | OllamaChatStreamRequest
+  | OllamaEmbedRequest
+  | OllamaPullRequest
   | TabQueryRequest
   | TabContentRequest;
 
@@ -86,10 +106,37 @@ export interface OllamaStreamError {
   error: string;
 }
 
+/**
+ * One line of /api/pull progress. Byte fields are present only on the download
+ * lines; the rest carry a human-readable status.
+ */
+export interface OllamaPullProgressMessage {
+  type: 'OLLAMA_PULL_PROGRESS';
+  requestId: string;
+  status?: string;
+  digest?: string;
+  total?: number;
+  completed?: number;
+}
+
+export interface OllamaPullComplete {
+  type: 'OLLAMA_PULL_COMPLETE';
+  requestId: string;
+}
+
+export interface OllamaPullError {
+  type: 'OLLAMA_PULL_ERROR';
+  requestId: string;
+  error: string;
+}
+
 export type ExtensionStreamResponse =
   | OllamaStreamChunk
   | OllamaStreamComplete
-  | OllamaStreamError;
+  | OllamaStreamError
+  | OllamaPullProgressMessage
+  | OllamaPullComplete
+  | OllamaPullError;
 
 // ============================================================================
 // Response Payloads
@@ -116,6 +163,21 @@ export interface WebSearchResponse {
 }
 
 export interface ChatStreamAckResponse {
+  started?: boolean;
+  error?: string;
+}
+
+/**
+ * Vectors travel as number[][] rather than Float32Array because typed-array
+ * serialization across chrome.runtime messaging is not guaranteed. The page
+ * side converts once at ingest.
+ */
+export interface EmbedPayloadResponse {
+  embeddings?: number[][];
+  error?: string;
+}
+
+export interface PullAckResponse {
   started?: boolean;
   error?: string;
 }

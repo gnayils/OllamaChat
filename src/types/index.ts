@@ -15,6 +15,12 @@ export type {
   Tool,
   ToolCall,
   ModelCapabilities,
+  EmbedRequest,
+  EmbedResponse,
+  LegacyEmbedRequest,
+  LegacyEmbedResponse,
+  PullRequest,
+  PullProgress,
 } from './api';
 
 // Message Types
@@ -34,5 +40,28 @@ export type {
   ToolResult,
   SearchEngine,
 } from './search';
+
+// RAG Types
+export type {
+  PdfPage,
+  PdfPageExtractResult,
+  ChunkOptions,
+  TextChunk,
+  IndexedChunk,
+  VectorIndex,
+  RetrievalResult,
+  RetrievalOutcome,
+  RetrievalMode,
+  RagFailureReason,
+  IngestPhase,
+  IngestProgress,
+  IngestOutcome,
+  RagIndexStatus,
+  RagAttachmentState,
+  PdfAttachmentPayload,
+  RetrievedChunkRef,
+  EmbedModelInstallStatus,
+  EmbedModelInstallState,
+} from './rag';
 
 

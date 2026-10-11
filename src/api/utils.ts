@@ -9,11 +9,14 @@ import { DEFAULT_OLLAMA_BASE_URL } from '../constants/ollama';
  */
 export class ApiError extends Error {
   public statusCode: number;
-  
-  constructor(message: string, statusCode: number) {
+  /** Raw response body, when available. Ollama puts its real reason here. */
+  public bodyText?: string;
+
+  constructor(message: string, statusCode: number, bodyText?: string) {
     super(message);
     this.name = 'ApiError';
     this.statusCode = statusCode;
+    this.bodyText = bodyText;
   }
 }
 

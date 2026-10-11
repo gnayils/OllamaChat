@@ -8,6 +8,10 @@ export const TIMEOUTS = {
   CHAT_REQUEST: 300000, // 5 minutes for chat (allows model loading time for large models)
   KEEPALIVE_INTERVAL: 15000, // 15 seconds keepalive ping
   RETRY_DELAY: 100, // 100ms delay before retry
+  // Both embed timeouts must stay under the 30s MESSAGE_TIMEOUT in shared/messaging.ts
+  EMBED_BATCH: 25000, // a batch of chunks to embed
+  EMBED_QUERY: 15000, // a single query to embed at retrieval time
+  PULL_INACTIVITY: 300000, // liveness guard, not a wall clock limit: a large download may run for minutes
 } as const;
 
 export const RETRY_CONFIG = {

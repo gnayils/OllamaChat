@@ -7,7 +7,7 @@ import * as ollamaApi from '../api/ollama/client';
 import { searchDuckDuckGo } from '../api/search/duckduckgo';
 import { searchBing } from '../api/search/bing';
 import { SEARCH_CONFIG } from '../constants/search';
-import { handleChatStream } from './ollamaService';
+import { handleChatStream, handleModelPull } from './ollamaService';
 import type { ExtensionRequest, MessageHandler } from '../shared/messaging';
 import type { SearchEngine } from '../types/search';
 import { logger } from '../utils/logger';
@@ -80,6 +80,40 @@ messageHandlers.set('OLLAMA_CHAT_STREAM', async (request, sender) => {
     const { sendStreamMessage } = await import('../shared/messaging');
     await sendStreamMessage({
       type: 'OLLAMA_STREAM_ERROR',
+      requestId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
+
+  return { started: true };
+});
+
+messageHandlers.set('OLLAMA_EMBED', async (request) => {
+  const { model, input, hostUrl } = request as Extract<ExtensionRequest, { type: 'OLLAMA_EMBED' }>;
+  const embeddings = await ollamaApi.embedBatch(
+    Array.isArray(input) ? input : [input],
+    model,
+    hostUrl || ''
+  );
+  return { embeddings };
+});
+
+messageHandlers.set('OLLAMA_PULL', async (request) => {
+  const { model, hostUrl, requestId } = request as Extract<ExtensionRequest, { type: 'OLLAMA_PULL' }>;
+
+  logger.log('[Message Router] OLLAMA_PULL received, model:', model, 'requestId:', requestId);
+
+  const controller = new AbortController();
+  streamControllers.set(requestId, controller);
+
+  // Fire-and-forget: a pull runs for minutes, far past the 30s message timeout.
+  // Port disconnect aborts the controller, and Ollama resumes the download.
+  handleModelPull(model, hostUrl, requestId, controller.signal).catch(async (error) => {
+    logger.error('[Message Router] Ollama pull error:', error);
+    streamControllers.delete(requestId);
+    const { sendStreamMessage } = await import('../shared/messaging');
+    await sendStreamMessage({
+      type: 'OLLAMA_PULL_ERROR',
       requestId,
       error: error instanceof Error ? error.message : String(error),
     });
