@@ -13,8 +13,23 @@
  * ~10-20ms, well under the cost of the query embedding request that precedes it.
  */
 
-import { RAG_MIN_SCORE, RAG_RELATIVE_WINDOW, RAG_TOP_K } from '../../constants/rag';
-import type { IndexedChunk, RetrievalResult, VectorIndex } from '../../types/rag';
+import {
+  RAG_CHILD_CANDIDATES,
+  RAG_MIN_SCORE,
+  RAG_RELATIVE_WINDOW,
+  RAG_SCHEMA_VERSION,
+  RAG_TOP_K,
+} from '../../constants/rag';
+import { pageMarker } from './chunker';
+import type {
+  DocumentCapability,
+  GlyphLossReport,
+  IndexedChunk,
+  ParentBlock,
+  RetrievalResult,
+  ScriptCensus,
+  VectorIndex,
+} from '../../types/rag';
 
 const indexes = new Map<string, VectorIndex>();
 
@@ -47,10 +62,29 @@ export interface IndexMeta {
   pageCount: number;
   embedModel: string;
   dimension: number;
+  census: ScriptCensus;
+  glyphLoss: GlyphLossReport;
+  capability?: DocumentCapability;
+  /** Reading units children expand into. Stored, never searched. */
+  parents: ParentBlock[];
 }
 
 export function createIndex(meta: IndexMeta, chunks: IndexedChunk[]): VectorIndex {
-  return { ...meta, chunks, createdAt: Date.now() };
+  return { ...meta, chunks, createdAt: Date.now(), schemaVersion: RAG_SCHEMA_VERSION };
+}
+
+/**
+ * Record a document that could not be indexed.
+ *
+ * Kept in the store with no chunks so retrieval can still identify it and say
+ * why, instead of reporting it as a document that was never attached.
+ */
+export function registerBlockedIndex(
+  meta: Omit<IndexMeta, 'dimension' | 'parents'> & { dimension?: number; parents?: ParentBlock[] }
+): VectorIndex {
+  const index = createIndex({ ...meta, dimension: meta.dimension ?? 0, parents: meta.parents ?? [] }, []);
+  putIndex(index);
+  return index;
 }
 
 export function putIndex(index: VectorIndex): void {
@@ -95,7 +129,7 @@ export type IndexCompatibility =
   | { ok: true }
   | {
       ok: false;
-      reason: 'model-changed' | 'dimension-mismatch';
+      reason: 'schema-mismatch' | 'model-changed' | 'dimension-mismatch';
       message: string;
       indexModel?: string;
     };
@@ -107,7 +141,19 @@ export function checkCompatibility(
 ): IndexCompatibility {
   for (const docId of docIds) {
     const index = indexes.get(docId);
-    if (!index) continue;
+    // A blocked document has no vectors to be incompatible with; its own
+    // capability record is what retrieval reports.
+    if (!index || index.chunks.length === 0) continue;
+
+    // First, because everything below reads fields the wrong layout may not have.
+    if (index.schemaVersion !== RAG_SCHEMA_VERSION) {
+      return {
+        ok: false,
+        reason: 'schema-mismatch',
+        indexModel: index.embedModel,
+        message: `"${index.name}" was indexed by older code than this version of the extension can read. Re-attach the PDF to index it again.`,
+      };
+    }
 
     if (index.embedModel !== embedModel) {
       return {
@@ -132,15 +178,58 @@ export function checkCompatibility(
 }
 
 export interface SearchOptions {
+  /** Parents returned. */
   topK?: number;
+  /** Safety floor only; the relative window is what selects. */
   minScore?: number;
   /** Drop matches further than this below the best score, so one strong hit is not padded with weak ones. */
   relativeWindow?: number;
+  /** Children ranked before the dedupe into parents. */
+  childCandidates?: number;
+}
+
+/** The reading unit a matched child stands for, or the child itself if it has none. */
+function expandChild(index: VectorIndex, child: RetrievalResult): RetrievalResult {
+  const parent = index.parents.find((unit) => unit.parentId === child.parentId);
+  if (!parent) return child;
+  return {
+    ...child,
+    page: parent.page,
+    pageMarker: pageMarker(parent.page),
+    sectionPath: parent.sectionPath,
+    text: parent.text,
+  };
 }
 
 /**
- * Rank chunks across the named indexes against a normalized query vector.
- * Results are sorted best-first and never include a chunk below `minScore`.
+ * The best score any child reaches, with no floor applied.
+ *
+ * Only for the no-match message: "nothing was returned" is worth more when it
+ * says how close the closest thing was, and `searchIndexes` cannot report a score
+ * for children it rejected.
+ */
+export function bestChildScore(docIds: string[], queryVector: Float32Array): number {
+  let best = 0;
+  for (const docId of docIds) {
+    const index = indexes.get(docId);
+    if (!index) continue;
+    for (const chunk of index.chunks) {
+      const score = cosineSimilarity(chunk.vector, queryVector);
+      if (score > best) best = score;
+    }
+  }
+  return best;
+}
+
+/**
+ * Rank documents against a normalized query vector, best-first.
+ *
+ * Small-to-big: children hold the vectors and decide what is relevant, parents are
+ * what the model reads. `childCandidates` children are taken best-first and
+ * collapsed onto the sections they belong to — three children of one section are
+ * one answer, not three of the four slots — and `relativeWindow` then drops parents
+ * falling behind the best. `minScore` cannot select anything (see its comment) and
+ * exists only to reject scores that are not a match in any ranking.
  */
 export function searchIndexes(
   docIds: string[],
@@ -150,8 +239,9 @@ export function searchIndexes(
   const topK = options.topK ?? RAG_TOP_K;
   const minScore = options.minScore ?? RAG_MIN_SCORE;
   const relativeWindow = options.relativeWindow ?? RAG_RELATIVE_WINDOW;
+  const childCandidates = options.childCandidates ?? RAG_CHILD_CANDIDATES;
 
-  const matches: RetrievalResult[] = [];
+  const children: RetrievalResult[] = [];
 
   for (const docId of docIds) {
     const index = indexes.get(docId);
@@ -160,20 +250,33 @@ export function searchIndexes(
     for (const chunk of index.chunks) {
       const score = cosineSimilarity(chunk.vector, queryVector);
       if (score < minScore) continue;
-      matches.push({
+      children.push({
         docId: index.docId,
         chunkId: chunk.chunkId,
         page: chunk.page,
         pageMarker: chunk.pageMarker,
         text: chunk.text,
         score,
+        parentId: chunk.parentId,
+        sectionPath: chunk.sectionPath,
       });
     }
   }
 
-  matches.sort((a, b) => b.score - a.score);
+  children.sort((a, b) => b.score - a.score);
 
-  const kept = matches.slice(0, topK);
+  const parents: RetrievalResult[] = [];
+  const seen = new Set<string>();
+
+  for (const child of children.slice(0, childCandidates)) {
+    if (seen.has(child.parentId)) continue;
+    seen.add(child.parentId);
+    const index = indexes.get(child.docId);
+    if (!index) continue;
+    parents.push(expandChild(index, child));
+  }
+
+  const kept = parents.slice(0, topK);
   if (kept.length === 0) return kept;
 
   const floor = kept[0].score - relativeWindow;

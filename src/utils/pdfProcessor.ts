@@ -3,19 +3,19 @@
  * Extracts text content from PDF files using pdfjs-dist
  */
 
-import { pdfjsLib } from './pdfConfig';
+import { pdfCMapUrl, pdfjsLib } from './pdfConfig';
 import { logger } from './logger';
 import { STUFFING_CHAR_LIMIT } from '../constants/rag';
+import { addCensus, censusText, emptyCensus } from './rag/scriptCensus';
+import { joinTextItems } from './rag/pdfText';
+import type { PdfTextItemLike } from './rag/pdfText';
+import {
+  SHOW_OP_NAMES,
+  accumulateGlyphLoss,
+  emptyAccumulator,
+  finalizeGlyphLoss,
+} from './rag/glyphLoss';
 import type { PdfPage, PdfPageExtractResult } from '../types';
-
-/**
- * pdfjs text items. Declared locally rather than importing pdfjs types because
- * the item union also includes marked-content entries that carry no text.
- */
-interface PdfTextItemLike {
-  str?: string;
-  hasEOL?: boolean;
-}
 
 function describeExtractionError(error: unknown): string {
   if (error instanceof Error) {
@@ -36,15 +36,29 @@ function describeExtractionError(error: unknown): string {
  * Deliberately NOT truncated: the STUFFING_CHAR_LIMIT ceiling applied when
  * flattening for the prompt would silently drop most of a large document, which
  * is the failure RAG exists to fix. Page numbers are carried per page so chunks
- * can cite them exactly.
+ * can cite them exactly, and each page reports the writing systems it actually
+ * yielded so a document that lost its Chinese can be identified before a
+ * question is asked of it.
  */
 export async function extractPdfPages(file: File): Promise<PdfPageExtractResult> {
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pdf = await pdfjsLib.getDocument({
+      data: arrayBuffer,
+      cMapUrl: pdfCMapUrl,
+      cMapPacked: true,
+    }).promise;
+
+    const showOps = new Set<number>(
+      SHOW_OP_NAMES.map((name) => (pdfjsLib.OPS as Record<string, number>)[name]).filter(
+        (code) => typeof code === 'number'
+      )
+    );
 
     const pageCount = pdf.numPages;
     const pages: PdfPage[] = [];
+    const census = emptyCensus();
+    const loss = emptyAccumulator();
     let totalChars = 0;
     let emptyPageCount = 0;
 
@@ -52,29 +66,39 @@ export async function extractPdfPages(file: File): Promise<PdfPageExtractResult>
       const page = await pdf.getPage(pageNum);
       const textContent = await page.getTextContent();
 
-      // hasEOL preserves line structure. Joining items with ' ' flattens a page
-      // into one run-on line, which leaves the chunker no boundaries to split on.
-      const text = textContent.items
-        .map((item) => {
-          const textItem = item as PdfTextItemLike;
-          const str = textItem.str ?? '';
-          return textItem.hasEOL ? `${str}\n` : `${str} `;
-        })
-        .join('')
-        .replace(/[ \t]+\n/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
+      const text = joinTextItems(textContent.items as readonly PdfTextItemLike[]);
+
+      if (showOps.size > 0) {
+        try {
+          accumulateGlyphLoss(await page.getOperatorList(), showOps, loss);
+        } catch {
+          // The probe must never cost us a document we can otherwise read.
+        }
+      }
+
+      // Frees the per-page font and operator buffers; this page is never revisited.
+      page.cleanup?.();
 
       if (text.length === 0) {
         emptyPageCount++;
         continue;
       }
 
+      const pageCensus = censusText(text);
+      addCensus(census, pageCensus);
       totalChars += text.length;
-      pages.push({ page: pageNum, text });
+      pages.push({ page: pageNum, text, census: pageCensus });
     }
 
-    return { fileName: file.name, pageCount, pages, totalChars, emptyPageCount };
+    return {
+      fileName: file.name,
+      pageCount,
+      pages,
+      totalChars,
+      emptyPageCount,
+      census,
+      glyphLoss: finalizeGlyphLoss(loss),
+    };
   } catch (error) {
     logger.error('[PDF Processor] Error extracting pages:', error);
 
@@ -84,6 +108,8 @@ export async function extractPdfPages(file: File): Promise<PdfPageExtractResult>
       pages: [],
       totalChars: 0,
       emptyPageCount: 0,
+      census: emptyCensus(),
+      glyphLoss: finalizeGlyphLoss(emptyAccumulator()),
       error: describeExtractionError(error),
     };
   }

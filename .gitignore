@@ -26,3 +26,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+scripts/rag-eval/out/*
+!scripts/rag-eval/out/.gitkeep
+
+# pdf.js CMaps, copied out of node_modules by scripts/copy-cmaps.mjs on every build
+public/cmaps

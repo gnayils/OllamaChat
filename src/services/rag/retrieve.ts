@@ -17,7 +17,11 @@ import {
   RAG_TOP_K,
 } from '../../constants/rag';
 import { logger } from '../../utils/logger';
+import { contextWeight } from '../../utils/rag/cjk';
+import { clipToEmbedBudget } from '../../utils/rag/tokenCost';
+import { findQueryBlindSpot } from './capability';
 import {
+  bestChildScore,
   checkCompatibility,
   getIndex,
   hasIndex,
@@ -30,6 +34,7 @@ import type {
   RetrievalOutcome,
   RetrievalResult,
   RetrievedChunkRef,
+  VectorIndex,
 } from '../../types';
 
 /**
@@ -65,6 +70,8 @@ export interface FormatContextOptions {
   bestScore?: number;
   /** How the excerpts were chosen. Defaults to 'query'. */
   mode?: RetrievalMode;
+  /** Set when part of the document was unreadable, so a miss is not proof of absence. */
+  coverageWarning?: string;
 }
 
 /**
@@ -73,7 +80,7 @@ export interface FormatContextOptions {
  * document "does not mention" something it was never given — an explicit
  * no-match instruction is the lesser failure.
  */
-function emptyContextText(bestScore: number, mode: RetrievalMode): string {
+function emptyContextText(bestScore: number, mode: RetrievalMode, coverageWarning?: string): string {
   if (mode === 'overview') {
     return [
       RETRIEVED_CONTEXT_MARKER,
@@ -83,8 +90,10 @@ function emptyContextText(bestScore: number, mode: RetrievalMode): string {
 
   return [
     RETRIEVED_CONTEXT_MARKER,
-    `The attached document was searched for this question but no passage matched closely enough (best score ${bestScore.toFixed(2)}, below the ${RAG_MIN_SCORE} threshold).`,
-    'You have not been shown any part of the document. Do not answer from general knowledge, and do not claim the document lacks this information — tell the user that nothing matched closely and suggest rephrasing the question or using a more specific term.',
+    `The attached document was searched for this question but no passage scored above the ${RAG_MIN_SCORE} floor (the closest was ${bestScore.toFixed(2)}).`,
+    ...(coverageWarning ? [coverageWarning] : []),
+    'You have not been shown any part of the document. Do not answer from general knowledge, and do not claim the document lacks this information — tell the user that nothing matched closely' +
+      (coverageWarning ? ' and explain that part of the document could not be read.' : ' and suggest rephrasing the question or using a more specific term.'),
   ].join('\n');
 }
 
@@ -104,14 +113,20 @@ export function formatRetrievedContext(
   const mode = options.mode ?? 'query';
 
   if (results.length === 0) {
-    return { text: emptyContextText(options.bestScore ?? 0, mode), usedChars: 0, refs: [] };
+    return {
+      text: emptyContextText(options.bestScore ?? 0, mode, options.coverageWarning),
+      usedChars: 0,
+      refs: [],
+    };
   }
 
   const selected: RetrievalResult[] = [];
   let usedChars = 0;
 
   for (const result of results) {
-    const cost = result.text.length;
+    // Weighted, not `text.length`: the budget is characters at the Latin ratio, and
+    // a Chinese glyph costs several of those.
+    const cost = contextWeight(result.text);
     if (selected.length > 0 && usedChars + cost > budgetChars) continue;
     selected.push(result);
     usedChars += cost;
@@ -181,6 +196,8 @@ export function collectOverviewChunks(
         pageMarker: chunk.pageMarker,
         text: chunk.text,
         score: 0,
+        parentId: chunk.parentId,
+        sectionPath: chunk.sectionPath,
       });
     }
   }
@@ -216,19 +233,54 @@ export async function retrieveContext(request: RetrieveRequest): Promise<Retriev
     };
   }
 
+  const indexes = indexed
+    .map((docId) => getIndex(docId))
+    .filter((index): index is VectorIndex => index !== undefined);
+  const readable = indexes.filter((index) => index.chunks.length > 0);
+
+  // Every attached document was refused at extraction: the reason belongs in the
+  // conversation, and embedding the question would only cost a request to prove
+  // what is already known.
+  if (readable.length === 0) {
+    const blocked = indexes.find((index) => index.capability);
+    return {
+      ok: false,
+      reason: blocked?.capability?.kind ?? 'no-index',
+      message:
+        blocked?.capability?.message ??
+        'The attached documents produced no searchable text.',
+    };
+  }
+
+  const warning = readable.find((index) => index.capability)?.capability?.message;
   const trimmed = query.trim();
   if (trimmed.length === 0) {
     // Nothing to embed. Rather than guess an intent, hand the model the head and
     // tail of the document so it can at least frame what was attached.
-    const chunks = collectOverviewChunks(indexed);
-    const usedChars = chunks.reduce((sum, chunk) => sum + chunk.text.length, 0);
+    const chunks = collectOverviewChunks(readable.map((index) => index.docId));
+    const usedChars = chunks.reduce((sum, chunk) => sum + contextWeight(chunk.text), 0);
     logger.log(`[RAG] Empty query; injecting ${chunks.length} overview excerpts`);
-    return { ok: true, chunks, bestScore: 0, usedChars, mode: 'overview' };
+    return { ok: true, chunks, bestScore: 0, usedChars, mode: 'overview', coverageWarning: warning };
+  }
+
+  const blindSpot = findQueryBlindSpot(indexes, trimmed);
+  if (blindSpot) {
+    logger.warn('[RAG] Question cannot match the index:', blindSpot.message);
+    return { ok: false, reason: blindSpot.reason, message: blindSpot.message };
   }
 
   let queryVector: Float32Array;
   try {
-    queryVector = normalize(await embedText(trimmed, embedModel, hostUrl, signal));
+    // One input, and no split-and-retry loop under it: a question long enough to
+    // pass the embedder's window would come back as a refused request, so the part
+    // that will not fit is dropped here and said out loud instead.
+    const queryForEmbed = clipToEmbedBudget(trimmed);
+    if (queryForEmbed !== trimmed) {
+      logger.warn(
+        `[RAG] Question too long to embed (${trimmed.length} chars); searched its first ${queryForEmbed.length}.`
+      );
+    }
+    queryVector = normalize(await embedText(queryForEmbed, embedModel, hostUrl, signal));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error('[RAG] Query embedding failed:', message);
@@ -242,12 +294,14 @@ export async function retrieveContext(request: RetrieveRequest): Promise<Retriev
   }
 
   const chunks = searchIndexes(indexed, queryVector, { topK: RAG_TOP_K });
-  const bestScore = chunks.length > 0 ? chunks[0].score : 0;
-  const usedChars = chunks.reduce((sum, chunk) => sum + chunk.text.length, 0);
+  // Nothing cleared the floor, so the search cannot report a score for it; the
+  // no-match message is only useful if it says how close the closest passage was.
+  const bestScore = chunks.length > 0 ? chunks[0].score : bestChildScore(indexed, queryVector);
+  const usedChars = chunks.reduce((sum, chunk) => sum + contextWeight(chunk.text), 0);
 
   logger.log(
-    `[RAG] Retrieved ${chunks.length} chunks for "${trimmed.slice(0, 60)}", best score ${bestScore.toFixed(3)}`
+    `[RAG] Retrieved ${chunks.length} passages for "${trimmed.slice(0, 60)}", best score ${bestScore.toFixed(3)}`
   );
 
-  return { ok: true, chunks, bestScore, usedChars, mode: 'query' };
+  return { ok: true, chunks, bestScore, usedChars, mode: 'query', coverageWarning: warning };
 }

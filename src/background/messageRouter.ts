@@ -7,6 +7,7 @@ import * as ollamaApi from '../api/ollama/client';
 import { searchDuckDuckGo } from '../api/search/duckduckgo';
 import { searchBing } from '../api/search/bing';
 import { SEARCH_CONFIG } from '../constants/search';
+import { isOversizeRejection } from '../shared/embedContract';
 import { handleChatStream, handleModelPull } from './ollamaService';
 import type { ExtensionRequest, MessageHandler } from '../shared/messaging';
 import type { SearchEngine } from '../types/search';
@@ -316,7 +317,15 @@ export function setupMessageRouter(): void {
     Promise.resolve(handler(request as ExtensionRequest, sender))
       .then((response) => sendResponse(response))
       .catch((error) => {
-        logger.error(`[Message Router] ${request.type} error:`, error);
+        // `/api/embed` with `truncate:false` answers an input past the model's
+        // window with this, and the page splits the child and retries — the router
+        // is only the transport. Logging a handled refusal as a routing failure
+        // made a working index look like a broken extension.
+        if (request.type === 'OLLAMA_EMBED' && isOversizeRejection(error)) {
+          logger.warn(`[Message Router] ${request.type} refused as oversize; the page will split it and retry`);
+        } else {
+          logger.error(`[Message Router] ${request.type} error:`, error);
+        }
         sendResponse({ error: error instanceof Error ? error.message : String(error) });
       });
 

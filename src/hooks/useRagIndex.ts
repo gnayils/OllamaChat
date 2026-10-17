@@ -9,10 +9,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { assessExtraction } from '../services/rag/capability';
 import { ingestDocument } from '../services/rag/ingest';
-import { removeIndex } from '../utils/rag/vectorStore';
+import {
+  registerBlockedIndex,
+  removeIndex,
+} from '../utils/rag/vectorStore';
 import { logger } from '../utils/logger';
-import type { PdfPage, RagAttachmentState } from '../types';
+import type { GlyphLossReport, PdfPage, RagAttachmentState, ScriptCensus } from '../types';
 
 export interface IndexRequest {
   docId: string;
@@ -20,6 +24,8 @@ export interface IndexRequest {
   pages: PdfPage[];
   totalChars: number;
   pageCount: number;
+  census: ScriptCensus;
+  glyphLoss: GlyphLossReport;
   /**
    * Model to embed with. Set when re-indexing after a model switch, where
    * `embedModelRef` still holds the previous value for this tick.
@@ -77,7 +83,7 @@ export function useRagIndex(
 
   const runIndex = useCallback(
     async (request: IndexRequest, model: string) => {
-      const { docId, file, pages, totalChars, pageCount } = request;
+      const { docId, file, pages, totalChars, pageCount, census, glyphLoss } = request;
       const controller = new AbortController();
       controllersRef.current.set(docId, controller);
 
@@ -88,6 +94,8 @@ export function useRagIndex(
         pages,
         totalChars,
         pageCount,
+        census,
+        glyphLoss,
         embedModel: model,
         hostUrl: hostUrlRef.current,
         signal: controller.signal,
@@ -108,11 +116,18 @@ export function useRagIndex(
           completed: outcome.chunkCount,
           total: outcome.chunkCount,
           chunkCount: outcome.chunkCount,
+          capability: outcome.capability,
           error: undefined,
         });
       } else {
         logger.warn('[useRagIndex] Indexing failed for', file.name, outcome.message);
-        patchStatus(docId, { status: 'error', error: outcome.message });
+        patchStatus(docId, {
+          // A document whose text was never readable is not a failed job: there is
+          // nothing to retry, and saying so is the useful outcome.
+          status: outcome.capability?.blocking ? 'unreadable' : 'error',
+          error: outcome.message,
+          capability: outcome.capability,
+        });
       }
     },
     [patchStatus]
@@ -153,7 +168,49 @@ export function useRagIndex(
   const startIndex = useCallback(
     (request: IndexRequest) => {
       const existing = statuses[request.docId];
-      if (existing && existing.status !== 'error' && existing.status !== 'idle') {
+      // 'unreadable' is terminal for the same reasons 'indexed' is: re-running the
+      // same extraction on the same file produces the same missing text.
+      const retryable = existing === undefined || existing.status === 'error' || existing.status === 'idle';
+      if (!retryable) {
+        return;
+      }
+
+      const capability = assessExtraction({
+        fileName: request.file.name,
+        pageCount: request.pageCount,
+        totalChars: request.totalChars,
+        census: request.census,
+        glyphLoss: request.glyphLoss,
+      });
+
+      if (capability?.blocking) {
+        // Registered with no chunks rather than dropped: retrieval has to be able
+        // to name the reason later. And no embedding model is needed to say this,
+        // so asking to download one would promise progress that is a lie.
+        const model = request.embedModel ?? embedModelRef.current ?? '';
+        registerBlockedIndex({
+          docId: request.docId,
+          name: request.file.name,
+          pageCount: request.pageCount,
+          embedModel: model,
+          census: request.census,
+          glyphLoss: request.glyphLoss,
+          capability,
+        });
+        logger.warn('[useRagIndex] Document is not searchable:', capability.message);
+        setStatuses((prev) => ({
+          ...prev,
+          [request.docId]: {
+            status: 'unreadable',
+            completed: 0,
+            total: 0,
+            chunkCount: 0,
+            docId: request.docId,
+            embedModel: model,
+            error: capability.message,
+            capability,
+          },
+        }));
         return;
       }
 

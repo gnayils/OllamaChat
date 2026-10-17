@@ -221,7 +221,14 @@ export async function embedBatch(
   signal?.addEventListener('abort', propagateAbort, { once: true });
 
   try {
-    const request: EmbedRequest = { model, input: texts, truncate: true };
+    // `truncate: false` is the contract: an input that will not fit the model's
+    // window must come back as a 400 so the caller can split it, instead of a
+    // vector of its first characters that looks like a successful embedding.
+    // Measured against a local server, the rejection body is
+    // {"error":"the input length exceeds the context length"}; the caller that
+    // turns it into two smaller children is embedChildren() in
+    // src/services/rag/embedding.ts.
+    const request: EmbedRequest = { model, input: texts, truncate: false };
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -250,6 +257,13 @@ export async function embedBatch(
  * Fallback for Ollama builds without /api/embed. No batch support, so this is
  * one request per text and inherits the caller's deadline — the ingest layer's
  * adaptive batch halving keeps each request small enough to fit.
+ *
+ * The deprecated endpoint has no `truncate` field, so the contract cannot be
+ * stated here. It survives anyway: measured against a local server, it answers an
+ * over-long prompt with HTTP 500 and the same
+ * `{"error":"the input length exceeds the context length"}` body, and the
+ * page-side recovery in src/services/rag/embedding.ts matches that wording rather
+ * than the status.
  */
 async function embedBatchLegacy(
   texts: string[],

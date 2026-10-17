@@ -6,12 +6,14 @@ import { requestHostPermission, hasHostPermission } from '../utils/hostPermissio
 import { extractPdfPages, formatPagesForContext, isValidPdf } from '../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile, formatFileSize } from '../utils/textFileProcessor';
 import { makeDocId } from '../utils/rag/chunker';
+import { contextWeight } from '../utils/rag/cjk';
+import { assessExtraction } from '../services/rag/capability';
 import { useRagIndex } from '../hooks/useRagIndex';
 import { EMBED_MODEL, RAG_THRESHOLD_CHARS } from '../constants/rag';
 import EmbedModelInstallDialog from './EmbedModelInstallDialog';
 import RagIndexChip from './RagIndexChip';
 import { logger } from '../utils/logger';
-import type { EmbedModelInstallState, PdfAttachmentPayload, PdfPage } from '../types';
+import type { EmbedModelInstallState, GlyphLossReport, PdfAttachmentPayload, PdfPage, ScriptCensus } from '../types';
 
 // Unified attachment type to track all context items chronologically
 type AttachmentType = 'tab' | 'image' | 'pdf' | 'textFile';
@@ -66,6 +68,8 @@ interface PendingRagDoc {
   pages: PdfPage[];
   totalChars: number;
   pageCount: number;
+  census: ScriptCensus;
+  glyphLoss: GlyphLossReport;
 }
 
 /** Local-RAG plumbing owned by App and consumed by the composer. */
@@ -229,10 +233,27 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
             // accurate than top-k retrieval. Large ones are searched instead:
             // stuffing them either truncates or pushes the question out of the
             // model's context window.
-            const useRag = result.totalChars > RAG_THRESHOLD_CHARS;
+            //
+            // A document whose text was dropped on the way out of the PDF goes to
+            // the index path whatever its size, because an empty index with a
+            // recorded reason beats 3,000 characters of Latin scaffolding handed
+            // to the model as if it were the book.
+            const capability = assessExtraction({
+              fileName: result.fileName,
+              pageCount: result.pageCount,
+              totalChars: result.totalChars,
+              census: result.census,
+              glyphLoss: result.glyphLoss,
+            });
+            // Weighted, because the threshold is a token ceiling wearing a character
+            // count: a 20,000-character Chinese book is nothing like 5,000 tokens and
+            // stuffing it is the failure this branch exists to prevent.
+            const weightedChars = result.pages.reduce((sum, page) => sum + contextWeight(page.text), 0);
+            const useRag = capability?.blocking === true || weightedChars > RAG_THRESHOLD_CHARS;
             const content = useRag ? '' : formatPagesForContext(result.pages);
+            const docId = useRag ? makeDocId(file) : undefined;
 
-            if (useRag && !rag.embedModel) {
+            if (useRag && !capability?.blocking && !rag.embedModel) {
               // No model yet: hold the document back and ask for the download.
               // Nothing is attached, so declining leaves the composer untouched.
               dropPdf(file);
@@ -241,11 +262,11 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 pages: result.pages,
                 totalChars: result.totalChars,
                 pageCount: result.pageCount,
+                census: result.census,
+                glyphLoss: result.glyphLoss,
               }]);
               setInstallDialogOpen(true);
             } else {
-              const docId = useRag ? makeDocId(file) : undefined;
-
               setAttachedPdfs(prev => prev.map(pdf => 
                 pdf.file === file ? { 
                   ...pdf, 
@@ -256,16 +277,18 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                   docId,
                 } : pdf
               ));
-              setAttachments(prev => prev.map(att => 
-                att.type === 'pdf' && att.file === file ? { 
-                  ...att, 
-                  extracting: false, 
-                  error: undefined,
-                  content,
-                  pageCount: result.pageCount,
-                  docId
-                } : att
-              ));
+              setAttachments(prev => 
+                prev.map(att => 
+                  att.type === 'pdf' && att.file === file ? { 
+                    ...att, 
+                    extracting: false, 
+                    error: undefined,
+                    content,
+                    pageCount: result.pageCount,
+                    docId
+                  } : att
+                )
+              );
 
               if (docId) {
                 startIndex({
@@ -274,6 +297,8 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                   pages: result.pages,
                   totalChars: result.totalChars,
                   pageCount: result.pageCount,
+                  census: result.census,
+                  glyphLoss: result.glyphLoss,
                   embedModel: EMBED_MODEL,
                 });
                 if (result.emptyPageCount > 0) {
@@ -709,6 +734,8 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
         pages: doc.pages,
         totalChars: doc.totalChars,
         pageCount: doc.pageCount,
+        census: doc.census,
+        glyphLoss: doc.glyphLoss,
         embedModel: EMBED_MODEL,
       });
     }

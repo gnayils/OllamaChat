@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "build:debug": "tsc -b && vite build --mode development",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "rag:selfcheck": "node scripts/rag-eval/selfcheck.js",
+    "rag:eval": "node scripts/rag-eval/run.js"
   },
   "dependencies": {
     "@types/highlight.js": "^9.12.4",

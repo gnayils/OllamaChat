@@ -253,6 +253,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         const formatted = formatRetrievedContext(outcome.chunks, contextBudgetChars(contextLength), {
           bestScore: outcome.bestScore,
           mode: outcome.mode,
+          coverageWarning: outcome.coverageWarning,
         });
         retrievedContext = formatted.refs.length > 0 ? formatted.refs : undefined;
         ephemeralSystemMessages.push({

@@ -31,6 +31,10 @@ interface PullStreamMessage {
 /**
  * Embed a batch of texts. Vectors come back as number[][] and are converted to
  * Float32Array once, at ingest.
+ *
+ * What a refusal means, and how the pipeline recovers from one, is decided by
+ * `embedChildren` in ./embedding.ts — not here, and not by a second copy of that
+ * logic in the evaluation harness.
  */
 export async function embedTexts(
   texts: string[],
