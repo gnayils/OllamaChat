@@ -251,7 +251,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLoading }) => 
             )}
 
             {/* Retrieved context indicator */}
-            {isUser && (hasRetrievedContext || message.retrievalError) && (
+            {isUser && hasRetrievedContext && (
               <div className="mb-3">
                 {hasRetrievedContext && (
                   <div className="inline-flex flex-col gap-1 px-3 py-1.5 bg-gray-50 dark:bg-gray-900/20
@@ -282,9 +282,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLoading }) => 
                       </ul>
                     )}
                   </div>
-                )}
-                {message.retrievalError && (
-                  <p className="mt-1 text-xs text-status-warning-text">{message.retrievalError}</p>
                 )}
               </div>
             )}

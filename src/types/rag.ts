@@ -187,7 +187,7 @@ export interface VectorIndex {
   glyphLoss: GlyphLossReport;
   /** Present when extraction proved the document is not (fully) searchable. */
   capability?: DocumentCapability;
-  /** Layout of this record; set by `createIndex`, compared by `checkCompatibility`. */
+  /** Layout of this record; set by `createIndex`, compared by `partitionIndexes`. */
   schemaVersion: number;
 }
 
@@ -232,7 +232,9 @@ export type RetrievalOutcome =
       bestScore: number;
       usedChars: number;
       mode: RetrievalMode;
-      /** Set when part of the document was unreadable, so a miss is not proof of absence. */
+      /** How many attached documents this search actually covered, out of those attached. */
+      documentCount: number;
+      /** Set when part of a document was unreadable, so a miss is not proof of absence. */
       coverageWarning?: string;
     }
   | { ok: false; reason: RagFailureReason; message: string; indexModel?: string };

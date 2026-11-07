@@ -9,8 +9,8 @@
  * properties, and a plain Map keeps the module trivially inspectable.
  *
  * Vectors are stored L2-normalized so cosine similarity is a bare dot product.
- * Search is brute force — at the RAG_MAX_TOTAL_CHUNKS ceiling a scan is
- * ~10-20ms, well under the cost of the query embedding request that precedes it.
+ * Search is brute force — a measured 11ms over the `RAG_MAX_TOTAL_CHUNKS` ceiling of
+ * 20,000 children, well under the cost of the query embedding request that precedes it.
  */
 
 import {
@@ -125,56 +125,85 @@ export function totalChunks(): number {
  * different 384-dim models produce confidently wrong scores rather than an
  * error, so a dimension check alone would let a model switch through silently.
  */
-export type IndexCompatibility =
-  | { ok: true }
-  | {
-      ok: false;
-      reason: 'schema-mismatch' | 'model-changed' | 'dimension-mismatch';
-      message: string;
-      indexModel?: string;
-    };
+export type IndexCompatibilityFailure = {
+  ok: false;
+  reason: 'schema-mismatch' | 'model-changed' | 'dimension-mismatch';
+  message: string;
+  indexModel?: string;
+};
 
-export function checkCompatibility(
-  docIds: string[],
-  embedModel: string,
-  dimension: number
-): IndexCompatibility {
+/** Why one document could not be compared against the current query vector. */
+export type RejectedIndex = IndexCompatibilityFailure & { docId: string };
+
+export interface IndexPartition {
+  /** docIds safe to search with this query vector. */
+  usable: string[];
+  /** Documents held back, each with the message the user should see. */
+  rejected: RejectedIndex[];
+}
+
+/**
+ * Split the named indexes into those a query vector can be compared against and those
+ * that must be held back.
+ *
+ * This used to be an all-or-nothing check, which was fine until a second document could
+ * be attached: one index built by older code then refused to search a healthy document
+ * next to it. A stale document is a loss limited to itself.
+ *
+ * The model name is checked before the dimension on purpose: two different 384-dim
+ * models produce confidently wrong scores rather than an error, so a dimension check
+ * alone would let a model switch through silently.
+ */
+export function partitionIndexes(docIds: string[], embedModel: string, dimension: number): IndexPartition {
+  const usable: string[] = [];
+  const rejected: RejectedIndex[] = [];
+
   for (const docId of docIds) {
     const index = indexes.get(docId);
-    // A blocked document has no vectors to be incompatible with; its own
-    // capability record is what retrieval reports.
-    if (!index || index.chunks.length === 0) continue;
+    // A blocked document has no vectors to be incompatible with; its own capability
+    // record is what retrieval reports.
+    if (!index || index.chunks.length === 0) {
+      usable.push(docId);
+      continue;
+    }
 
-    // First, because everything below reads fields the wrong layout may not have.
     if (index.schemaVersion !== RAG_SCHEMA_VERSION) {
-      return {
+      rejected.push({
+        docId,
         ok: false,
         reason: 'schema-mismatch',
         indexModel: index.embedModel,
         message: `"${index.name}" was indexed by older code than this version of the extension can read. Re-attach the PDF to index it again.`,
-      };
+      });
+      continue;
     }
 
     if (index.embedModel !== embedModel) {
-      return {
+      rejected.push({
+        docId,
         ok: false,
         reason: 'model-changed',
         indexModel: index.embedModel,
         message: `"${index.name}" was indexed with ${index.embedModel}, but ${embedModel} is the current embedding model. Re-attach the PDF to index it again.`,
-      };
+      });
+      continue;
     }
 
     if (index.dimension !== dimension) {
-      return {
+      rejected.push({
+        docId,
         ok: false,
         reason: 'dimension-mismatch',
         indexModel: index.embedModel,
         message: `"${index.name}" was indexed at ${index.dimension} dimensions but the query vector has ${dimension}. Re-attach the PDF to index it again.`,
-      };
+      });
+      continue;
     }
+
+    usable.push(docId);
   }
 
-  return { ok: true };
+  return { usable, rejected };
 }
 
 export interface SearchOptions {

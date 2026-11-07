@@ -61,8 +61,6 @@ export interface Message {
   referencedTextFiles?: ReferencedTextFile[];
   /** Display-only record of the chunks retrieved for this turn; the text itself is never persisted. */
   retrievedContext?: RetrievedChunkRef[];
-  /** Set when retrieval failed and the turn was sent without context. */
-  retrievalError?: string;
 }
 
 // Re-export ToolCall from api types

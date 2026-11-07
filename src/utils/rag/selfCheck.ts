@@ -43,12 +43,12 @@ import {
   splitSentences,
 } from './chunker';
 import {
-  checkCompatibility,
   clearIndexes,
   cosineSimilarity,
   createIndex,
   getIndex,
   normalize,
+  partitionIndexes,
   putIndex,
   searchIndexes,
 } from './vectorStore';
@@ -489,17 +489,49 @@ function checkSearch(): void {
   check(none.length === 0, 'an unreachable score floor must return nothing');
   check(searchIndexes(['missing-doc'], query).length === 0, 'searching an unknown docId must be a no-op');
 
-  const compatible = checkCompatibility([docId], 'model-a', 8);
-  check(compatible.ok, 'a matching model and dimension must be accepted');
+  const compatible = partitionIndexes([docId], 'model-a', 8);
+  check(compatible.usable.length === 1 && compatible.rejected.length === 0, 'a matching model and dimension must be accepted');
 
-  const wrongModel = checkCompatibility([docId], 'model-b', 8);
+  const wrongModel = partitionIndexes([docId], 'model-b', 8);
   check(
-    !wrongModel.ok && wrongModel.reason === 'model-changed',
+    wrongModel.rejected.length === 1 && wrongModel.rejected[0].reason === 'model-changed',
     'a model switch must be reported even when the dimension still matches'
   );
 
-  const wrongDimension = checkCompatibility([docId], 'model-a', 16);
-  check(!wrongDimension.ok && wrongDimension.reason === 'dimension-mismatch', 'a dimension change must be reported');
+  const wrongDimension = partitionIndexes([docId], 'model-a', 16);
+  check(
+    wrongDimension.rejected.length === 1 && wrongDimension.rejected[0].reason === 'dimension-mismatch',
+    'a dimension change must be reported'
+  );
+
+  // The failure this exists to catch: two documents attached, one indexed by a model
+  // that no longer matches. All-or-nothing here refused to search the healthy file.
+  const staleDocId = 'self-check-stale::1::1';
+  putIndex(
+    createIndex(
+      {
+        docId: staleDocId,
+        name: 'stale.pdf',
+        pageCount: 1,
+        embedModel: 'model-b',
+        dimension: 8,
+        census: censusText('delta'),
+        glyphLoss: CLEAN_LOSS,
+        parents: [],
+      },
+      [indexedChunk(staleDocId, 1, 'delta', unitVector(8, 4))]
+    )
+  );
+
+  const mixed = partitionIndexes([docId, staleDocId], 'model-a', 8);
+  check(
+    mixed.usable.length === 1 && mixed.usable[0] === docId,
+    'one incompatible index must not stop a healthy document from being searched'
+  );
+  check(
+    mixed.rejected.length === 1 && mixed.rejected[0].message.includes('stale.pdf'),
+    'a held-back document must be named, with its own reason'
+  );
 
   clearIndexes();
 }
@@ -616,8 +648,30 @@ function checkBudget(): void {
   check(noMatch.text.includes(String(RAG_MIN_SCORE)), 'the no-match block must name the score threshold');
 
   const overview = formatRetrievedContext(results, 2500, { mode: 'overview' });
-  check(overview.text.includes('--- d, Page 1 ---'), 'overview blocks must omit the relevance score');
+  check(overview.text.includes('--- d, p.1 ---'), 'overview blocks must omit the relevance score');
   check(!overview.text.includes('relevance'), 'overview blocks must not claim relevance for an unranked excerpt');
+  check(!overview.text.includes('§'), 'an excerpt with no section path must not print an empty section clause');
+
+  const withSections = results.map((result, i) => ({ ...result, sectionPath: `2.${i} Expressions` }));
+  check(
+    formatRetrievedContext(withSections, 2500).text.includes('p.1, §2.0 Expressions (relevance 0.90)'),
+    'a retrieved excerpt must cite the page and the section path'
+  );
+
+  // A held-back or half-read document has to stay visible even when the other one
+  // answered, or the excerpts read as if they covered every attachment.
+  const withNote = formatRetrievedContext(results, 2500, { coverageWarning: 'part of b.pdf was never readable' });
+  check(
+    withNote.text.includes('part of b.pdf was never readable'),
+    'a coverage note must survive into a block that did find excerpts'
+  );
+
+  const twoDocMiss = formatRetrievedContext([], 2500, { bestScore: 0.21, documentCount: 2 });
+  check(
+    twoDocMiss.text.includes('the 2 attached documents were searched'),
+    'a no-match block must say how many documents were searched, not imply one'
+  );
+  check(!twoDocMiss.text.includes('the attached document was searched'), 'a two-document miss must not use singular wording');
 }
 
 /**

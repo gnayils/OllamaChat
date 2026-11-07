@@ -185,8 +185,8 @@ export const RAG_RELATIVE_WINDOW = 0.25;
 
 /**
  * Bump when the shape of an in-memory index changes, so existing indexes are
- * re-built instead of searched with the wrong assumptions. `checkCompatibility`
- * rejects a mismatch through the same path a model switch already uses.
+ * re-built instead of searched with the wrong assumptions. `partitionIndexes` holds
+ * a mismatch back through the same path a model switch already uses.
  */
 export const RAG_SCHEMA_VERSION = 1;
 
@@ -207,7 +207,15 @@ export const RAG_ASSUMED_CONTEXT = 4096;
 export const RAG_CONTEXT_MIN_CHARS = 2000;
 export const RAG_CONTEXT_MAX_CHARS = 8000;
 
-/** ~4800 tokens per request; ~1s warmed. The first batch is intentionally 1. */
+/**
+ * Children per embed request once the model is warm. Measured against a local
+ * `all-minilm`: 16 children at the `EMBED_TOKEN_BUDGET` ceiling (14,976 characters,
+ * ~7,000 tokens) took 227 ms, against 96 ms for one — so a full batch costs barely
+ * more than a single child, which is the whole argument for batching.
+ *
+ * The first batch is intentionally 1 (`EMBED_WARMUP_BATCH`) so a cold model load
+ * cannot time the larger one out.
+ */
 export const EMBED_BATCH_SIZE = 16;
 
 /** Chunks per request while embedding. One-text batch first so model load cannot time out. */
@@ -216,7 +224,13 @@ export const EMBED_WARMUP_BATCH = 1;
 /** Beyond this a page is tabular data where semantic search is the wrong tool. */
 export const RAG_MAX_CHUNKS_PER_PAGE = 60;
 
-/** ~60MB of Float32Array at 768 dims; brute-force scan stays ~10-20ms below this. */
+/**
+ * Ceiling on the in-memory index, measured rather than guessed: 20,000 children at
+ * `all-minilm`'s 384 dimensions are 30.7MB of `Float32Array` before the chunk text is
+ * counted, and a brute-force pass over all of them measured 11ms — an order of
+ * magnitude cheaper than the query embedding that precedes it. This is the number a
+ * 600-page document runs into, and the scan is not what makes it expensive.
+ */
 export const RAG_MAX_TOTAL_CHUNKS = 20000;
 
 /** Below this with pages present, the PDF has no text layer at all. */

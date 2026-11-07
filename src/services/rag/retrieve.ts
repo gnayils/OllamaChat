@@ -22,10 +22,10 @@ import { clipToEmbedBudget } from '../../utils/rag/tokenCost';
 import { findQueryBlindSpot } from './capability';
 import {
   bestChildScore,
-  checkCompatibility,
   getIndex,
   hasIndex,
   normalize,
+  partitionIndexes,
   searchIndexes,
 } from '../../utils/rag/vectorStore';
 import { embedText } from './embedClient';
@@ -70,8 +70,10 @@ export interface FormatContextOptions {
   bestScore?: number;
   /** How the excerpts were chosen. Defaults to 'query'. */
   mode?: RetrievalMode;
-  /** Set when part of the document was unreadable, so a miss is not proof of absence. */
+  /** Set when part of a document was unreadable, so a miss is not proof of absence. */
   coverageWarning?: string;
+  /** How many attached documents the search covered. Defaults to one. */
+  documentCount?: number;
 }
 
 /**
@@ -80,7 +82,12 @@ export interface FormatContextOptions {
  * document "does not mention" something it was never given — an explicit
  * no-match instruction is the lesser failure.
  */
-function emptyContextText(bestScore: number, mode: RetrievalMode, coverageWarning?: string): string {
+function emptyContextText(
+  bestScore: number,
+  mode: RetrievalMode,
+  coverageWarning?: string,
+  documentCount = 1
+): string {
   if (mode === 'overview') {
     return [
       RETRIEVED_CONTEXT_MARKER,
@@ -88,11 +95,15 @@ function emptyContextText(bestScore: number, mode: RetrievalMode, coverageWarnin
     ].join('\n');
   }
 
+  const several = documentCount > 1;
+  const scope = several ? `the ${documentCount} attached documents` : 'the attached document';
+  const pronoun = several ? 'them' : 'it';
+
   return [
     RETRIEVED_CONTEXT_MARKER,
-    `The attached document was searched for this question but no passage scored above the ${RAG_MIN_SCORE} floor (the closest was ${bestScore.toFixed(2)}).`,
+    `${scope} ${several ? 'were' : 'was'} searched for this question but no passage scored above the ${RAG_MIN_SCORE} floor (the closest was ${bestScore.toFixed(2)}).`,
     ...(coverageWarning ? [coverageWarning] : []),
-    'You have not been shown any part of the document. Do not answer from general knowledge, and do not claim the document lacks this information — tell the user that nothing matched closely' +
+    `You have not been shown any part of ${pronoun}. Do not answer from general knowledge, and do not claim ${several ? 'the documents lack' : 'the document lacks'} this information — tell the user that nothing matched closely` +
       (coverageWarning ? ' and explain that part of the document could not be read.' : ' and suggest rephrasing the question or using a more specific term.'),
   ].join('\n');
 }
@@ -114,7 +125,7 @@ export function formatRetrievedContext(
 
   if (results.length === 0) {
     return {
-      text: emptyContextText(options.bestScore ?? 0, mode, options.coverageWarning),
+      text: emptyContextText(options.bestScore ?? 0, mode, options.coverageWarning, options.documentCount),
       usedChars: 0,
       refs: [],
     };
@@ -136,11 +147,16 @@ export function formatRetrievedContext(
 
   const nameOf = (docId: string) => getIndex(docId)?.name ?? docId;
 
-  const blocks = selected.map((result) =>
-    mode === 'overview'
-      ? `--- ${nameOf(result.docId)}, Page ${result.page} ---\n${result.text}`
-      : `--- ${nameOf(result.docId)}, Page ${result.page} (relevance ${result.score.toFixed(2)}) ---\n${result.text}`
-  );
+  // The section is what makes a citation findable in a 101-page book; a document
+  // with no detectable headings has no section path, so the header loses the clause
+  // rather than printing an empty `§`.
+  const headerFor = (result: RetrievalResult): string => {
+    const section = result.sectionPath ? `, §${result.sectionPath}` : '';
+    const score = mode === 'overview' ? '' : ` (relevance ${result.score.toFixed(2)})`;
+    return `--- ${nameOf(result.docId)}, p.${result.page}${section}${score} ---`;
+  };
+
+  const blocks = selected.map((result) => `${headerFor(result)}\n${result.text}`);
 
   const refs: RetrievedChunkRef[] = selected.map((result) => ({
     docId: result.docId,
@@ -160,10 +176,14 @@ export function formatRetrievedContext(
       : [
           RETRIEVED_CONTEXT_MARKER,
           'These excerpts were retrieved from the attached documents by semantic search over a local index. They are the only parts of those documents available to you — you do not have the full files.',
-          'Answer from these excerpts and cite the page numbers. If they do not contain the answer, say so instead of filling the gap from general knowledge.',
+          'Answer from these excerpts and cite the page and section each one is labelled with. If they do not contain the answer, say so instead of filling the gap from general knowledge.',
         ];
 
-  const text = [...preamble, '', ...blocks].join('\n');
+  // A partial-coverage note matters most when nothing matched, but it is not a lie
+  // worth telling only then: excerpts from a healthy document say nothing about the
+  // one that was held back or half-read, and the model would otherwise present a
+  // confident answer as though it had seen both files.
+  const text = [...preamble, ...(options.coverageWarning ? [options.coverageWarning] : []), '', ...blocks].join('\n');
 
   return { text, usedChars, refs };
 }
@@ -252,7 +272,13 @@ export async function retrieveContext(request: RetrieveRequest): Promise<Retriev
     };
   }
 
-  const warning = readable.find((index) => index.capability)?.capability?.message;
+  // Each attached document can carry its own coverage note. `find` surfaced only the
+  // first, so a partially unreadable second book went unmentioned while its excerpts
+  // were still presented as the whole truth.
+  const notes = [
+    ...new Set(readable.map((index) => index.capability?.message).filter((message): message is string => !!message)),
+  ];
+  const warning = notes.length > 0 ? notes.join(' ') : undefined;
   const trimmed = query.trim();
   if (trimmed.length === 0) {
     // Nothing to embed. Rather than guess an intent, hand the model the head and
@@ -260,7 +286,15 @@ export async function retrieveContext(request: RetrieveRequest): Promise<Retriev
     const chunks = collectOverviewChunks(readable.map((index) => index.docId));
     const usedChars = chunks.reduce((sum, chunk) => sum + contextWeight(chunk.text), 0);
     logger.log(`[RAG] Empty query; injecting ${chunks.length} overview excerpts`);
-    return { ok: true, chunks, bestScore: 0, usedChars, mode: 'overview', coverageWarning: warning };
+    return {
+      ok: true,
+      chunks,
+      bestScore: 0,
+      usedChars,
+      mode: 'overview',
+      documentCount: readable.length,
+      coverageWarning: warning,
+    };
   }
 
   const blindSpot = findQueryBlindSpot(indexes, trimmed);
@@ -287,21 +321,46 @@ export async function retrieveContext(request: RetrieveRequest): Promise<Retriev
     return { ok: false, reason: 'embed-failed', message };
   }
 
-  const compatibility = checkCompatibility(indexed, embedModel, queryVector.length);
-  if (!compatibility.ok) {
-    logger.warn('[RAG] Index incompatible with current embed model:', compatibility.message);
-    return compatibility;
+  const { usable, rejected } = partitionIndexes(
+    readable.map((index) => index.docId),
+    embedModel,
+    queryVector.length
+  );
+
+  if (usable.length === 0) {
+    const first = rejected[0];
+    logger.warn('[RAG] No attached index is compatible with the current embed model:', first?.message);
+    return {
+      ok: false,
+      reason: first?.reason ?? 'no-index',
+      message: rejected.map((failure) => failure.message).join(' '),
+      indexModel: first?.indexModel,
+    };
   }
 
-  const chunks = searchIndexes(indexed, queryVector, { topK: RAG_TOP_K });
+  // A held-back document is a fact about the answer, not about the search: reading
+  // "nothing from the second PDF matched" as "the second PDF does not discuss it"
+  // is the failure this path exists to prevent.
+  const coverageNote = [...notes, ...rejected.map((failure) => failure.message)].join(' ') || undefined;
+
+  const chunks = searchIndexes(usable, queryVector, { topK: RAG_TOP_K });
   // Nothing cleared the floor, so the search cannot report a score for it; the
   // no-match message is only useful if it says how close the closest passage was.
-  const bestScore = chunks.length > 0 ? chunks[0].score : bestChildScore(indexed, queryVector);
+  const bestScore = chunks.length > 0 ? chunks[0].score : bestChildScore(usable, queryVector);
   const usedChars = chunks.reduce((sum, chunk) => sum + contextWeight(chunk.text), 0);
 
   logger.log(
-    `[RAG] Retrieved ${chunks.length} passages for "${trimmed.slice(0, 60)}", best score ${bestScore.toFixed(3)}`
+    `[RAG] Retrieved ${chunks.length} passages from ${usable.length}/${readable.length} indexed document(s) ` +
+      `for "${trimmed.slice(0, 60)}", best score ${bestScore.toFixed(3)}`
   );
 
-  return { ok: true, chunks, bestScore, usedChars, mode: 'query', coverageWarning: warning };
+  return {
+    ok: true,
+    chunks,
+    bestScore,
+    usedChars,
+    mode: 'query',
+    documentCount: usable.length,
+    coverageWarning: coverageNote,
+  };
 }

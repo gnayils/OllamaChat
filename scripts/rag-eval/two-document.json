@@ -1,0 +1,304 @@
+{
+  "docPath": "scripts/rag-eval/out/fixture.pdf",
+  "model": "all-minilm",
+  "host": "http://localhost:11434",
+  "splitAtPage": 5,
+  "childrenPerDocument": {
+    "half-a": 22,
+    "half-b": 23
+  },
+  "embedRequests": 21,
+  "singleDocumentEquivalence": true,
+  "shipped": {
+    "hitAt1": 0.8666666666666667,
+    "docHit": 1,
+    "answerPage": 1,
+    "medianPassages": 3,
+    "injectedChars": 1211,
+    "distractorSlots": 7,
+    "rows": [
+      {
+        "label": "auto-copy",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "auto-ref",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "decltype-paren",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "decltype-auto",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "constexpr-def",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "constexpr-permit",
+        "pageHit": false,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "nullptr",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "consteval",
+        "pageHit": false,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "move-noop",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "moved-from",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "shared-cycle",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "weak-ptr",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "lambda-init-capture",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "concepts-error",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "expected",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      }
+    ]
+  },
+  "perDocumentPool": {
+    "hitAt1": 0.8666666666666667,
+    "docHit": 1,
+    "answerPage": 1,
+    "medianPassages": 3,
+    "injectedChars": 1211,
+    "distractorSlots": 7,
+    "rows": [
+      {
+        "label": "auto-copy",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "auto-ref",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "decltype-paren",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "decltype-auto",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "constexpr-def",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "constexpr-permit",
+        "pageHit": false,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "nullptr",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "consteval",
+        "pageHit": false,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "move-noop",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "moved-from",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "shared-cycle",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "weak-ptr",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "lambda-init-capture",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "concepts-error",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      },
+      {
+        "label": "expected",
+        "pageHit": true,
+        "docHit": true,
+        "answerPageReturned": true
+      }
+    ]
+  },
+  "bestScoreByDocument": [
+    {
+      "label": "auto-copy",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.5989356828273473,
+      "bestInOtherDocument": 0.3300704569814477
+    },
+    {
+      "label": "auto-ref",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.49540347582285293,
+      "bestInOtherDocument": 0.16012056507624592
+    },
+    {
+      "label": "decltype-paren",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.6665176379574642,
+      "bestInOtherDocument": 0.3772548409914189
+    },
+    {
+      "label": "decltype-auto",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.45008561057239366,
+      "bestInOtherDocument": 0.28576174599534776
+    },
+    {
+      "label": "constexpr-def",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.731788536123545,
+      "bestInOtherDocument": 0.22100499078990377
+    },
+    {
+      "label": "constexpr-permit",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.7945792341220468,
+      "bestInOtherDocument": 0.2935490502967525
+    },
+    {
+      "label": "nullptr",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.44454198192104255,
+      "bestInOtherDocument": 0.2414878414114996
+    },
+    {
+      "label": "consteval",
+      "answerDocument": "half-a",
+      "bestInAnswerDocument": 0.3700110981457184,
+      "bestInOtherDocument": 0.4170157036947145
+    },
+    {
+      "label": "move-noop",
+      "answerDocument": "half-b",
+      "bestInAnswerDocument": 0.8038308213951928,
+      "bestInOtherDocument": 0.29459942234129977
+    },
+    {
+      "label": "moved-from",
+      "answerDocument": "half-b",
+      "bestInAnswerDocument": 0.5309366945117687,
+      "bestInOtherDocument": 0.21980127317056206
+    },
+    {
+      "label": "shared-cycle",
+      "answerDocument": "half-b",
+      "bestInAnswerDocument": 0.6468631587244729,
+      "bestInOtherDocument": 0.21393714467355104
+    },
+    {
+      "label": "weak-ptr",
+      "answerDocument": "half-b",
+      "bestInAnswerDocument": 0.5796894596179922,
+      "bestInOtherDocument": 0.2729422699916089
+    },
+    {
+      "label": "lambda-init-capture",
+      "answerDocument": "half-b",
+      "bestInAnswerDocument": 0.5780687894081451,
+      "bestInOtherDocument": 0.28554049701386525
+    },
+    {
+      "label": "concepts-error",
+      "answerDocument": "half-b",
+      "bestInAnswerDocument": 0.5133484179488914,
+      "bestInOtherDocument": 0.2925184517731124
+    },
+    {
+      "label": "expected",
+      "answerDocument": "half-b",
+      "bestInAnswerDocument": 0.44671812550250245,
+      "bestInOtherDocument": 0.3219281809829792
+    }
+  ]
+}

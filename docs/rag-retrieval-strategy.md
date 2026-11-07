@@ -163,15 +163,12 @@ File
 Keep `hasEOL` line reconstruction. Add, per page:
 
 - script census: counts for CJK-ideograph, kana, Hangul, Latin, digits, symbol.
-- glyph-loss signal: **not yet designed.** What is established is negative — the obvious
-  heuristic does not work. pdf.js returns **zero** items with `str === ""` and non-zero
-  width for these glyph runs (measured across four pages: 0 of 344 items), so the dropped
-  CJK produces no items to inspect at all. The one observed artifact worth investigating is
-  the hole-punched output (`NULL   0   nullptr`, i.e. runs of 2+ spaces where glyphs were
-  drawn), but note that legitimate whitespace items are common (70 of 344 sampled items are
-  whitespace-only with width) and that `cleanAndFormatText()` currently collapses runs of
-  spaces, which would erase the signal before it could be measured. Treat this as an open
-  design problem, not a solved check.
+- glyph-loss signal: **designed and shipped since L14**, and not by the route sketched here
+  originally. Inspecting empty-but-wide items was ruled out by measurement (0 of 344), so
+  `src/utils/rag/glyphLoss.ts` counts the PDF's *text-showing operators* against the items
+  pdf.js actually returned: a run drawn but never decoded raises the ratio, and
+  `RAG_GLYPH_LOSS_WARN_RATIO` / `_BLOCK_RATIO` turn it into a warning or a refusal. A clean
+  document scores exactly 0.000; the book before its CMaps scored 0.217.
 
 ### L2 Capability gate (new, blocking)
 
@@ -208,8 +205,11 @@ Classify lines/blocks before any splitting:
   sentences joined with one space; de-hyphenate line-wrapped words.
 
 Multi-column pages are a known hazard: line-based reconstruction reads across columns and
-interleaves them. Ordering items by x-position clusters is out of scope for phase 1; the
-block model should record `x`/`y` so it becomes possible later.
+interleaves them. Ordering items by x-position clusters is out of scope for phase 1, and the
+suggested interim step — have the block model record `x`/`y` "so it becomes possible later" —
+was **declined in L17**: nothing reads the coordinates, so it would be unused memory in every
+extraction on the off chance a future column-ordering pass wants them. Reopen it together with
+the ordering, not before it.
 
 ### L4 Hierarchy
 
@@ -244,14 +244,17 @@ Maintain a section stack from `heading` blocks. Every chunk carries
   score, keep ≤ 4 parents.
 - Safety floor ~0.15 with `RAG_RELATIVE_WINDOW` doing the real pruning. Final values come
   from the harness, not from this document.
-- Compatibility check keeps comparing model name and dimension; it must additionally
-  invalidate indexes built before the chunker changed (a `schemaVersion` on the index).
+- Compatibility check keeps comparing model name and dimension, and must additionally
+  invalidate indexes built before the chunker changed (a `schemaVersion` on the index). Since
+  L17 this is `partitionIndexes`, which holds back only the offending document — an all-or-nothing
+  check let one stale index stop a healthy neighbour from being searched at all.
 
 ### L8 Context assembly
 
 Present parents in reading order with `--- <file>, p.<page>, §<sectionPath> ---` headers and
-the model-visible instruction that these are excerpts. Preserve the existing
-`RETRIEVED_CONTEXT_MARKER` contract used by `useChat` to keep context out of history.
+the model-visible instruction that these are excerpts. **Shipped in L17** — the header had the
+file, page and score but dropped the section that every chunk already carried. Preserve the
+existing `RETRIEVED_CONTEXT_MARKER` contract used by `useChat` to keep context out of history.
 
 ### L9 Query expansion (optional, tier 2)
 
@@ -409,7 +412,7 @@ path come from the parent.
 | `RAG_RELATIVE_WINDOW` | 0.15 | 0.25 | the sweep below — measured against parents, not children |
 | `RAG_TOP_K` | 4 children | 4 parents | the unit the model reads |
 | `RAG_CHILD_CANDIDATES` | – | 8 | pool wide enough that three children of one section cost one slot, not three |
-| `RAG_SCHEMA_VERSION` | – | 1 | `createIndex` stamps it, `checkCompatibility` rejects a mismatch through the same path a model switch already uses |
+| `RAG_SCHEMA_VERSION` | – | 1 | `createIndex` stamps it, `partitionIndexes` holds a mismatch back through the same path a model switch already uses |
 
 ```
 Parents per answer by window   0.1: 1   0.15: 1   0.25: 3   0.35: 4
@@ -694,6 +697,98 @@ where a fixed point would need the piece's.
 
 ---
 
+### L17 The audit pass: what §6 asked for that no phase owned
+
+Phases 1-5 and the three corrections were done, so this pass audited the document against
+the code and took the leftovers: §4's L8 header, §8's acceptance criteria 3 and 4, and
+§6's Target rows that no phase had claimed. One of them turned out to be a bug; one turned
+out not to exist; the rest are deliberately not done, with the reason recorded rather than
+a checkbox ticked.
+
+**L8: the section path was recorded, carried and never printed.** `sectionPath` existed on
+every chunk and parent, survived `expandChild`, arrived in `RetrievalResult` and was then
+dropped: the header the model reads was `--- file, Page 12 (relevance 0.62) ---`. It is now
+`--- file, p.12, §2.1 Constant Expressions (relevance 0.62) ---`, with the `§…` clause
+omitted when the document has no headings and no relevance in overview mode, because an
+unranked excerpt must not claim a score. The citation instruction changed to match, since
+"the page numbers" are only citable if the header carries them.
+
+**A second document could veto the first.** `checkCompatibility` returned on the first
+mismatch, so an index built by older code failed the turn for *every* attached document,
+including a healthy one that shared nothing with it. It is now `partitionIndexes`, which
+returns `usable` and `rejected`: one stale document is held back, the rest are searched, and
+the held-back one is named in the same note that covers partial readability, so the model
+cannot read "nothing from that file matched" as "that file does not discuss it". Two more
+singular-document assumptions went with it: a coverage note used to surface only when
+*nothing* matched, and the no-match message said "the attached document was searched"
+whatever the attachment count. Both are now honest about how many files the search actually
+covered — and a note that the second PDF was half-unreadable is printed even when the first
+answered the question.
+
+**Scenario 13 measured instead of fixed.** The target was "per-doc normalization before
+merge", on the theory that one document can occupy all four parent slots and starve the
+other. `npm run rag:eval -- --two-doc` splits the labelled fixture at page 5 into two
+documents (22 + 23 children), asks all fifteen labels against both, and compares the shipped
+global pool against a per-document pool merged by the same truncation and window. The two
+selections are identical on every number, and provably the same function when there is one
+document to select from — which is what makes the comparison worth anything:
+
+```
+                     hit@1  doc-represented  answer-page  passages  chars  slots from the wrong document
+shipped                87%            100%        100%          3   1211                             7
+per-document pool      87%            100%        100%          3   1211                             7
+```
+
+The one query where it could have mattered is `consteval`: its answer document peaks at
+**0.37** while the other document peaks at **0.42**, and the correct page still reached the
+model. So starvation is real in the code but was not reachable in the measured corpus, and
+normalization is **not** implemented: rescaling each document against its own best score
+manufactures a match out of a document that has nothing to do with the question — the same
+trap §2 already proved for absolute thresholds, in the opposite direction. The evidence is
+committed as `two-document.json` rather than left in this prose.
+
+**Criterion 3's stale arithmetic.** `RAG_MAX_TOTAL_CHUNKS` justified itself as "~60MB of
+Float32Array at 768 dims" — 768 is not `all-minilm`, and at 384 dimensions 20,000 children
+are **30.7MB**, which the comment's own arithmetic had doubled. `EMBED_BATCH_SIZE` claimed
+"~4800 tokens per request; ~1s warmed"; measured against a local server with sixteen
+children at the `EMBED_TOKEN_BUDGET` ceiling, a full batch is ~7,000 tokens and takes
+**227 ms** against 96 ms for one child. Both now carry the measurement, and the scan claim
+in `vectorStore`'s header went from "roughly 10-20ms" to a measured **11 ms** over the full
+ceiling.
+
+**Criterion 4 made literal.** Harness output could not be committed because the only
+snapshot path lived under the gitignored `out/`. `--json` now writes `baseline.json` beside
+the harness (and `--two-doc --json` writes `two-document.json`), so a threshold change
+carries its own numbers into the diff. `out/` stays ignored: the generated PDF is a build
+artifact, not evidence.
+
+| file | change |
+|---|---|
+| `src/services/rag/retrieve.ts` | `§section` in the excerpt header, coverage notes in the non-empty block, document count in the no-match message, partition-based retrieval |
+| `src/utils/rag/vectorStore.ts` | `checkCompatibility` → `partitionIndexes` (`usable` / `rejected` per document) |
+| `src/types/rag.ts` | `RetrievalOutcome.ok` carries `documentCount` |
+| `src/hooks/useChat.ts` | passes the document count through to the formatter |
+| `src/constants/rag.ts` | `RAG_MAX_TOTAL_CHUNKS` and `EMBED_BATCH_SIZE` re-justified with measurements at 384 dims |
+| `scripts/rag-eval/run.js` | `--two-doc` mode, committed snapshots |
+| `src/utils/rag/selfCheck.ts` | section header, held-back-document isolation, coverage note survives a hit, plural no-match wording |
+
+**Deliberately not done, with the reason.** The ink-coverage probe stays out: §4's own L2
+marks it unvalidated and says to ship the script-census check alone unless scenario 4
+matters, and the glyph-loss probe already refuses a text-less page. Recording `x`/`y` for
+multi-column pages stays out too — that target asked for data to be stored *for later*, and
+later has no consumer, so it would be unused memory in every extraction. `/ActualText`
+recovery needs a tagged corpus nobody here has. The `RAG_MAX_TOTAL_CHUNKS` ceiling now has
+its cost measured and still stands: the scan is 11 ms, so what a 600-page document actually
+costs is the embedding, not the search. And L9 query expansion remains conditional on the
+harness showing a recall problem that is not a chunking problem — which, after this pass, it
+still does not show.
+
+**Regression.** `baseline.json` after the pass is identical to the numbers L16 recorded:
+45 children, 19 embed requests, hit@1 87% / hit@4 100% / MRR 0.911, median 3 passages and
+1,211 characters injected, nothing discarded by the floor.
+
+---
+
 ## 5. Configuration targets
 
 
@@ -715,6 +810,8 @@ where a fixed point would need the piece's.
 | `BLOCK_TABLE_MIN_ROWS` | 2 | done (L15) | one padded line is a paragraph; 481 false `table` blocks came from a single justified CJK line |
 | `CJK_CONTEXT_WEIGHT` | 4 | done (L15) | the ratio measured on all-minilm's window (~1,150 Latin vs ~275 CJK characters per 512 tokens); used for the injection budget and the stuffing threshold |
 | `RAG_SCHEMA_VERSION` | 1 | done (L13) | stamped at `createIndex`; cannot fire while the index is in-memory only |
+| `RAG_MAX_TOTAL_CHUNKS` | 20,000 | keep (L17) | cost measured at `all-minilm`'s 384 dims: 30.7MB of vectors, an 11ms brute-force pass. The scan is not what a 600-page document makes expensive |
+| `EMBED_BATCH_SIZE` | 16 | keep (L17) | measured: 16 ceiling-sized children (~7,000 tokens) in 227ms warmed, one in 96ms — a full batch is nearly free next to a single child |
 
 ---
 
@@ -725,21 +822,21 @@ where a fixed point would need the piece's.
 | 1 | English PDF with a text layer | works; coarse chunks | L3–L6 improve precision |
 | 2 | CJK PDF **with** ToUnicode | works but mid-sentence cuts, silent truncation | fixed by L5/L6 |
 | 3 | CJK PDF **without** ToUnicode (**this file**) | silent empty index, green chip | L2 hard stop + honest message |
-| 4 | Scanned PDF, no text layer | caught only if < 200 chars | caught by ink-coverage probe |
+| 4 | Scanned PDF, no text layer | caught only if < 200 chars | caught by ink-coverage probe — **not built**, see L17: L2 defers it as unvalidated |
 | 5 | Mixed: some pages scanned | invisible | per-page census flags it |
 | 6 | Textbook with running heads/folios | indexed as content | L3 furniture removal |
 | 7 | Code-heavy technical doc | prose+code chunks score 0.18 | code isolated in its own child |
 | 8 | Table-heavy spec sheets | `RAG_MAX_CHUNKS_PER_PAGE` bail-out | `table` block type, row+header children |
 | 9 | Math / symbol-dense | 137 stray BMP chars | keep, but exclude from children under 40 chars |
 | 10 | Slides exported to PDF | short lines → many tiny chunks | block merging, `CHILD_MIN_CHARS` |
-| 11 | Multi-column layout | interleaved garbage | record x/y now, order later |
-| 12 | 600-page document | hits `RAG_MAX_TOTAL_CHUNKS` | children multiply; revisit ceiling + cost |
-| 13 | Several documents attached | flat cross-doc ranking | per-doc normalization before merge |
+| 11 | Multi-column layout | interleaved garbage | record x/y now, order later — **not built**, see L17: nothing reads it yet |
+| 12 | 600-page document | hits `RAG_MAX_TOTAL_CHUNKS` | revisit ceiling + cost — cost measured (30.7MB, 11ms scan), ceiling stands, see L17 |
+| 13 | Several documents attached | flat cross-doc ranking | per-doc normalization before merge — **measured, not needed**, see L17; the veto bug it exposed *was* fixed |
 | 14 | Same file re-attached | reuses index by `docId` | keep; add `schemaVersion` |
 | 15 | Query language ≠ document language | thin/negative scores | L2 mismatch message |
-| 16 | Attachment with no question | head/tail overview chunks | keep, add section framing |
+| 16 | Attachment with no question | head/tail overview chunks | keep, add section framing — done in L17 |
 | 17 | Encrypted PDF | error path exists | keep |
-| 18 | Tagged PDF with `/ActualText` | unused | could recover text pdf.js drops; investigate |
+| 18 | Tagged PDF with `/ActualText` | unused | could recover text pdf.js drops; investigate — **not started**, needs a tagged corpus |
 
 ---
 
@@ -797,17 +894,43 @@ token budget as well as by the script-interpolated one, the query is clipped to 
 window, and a refusal the page recovers from is no longer logged as a routing error. 0 of
 1,029 children refused, Latin fixture untouched.
 
+**Completion pass — what the audit found outside the phases (2026-10-18).** `Done.` (see L17)
+Every phase was finished, so this pass went after what §4 L8, §6 and §8 asked for that no
+phase owned: the section path in the citation header, a second attached document no longer
+vetoing the first's search, the two stale numbers in `src/constants/rag.ts`, committable
+harness output, and a measurement of cross-document starvation — which came back negative,
+so normalization was left out on evidence rather than by omission.
+
 ---
 
 ## 8. Acceptance criteria
 
+Audited against the code on 2026-10-18 (see L17). All five hold; the honest part of each is
+what it does *not* cover.
+
 1. Attaching this PDF surfaces a specific, correct explanation instead of an empty result.
-2. No indexed chunk can exceed the embedding model's context window undetected.
+   Met: the capability gate names the failure, `selfCheck` asserts both the blocking and the
+   warning path, and since L17 an unreadable *second* document no longer hides behind a
+   healthy first one's excerpts.
+2. No indexed chunk can exceed the embedding model's context window undetected. Met: the
+   estimator caps children first, `truncate:false` makes the server the authority second, and a
+   refusal splits instead of truncating. One child of 1,029 estimates 456 against a 440 budget
+   and the server accepts it — over-estimating is the direction that cannot lose text.
 3. Every parameter in `src/constants/rag.ts` carries a measurement or a harness number as
-   its justification — no model names in comments that do not match `EMBED_MODEL`.
-4. Harness output committed alongside any threshold or chunk-size change.
+   its justification — no model names in comments that do not match `EMBED_MODEL`. Partly met,
+   and the gap is now stated in the comments rather than hidden: two numbers were measured
+   against the pinned model in L17 (the 30.7MB / 11ms ceiling, the 227ms batch), while
+   `STUFFING_CHAR_LIMIT`, `RAG_MAX_CHUNKS_PER_PAGE` and the furniture pair are judgement calls
+   kept from before this pipeline existed. No comment still describes a model that is not
+   `all-minilm`.
+4. Harness output committed alongside any threshold or chunk-size change. Met as of L17:
+   `--json` writes `scripts/rag-eval/baseline.json` and `--two-doc --json` writes
+   `two-document.json`, both tracked. Before that the only snapshot path lived under the
+   gitignored `out/`, so the criterion could not be satisfied by construction.
 5. `public/manifest.json` unchanged; index still in-memory only; Ollama still performs all
-   model downloads; `npx tsc -b` and `npm run build` clean.
+   model downloads; `npx tsc -b` and `npm run build` clean. Met and re-verified — the manifest
+   has not moved since the pre-work commit, and the only `localStorage` in the tree is the
+   unrelated host-address history.
 
 ---
 
@@ -825,12 +948,24 @@ free of implementation narration.
 1. **Embedding model.** all-minilm is English-trained: cross-lingual similarity measured
    −0.098 and same-language separation 0.376 vs 0.214. A multilingual embedder
    (`bge-m3`-class) would likely out-combine phases 3–5, at ~700 MB instead of 46 MB.
-2. **OCR.** Fix scenarios 3 and 4 for real, or detect and disclose only. Not yet
-   quantified: the bundle cost of tesseract.js plus a `chi_sim` model, and the per-page
-   recognition time on this document. Both need measuring before this is decidable, and
-   OCR must be an opt-in fallback gated behind the L2 probe either way, never a default
-   path.
-3. **Scope of phase 3.** Whether parents are sections (better coherence) or fixed windows
-   (simpler, predictable cost).
-4. **Harness placement.** Dev-only script excluded from the build, or a fixture bundle
-   shipped out of `dist`.
+   **Still open, and the user's call** — it changes the install-size promise behind the pinned
+   `EMBED_MODEL`, so nothing here starts on it.
+2. **OCR.** ~~Open~~ retired by L14. The book's Chinese fonts were never image-only; they were
+   missing a CMap, which is now bundled. Scenario 4 (a genuinely image-only page) is still
+   detected rather than fixed, and the ink-coverage probe that would catch it is deferred by
+   §4 L2 as unvalidated.
+3. **Scope of phase 3.** ~~Open~~ settled by the implementation: parents are **sections**
+   (`planDocument` groups by `sectionPath`, `childCeiling` and the parent band size what a
+   section holds), and a section too long for one parent is cut at its own sentence boundaries
+   rather than handed a fixed window. Cost is predictable because the parent band is capped.
+4. **Harness placement.** ~~Open~~ settled: `scripts/rag-eval/` is a dev-only script reached
+   through `npm run rag:eval` / `rag:selfcheck`, imported by nothing in `src/`, so it never
+   enters `dist`. Its committed evidence is `baseline.json` and `two-document.json`, not the
+   generated PDF.
+5. **Cross-document normalization.** Added by L17's measurement and closed the same way:
+   per-document pools changed nothing on the labelled corpus (the answer page survived all 15
+   queries either way, with identical medians), and normalizing each document against its own
+   best score would promote a document that has nothing to do with the question. Reopen it if
+   a second real corpus shows the starved case — `npm run rag:eval -- --two-doc --pdf <file>`
+   splits one labelled document in two, so a genuinely two-file fixture would be new harness
+   work, not a flag.

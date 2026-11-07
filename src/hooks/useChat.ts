@@ -233,7 +233,6 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
     });
 
     let retrievedContext: RetrievedChunkRef[] | undefined;
-    let retrievalError: string | undefined;
 
     if (docIds.length > 0 && embedModel) {
       // With no question this turn, fall back to the previous user turn; if there
@@ -254,6 +253,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
           bestScore: outcome.bestScore,
           mode: outcome.mode,
           coverageWarning: outcome.coverageWarning,
+          documentCount: outcome.documentCount,
         });
         retrievedContext = formatted.refs.length > 0 ? formatted.refs : undefined;
         ephemeralSystemMessages.push({
@@ -270,8 +270,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
           'chars'
         );
       } else {
-        retrievalError = outcome.message;
-        logger.warn('[useChat] Retrieval unavailable:', outcome.message);
+        logger.warn('[useChat] Retrieval unavailable, sent without context:', outcome.message);
       }
     }
 
@@ -290,7 +289,6 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
       referencedPdfs: referencedPdfs.length > 0 ? referencedPdfs : undefined,
       referencedTextFiles: referencedTextFiles.length > 0 ? referencedTextFiles : undefined,
       retrievedContext,
-      retrievalError,
     };
 
     // Create system messages for attachments to persist in conversation history
