@@ -50,7 +50,7 @@ async function executeChatRounds(
 ): Promise<ChatRoundResult> {
   const { model, conversationHistory: initialHistory, enableThinking, tools, hostUrl, signal, isCancelled } = params;
 
-  let conversationHistory = [...initialHistory];
+  const conversationHistory = [...initialHistory];
   let toolRound = 0;
   let toolProgressBlocks: ToolProgressBlock[] = [];
   let thinkingBlocks: ThinkingBlock[] = [];

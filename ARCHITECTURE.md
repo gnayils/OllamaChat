@@ -1,207 +1,96 @@
-# Ollama Chat - New Architecture Diagram
+# Ollama Chat — Architecture
 
-## System Architecture
+Chrome MV3 extension: a React 19 + TypeScript chat page for a local (or LAN)
+Ollama server, with web search, tab/file context, and local RAG over large PDFs.
+Built with Vite + `vite-plugin-web-extension`; styling via Tailwind.
+
+## System Overview
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Chrome Extension                         │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-        ┌─────────────────────┴──────────────────────┐
-        │                                            │
-┌───────▼────────┐                          ┌────────▼────────┐
-│  Popup UI      │                          │  Background     │
-│  (React App)   │                          │  Service Worker │
-└───────┬────────┘                          └────────┬────────┘
-        │                                            │
-        │                                            │
-┌───────▼────────────────────────────────────────────▼────────┐
-│                    Message Passing Layer                    │
-│              (chrome.runtime.sendMessage)                   │
-└───────┬────────────────────────────────────────────┬────────┘
-        │                                            │
-        ▼                                            ▼
-┌──────────────────┐                      ┌──────────────────────┐
-│  Frontend        │                      │  Background Services │
-│  Services        │                      │                      │
-│                  │                      │  • ollamaService     │
-│  • contextProc.  │◄──── messages ──────►│  • webSearchService  │
-│  • toolExecutor  │                      │  • messageRouter     │
-│  • webSearch.ts  │                      └──────────┬───────────┘
-└────────┬─────────┘                                 │
-         │                                           │
-         │                                           │
-         ▼                                           ▼
-┌────────────────────────────────────────────────────────────────┐
-│                         API Layer                              │
-│                                                                │
-│  ┌──────────────────────┐          ┌────────────────────────┐  │
-│  │  api/ollama/         │          │  api/search/           │  │
-│  │                      │          │                        │  │
-│  │  • client.ts         │          │  • bing.ts             │  │
-│  │    - fetchModels     │          │  • duckduckgo.ts       │  │
-│  │    - checkConnection │          │    - searchDuckDuckGo  │  │
-│  │    - streamChat      │          └────────────────────────┘  │
-│  │    - parseStream     │                                      │
-│  └──────────────────────┘          ┌────────────────────────┐  │
-│                                    │  api/utils.ts          │  │
-│                                    │  - buildApiUrl         │  │
-│                                    │  - validateHostUrl     │  │
-│                                    └────────────────────────┘  │
-└────────────┬─────────────────────────────────┬─────────────────┘
-             │                                 │
-             │ HTTP Requests                   │ HTTP Requests
-             ▼                                 ▼
-  ┌──────────────────────┐          ┌──────────────────────┐
-  │  Ollama Server       │          │  Search Engines      │
-  │  localhost:11434     │          │  (Bing/DDG)          │
-  └──────────────────────┘          └──────────────────────┘
+┌────────────────────────────┐         ┌─────────────────────────────┐
+│  Extension page (React)    │         │  Background service worker  │
+│                            │         │                             │
+│  components/  UI           │         │  background/messageRouter   │
+│  hooks/       state logic  │ ──────► │  background/ollamaService   │
+│  services/    abstractions │ chrome. │                             │
+│  utils/       pure logic   │ runtime │  (DNR rules strip Origin/   │
+│                            │ messages│   Referer for /api/*)       │
+└────────────────────────────┘         └──────────────┬──────────────┘
+                                                      │
+                                           api/ (pure HTTP, no Chrome APIs)
+                                                      │
+                                        ┌─────────────┴─────────────┐
+                                        ▼                           ▼
+                                  Ollama server               Bing / DuckDuckGo
+                                  (chat, embed, pull)         (HTML search)
+```
 
-## Type System Architecture
+The page never calls `fetch` against Ollama directly: all server traffic goes
+through the background worker, which owns host permissions, streaming ports,
+and header rules. The message protocol is a typed discriminated union in
+`shared/messaging.ts` — requests, stream events, and response payloads.
 
-src/types/
-├── api.ts              # API Request/Response Types
-│   ├── ChatMessage
-│   ├── ChatRequest
-│   ├── ChatResponse
-│   ├── ModelInfo
-│   ├── Tool
-│   ├── ToolCall
-│   ├── ModelCapabilities
-│   └── ReferencedTab/PDF/TextFile
-│
-├── messages.ts         # UI Message Types
-│   ├── Message
-│   ├── ThinkingBlock
-│   ├── ToolProgressEntry
-│   └── ToolProgressBlock
-│
-├── search.ts           # Search & Tool Types
-│   ├── SearchResult
-│   └── ToolResult
-│
-└── index.ts            # Central Export Point
-    └── Re-exports all types
+## Source Layout
 
+```
+src/
+├── api/                  Pure HTTP. No chrome.* imports; usable anywhere.
+│   ├── ollama/client.ts    fetchModels, checkConnection, streamChat, show, embed, pull
+│   ├── search/             bing.ts, duckduckgo.ts (HTML parsing)
+│   └── utils.ts            buildApiUrl, validateHostUrl
+├── background/           Service worker: message routing, stream fan-out, DNR setup
+├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
+├── services/             Page-side abstractions over the messaging layer
+│   ├── ollama.ts           chatStream async generator (queue + keepalive port)
+│   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts
+│   └── rag/                ingest, embedding, embedClient, retrieve, capability,
+│                           embedModelProvision
+├── hooks/                useChat, useHostConnection, useRagIndex, useEmbedModel
+├── components/
+│   ├── composer/         useAttachments (single attachment store), useAttachmentMenu,
+│   │                     AttachmentChips, AttachmentMenu, types
+│   ├── message/          MarkdownContent, ReferencedAttachments, MessageSection,
+│   │                     ThinkingSection, ToolProgressSection
+│   └── *.tsx             App-level components compose the above
+├── utils/                Pure helpers (host permissions, PDF/text extraction, …)
+│   └── rag/              chunker, cjk, vectorStore (in-memory), blocks, pdfText,
+│                         scriptCensus, glyphLoss, tokenCost, selfCheck
+├── constants/            One definition per constant (endpoints, RAG budgets, DNR)
+└── types/                api.ts, messages.ts, search.ts, rag.ts (+ index re-exports)
+```
 
-## Data Flow Examples
+## Key Flows
 
-### 1. Fetching Models
-┌──────────┐      ┌──────────────┐      ┌───────────────┐      ┌──────────┐
-│ UI Compo │──►   │ useHostConn  │──►   │ services/     │──►   │Background│
-│ nent     │      │ tion hook    │      │ ollama.ts     │      │ Service  │
-└──────────┘      └──────────────┘      └───────┬───────┘      └────┬─────┘
-                                                │                   │
-                                                │                   ▼
-                                                │            ┌──────────────┐
-                                                │            │ api/ollama/  │
-                                                │            │ client.ts    │
-                                                │            └──────┬───────┘
-                                                │                   │
-                                                └───────────────────┘
-                                                            HTTP GET
-                                                            ▼
-                                                  ┌─────────────────┐
-                                                  │ Ollama /api/tags│
-                                                  └─────────────────┘
+### Streaming chat
+`useChat` → `services/ollama.chatStream` → `OLLAMA_CHAT_STREAM` → worker →
+`api/ollama.streamChat`. Chunks return as `OLLAMA_STREAM_CHUNK` messages matched
+by `requestId`; a long-lived port with keepalive pings keeps the worker alive
+during model loads. Tool rounds loop in `useChat` (search tools executed via
+`toolExecutor` → `WEB_SEARCH`).
 
-### 2. Streaming Chat
-┌──────────┐      ┌──────────┐      ┌───────────────┐      ┌───────────┐
-│ InputArea│──►   │ useChat  │──►   │ services/     │──►   │ Background│
-│ Component│      │ hook     │      │ ollama.ts     │      │ Service   │
-└──────────┘      └──────────┘      └───────┬───────┘      └────┬──────┘
-                                            │                   │
-                                            │                   ▼
-                                            │            ┌──────────────┐
-                                            │            │ api/ollama/  │
-                                            │            │ client.ts    │
-                                            │            └──────┬───────┘
-                                            │                   │
-                                            └──────────┬────────┘
-                                                       │ HTTP POST (stream)
-                                                       ▼
-                                              ┌──────────────────┐
-                                              │ Ollama /api/chat │
-                                              └────────┬─────────┘
-                                                       │
-                                                       │ Stream chunks
-                                                       ▼
-                                              ┌──────────────────┐
-                                              │ Background sends │
-                                              │ chunks via msg   │
-                                              └────────┬─────────┘
-                                                       │
-                                                       ▼
-                                              ┌──────────────────┐
-                                              │ AsyncGenerator   │
-                                              │ yields chunks    │
-                                              └────────┬─────────┘
-                                                       │
-                                                       ▼
-                                              ┌──────────────────┐
-                                              │ UI updates in    │
-                                              │ real-time        │
-                                              └──────────────────┘
+### Attachments and local RAG
+`useAttachments` owns one chronological attachment list (tabs, images, PDFs,
+text files) — the single source of truth; per-type views are derived. Small
+PDFs are stuffed into the prompt; large or text-lossy PDFs are chunked,
+embedded with `all-minilm` via the worker (`OLLAMA_EMBED`), and held in an
+in-memory vector store. Indexed PDFs stay attached across turns with empty
+content and a `docId`; `services/rag/retrieve` searches per question. If no
+embedding model exists yet, the document is deferred behind an install dialog
+and indexed once the pull (`OLLAMA_PULL`) completes. Budgets throughout are
+token budgets (CJK-weighted), not raw character counts.
 
-### 3. Context Processing (Tabs, PDFs, Text Files)
-┌──────────────────┐
-│ User Input       │
-│ (with @mentions) │
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐
-│ useChat hook     │
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐    ┌───────────────┐    ┌──────────┐
-│ services/        │──► │ Background    │──► │ Content  │
-│ contextProcessor │    │ Message Router│    │ Script   │
-└────────┬─────────┘    └───────────────┘    └────┬─────┘
-         │                                        │
-         ▼                                        ▼
-┌──────────────────┐                    ┌─────────────────┐
-│ pdfProcessor/    │                    │ Tab Content     │
-│ textFileProcessor│                    │ Extraction      │
-└──────────────────┘                    └─────────────────┘
+### Model capabilities
+Fetched eagerly per model into a cache in `App`; the selected model's
+capabilities are derived from that cache, and unsupported toggles reset on
+capability change. No duplicated capability state.
 
+## Principles
 
-
-## Key Architectural Principles
-
-1. **Separation of Concerns**
-   - API Layer: Pure HTTP communication
-   - Background Services: Chrome-specific logic
-   - Frontend Services: UI-facing abstractions
-   - Types: Centralized and organized
-
-2. **Single Source of Truth**
-   - One definition per type
-   - One implementation per API call
-   - One configuration per constant
-
-3. **Context Awareness**
-   - API layer: Context-agnostic (works anywhere)
-   - Background layer: Chrome API access
-   - UI layer: React component logic
-
-4. **Message-Based Communication**
-   - Frontend ↔ Background via chrome.runtime
-   - Standardized message format
-   - Proper error handling
-
-5. **Type Safety**
-   - No `any` types
-   - Strict TypeScript compilation
-   - Compile-time error detection
-
-
-## Benefits of New Architecture
-
-✅ **Maintainability**: Clear file organization, easy to find code
-✅ **Testability**: Pure functions can be unit tested independently
-✅ **Scalability**: Easy to add new features without modifying existing code
-✅ **Type Safety**: 100% TypeScript coverage
-✅ **Reusability**: API layer can be used in any extension context
-✅ **Security**: Input validation, prepared for permission restrictions
+1. **Separation of concerns** — api/ is Chrome-agnostic; background/ owns
+   chrome.* side effects; components render, hooks own stateful logic.
+2. **Single source of truth** — one type per shape, one implementation per API
+   call, one store per domain (attachments, capability cache, vector index).
+3. **Type safety** — strict TypeScript, no `any`; messages are discriminated
+   unions so illegal payloads fail at compile time.
+4. **Behavior over mechanics in the UI** — the composer shows attachments and
+   their state, never internal machinery.

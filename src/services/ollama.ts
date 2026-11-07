@@ -1,5 +1,7 @@
 import { sendExtensionMessage } from '../shared/messaging';
+import type { ExtensionStreamResponse } from '../shared/messaging';
 import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo } from '../types';
+import { DEFAULT_MODEL_CAPABILITIES } from '../constants/ollama';
 import { logger } from '../utils/logger';
 
 /**
@@ -35,7 +37,7 @@ export async function* chatStream(
   let lastActivityTime = Date.now();
 
   // Set up listener for streaming responses
-  const messageListener = (message: any) => {
+  const messageListener = (message: ExtensionStreamResponse) => {
     if (message.requestId !== requestId) return;
 
     if (message.type === 'OLLAMA_STREAM_CHUNK') {
@@ -64,7 +66,7 @@ export async function* chatStream(
   const portKeepaliveInterval = setInterval(() => {
     try {
       port.postMessage({ type: 'keepalive' });
-    } catch (e) {
+    } catch {
       // Port might be disconnected, ignore errors
     }
   }, 10000); // Send keepalive every 10 seconds
@@ -174,10 +176,5 @@ export async function getModelCapabilities(modelName: string, hostUrl?: string):
     modelName,
     hostUrl,
   });
-  return response.capabilities || {
-    supportsImages: false,
-    supportsTools: false,
-    supportsThinking: false,
-    supportsEmbedding: false,
-  };
+  return response.capabilities || DEFAULT_MODEL_CAPABILITIES;
 }

@@ -13,7 +13,6 @@
     "rag:eval": "node scripts/rag-eval/run.js"
   },
   "dependencies": {
-    "@types/highlight.js": "^9.12.4",
     "highlight.js": "^11.11.1",
     "pdfjs-dist": "^5.7.284",
     "react": "^19.2.4",

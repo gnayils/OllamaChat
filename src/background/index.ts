@@ -40,7 +40,7 @@ function setupOllamaRules(): void {
  * Opens the extension page in a new tab when clicked
  */
 function setupActionHandler(): void {
-  chrome.action.onClicked.addListener((_tab) => {
+  chrome.action.onClicked.addListener(() => {
     chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });
   });
 }

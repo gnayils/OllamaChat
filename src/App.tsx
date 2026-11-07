@@ -7,6 +7,7 @@ import { useHostConnection } from './hooks/useHostConnection';
 import { useChat } from './hooks/useChat';
 import { useEmbedModel } from './hooks/useEmbedModel';
 import { getModelCapabilities } from './services/ollama';
+import { DEFAULT_MODEL_CAPABILITIES } from './constants/ollama';
 import { logger } from './utils/logger';
 import './styles/globals.css';
 import type { ModelCapabilities, PdfAttachmentPayload } from './types';
@@ -31,13 +32,9 @@ function App() {
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
-  const [modelCapabilities, setModelCapabilities] = useState<ModelCapabilities>({
-    supportsImages: false,
-    supportsTools: false,
-    supportsThinking: false,
-    supportsEmbedding: false,
-  });
   const [allModelCapabilities, setAllModelCapabilities] = useState<Record<string, ModelCapabilities>>({});
+  const cachedCapabilities = allModelCapabilities[selectedModel];
+  const modelCapabilities = cachedCapabilities ?? DEFAULT_MODEL_CAPABILITIES;
   const composerRef = useRef<HTMLDivElement>(null);
   const [composerHeight, setComposerHeight] = useState(132);
 
@@ -85,38 +82,32 @@ function App() {
     loadCapabilities();
     
     return () => { cancelled = true; };
-  }, [models, isConnected, fullHostUrl]);
+  }, [models, isConnected, fullHostUrl, allModelCapabilities]);
 
   // Auto-select first model with text capability when models are loaded
-  useEffect(() => {
-    if (models.length > 0 && !selectedModel) {
-      const textCapableModel = models.find((model) => {
-        const capabilities = allModelCapabilities[model.name];
-        // Only select if capabilities are loaded AND model has text capability
-        return capabilities?.capabilities?.includes('completion');
-      });
-      if (textCapableModel) {
-        setSelectedModel(textCapableModel.name);
-      }
+  if (models.length > 0 && !selectedModel) {
+    const textCapableModel = models.find((model) => {
+      const capabilities = allModelCapabilities[model.name];
+      // Only select if capabilities are loaded AND model has text capability
+      return capabilities?.capabilities?.includes('completion');
+    });
+    if (textCapableModel) {
+      setSelectedModel(textCapableModel.name);
     }
-  }, [models, selectedModel, allModelCapabilities]);
+  }
 
-  // Update model capabilities when selected model changes (using cached data)
-  useEffect(() => {
-    if (selectedModel && allModelCapabilities[selectedModel]) {
-      const capabilities = allModelCapabilities[selectedModel];
-      logger.log('Using cached capabilities for:', selectedModel, capabilities);
-      setModelCapabilities(capabilities);
-      // Reset web search if model doesn't support tools
-      if (!capabilities.supportsTools) {
-        setWebSearchEnabled(false);
-      }
-      // Reset thinking if model doesn't support thinking
-      if (!capabilities.supportsThinking) {
-        setThinkingEnabled(false);
-      }
+  // Reset toggles the selected model cannot support; render-time adjustment
+  // because capabilities can arrive after the model was already selected.
+  const [appliedCapabilities, setAppliedCapabilities] = useState(cachedCapabilities);
+  if (cachedCapabilities !== appliedCapabilities) {
+    setAppliedCapabilities(cachedCapabilities);
+    if (cachedCapabilities && !cachedCapabilities.supportsTools) {
+      setWebSearchEnabled(false);
     }
-  }, [selectedModel, allModelCapabilities]);
+    if (cachedCapabilities && !cachedCapabilities.supportsThinking) {
+      setThinkingEnabled(false);
+    }
+  }
 
   const handleSendMessage = (content: string, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => {
     if (!selectedModel) {
@@ -148,13 +139,6 @@ function App() {
     clearConnectionError();
     // Reset selected model when host URL changes
     setSelectedModel('');
-    // Reset model capabilities
-    setModelCapabilities({
-      supportsImages: false,
-      supportsTools: false,
-      supportsThinking: false,
-      supportsEmbedding: false,
-    });
   };
 
   const handleConnect = () => {

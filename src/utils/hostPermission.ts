@@ -11,20 +11,17 @@ import { logger } from '../utils/logger';
  * @returns Promise resolving to true if permission was granted
  */
 export async function requestHostPermission(hostUrl: string): Promise<boolean> {
-  // Extract hostname and port from the URL
-  let hostname: string;
-  
   // Remove protocol if present
   const cleanUrl = hostUrl.replace(/^https?:\/\//, '');
-  
+
   // Extract hostname (with or without port)
   const match = cleanUrl.match(/^([^:/]+)(:\d+)?/);
   if (!match) {
     logger.error('[HostPermission] Invalid host URL format:', hostUrl);
     return false;
   }
-  
-  hostname = match[1];
+
+  const hostname = match[1];
   const port = match[2] || '';
   
   // Construct the origin pattern
