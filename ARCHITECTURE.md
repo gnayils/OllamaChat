@@ -28,7 +28,8 @@ Built with Vite + `vite-plugin-web-extension`; styling via Tailwind.
 The page never calls `fetch` against Ollama directly: all server traffic goes
 through the background worker, which owns host permissions, streaming ports,
 and header rules. The message protocol is a typed discriminated union in
-`shared/messaging.ts` — requests, stream events, and response payloads.
+`shared/messaging.ts`: requests, stream events, and a `ResponseByRequestType`
+map that types both the page-side sender and every router handler.
 
 ## Source Layout
 

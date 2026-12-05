@@ -57,12 +57,14 @@ migrated — never when a parallel abstraction merely exists.
 | done | One host-disconnect transition | `useHostConnection.markDisconnected`; `clearConnectionError` and the picker's dead loading branch deleted (c0eafe5) |
 | done | Audit the attachment extractors for shared validation | judged not duplicate: PDF and text results and checks differ; only the accept lists and ceilings are shared, and those are already constants |
 | done | One id generator | `utils/id.createId`; assistant no longer offsets by 1 ms; 2 cases (97c0808) |
+| done | One popover ceiling | `constants/ui.POPOVER_MAX_SIZE`; the panel and the flip-above maths read one number (d3acf30) |
+| done | One request-to-response contract | `shared/messaging.ResponseByRequestType`; sender and router handlers typed by the map; guard probe-tested (3e0a742) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One ceiling for popover size | `PopoverPanel` hardcodes `max-w/max-h-[400px]`; `useAttachmentMenu` repeats 400 as `dropdownMaxHeight/dropdownMaxWidth` for its flip-above maths |
+| next | One index-request shape | `PendingRagDoc` in `composer/types.ts` repeats every field of `hooks/useRagIndex.IndexRequest` minus the model, and `useAttachments` maps both into `startIndex` by hand |
 
 ## Later
 

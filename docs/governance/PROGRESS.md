@@ -90,6 +90,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 31 | One anchored-menu surface | `components/PopoverPanel`; portal, panel classes, scroll body and the 400 px ceiling exist once | cdcb108 |
 | 32 | One host-disconnect transition | `useHostConnection.markDisconnected`; dead `clearConnectionError` and picker loading branch deleted | c0eafe5 |
 | 33 | One id generator | `utils/id.createId`; local `newId`, `Date.now()` message ids and the `+1` assistant offset deleted | 97c0808 |
+| 34 | One popover ceiling | `constants/ui.POPOVER_MAX_SIZE`; panel clamp and flip-above fallback read one number | d3acf30 |
+| 35 | One request-to-response contract | `shared/messaging.ResponseByRequestType`; 7 dead interfaces revived, 8 inline shapes deleted, sender and handlers typed | 3e0a742 |
 
 ### Batch 5 behavior notes
 
@@ -532,6 +534,33 @@ convention. See `decisions/0001-layering-and-verification.md`.
   back; nothing parses their format.
 - `tests/id.test.ts` (2 cases) pins the prefix format and the no-collision
   property for ids minted in one burst.
+
+### Batch 34 behavior notes
+
+- The 400 px menu ceiling now lives once in `constants/ui.POPOVER_MAX_SIZE`.
+  `PopoverPanel` clamps with inline style and the attachment menu's
+  flip-above fallback reads the same constant; before, the number existed in
+  Tailwind arbitrary classes and again as two locals in `useAttachmentMenu`.
+- No visual change: the panel's computed max-width and max-height are the same
+  400 px it had as classes.
+
+### Batch 35 behavior notes
+
+- `shared/messaging` now owns one request-to-response map.
+  `sendExtensionMessage` infers its result from the request's `type`, and the
+  router's `Handler<K>` must return `ResponseByRequestType[K]`, so the page and
+  the worker meet on the same declaration instead of two inline shapes.
+- Deleted: eight anonymous response shapes at call sites; the two identical
+  acks merged into `StreamStartAck`; and the optional `error` fields on success
+  payloads — the sender rejects an error response, so a resolved value never
+  carries one. The runtime guard that produces that rejection stays.
+- `EveryRequestHasAResponse` is a compile-time guard: a request type added
+  without a response entry fails its constraint. Probe-tested by removing
+  `TAB_QUERY` from the map — tsc failed at the guard, the router and both tab
+  call sites; restored, all gates pass.
+- Callers that defended with `|| []` / `?? []` now return the field directly,
+  because the contract makes it non-optional. Behavior preserved: the router
+  still answers thrown handlers with `{error}` and the sender still rejects it.
 
 ## Known product decisions pending user confirmation
 
