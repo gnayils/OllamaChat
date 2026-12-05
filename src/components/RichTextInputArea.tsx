@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { TabInfo } from '../shared/messaging';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
+import { TEXT_FILE_ACCEPT } from '../utils/textFileProcessor';
 import { logger } from '../utils/logger';
 import type { PdfAttachmentPayload } from '../types';
 import EmbedModelInstallDialog from './EmbedModelInstallDialog';
@@ -21,8 +22,6 @@ interface RichTextInputAreaProps {
   isConnected: boolean;
   rag: RagComposerProps;
 }
-
-const TEXT_FILE_ACCEPT = '.txt,.log,.sh,.bash,.xml,.json,.yaml,.yml,.md,.markdown,.csv,.html,.htm,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.rb,.go,.rs,.swift,.kt,.scala';
 
 const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   onSendMessage,
@@ -169,9 +168,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     }
   };
 
-  const acceptAttribute = supportsImages
-    ? `image/*,.pdf,application/pdf,${TEXT_FILE_ACCEPT}`
-    : `.pdf,application/pdf,${TEXT_FILE_ACCEPT}`;
+  const acceptAttribute = supportsImages ? `image/*,${TEXT_FILE_ACCEPT}` : TEXT_FILE_ACCEPT;
 
   return (
     <div className="w-full glass border-t border-border-primary px-4 py-4">

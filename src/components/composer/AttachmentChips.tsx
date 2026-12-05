@@ -1,6 +1,6 @@
 import React from 'react';
 import type { RagAttachmentState } from '../../types';
-import { formatFileSize } from '../../utils/textFileProcessor';
+import { formatFileSize } from '../../utils/format';
 import RagIndexChip from '../RagIndexChip';
 import type { Attachment, ImageAttachment, TabAttachment, TextFileAttachment } from './types';
 

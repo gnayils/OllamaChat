@@ -8,7 +8,7 @@ import type {
   PdfAttachmentPayload,
 } from '../types';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';
-import { formatFileSize } from '../utils/textFileProcessor';
+import { formatFileSize } from '../utils/format';
 import { getIndex } from '../utils/rag/vectorStore';
 import { logger } from '../utils/logger';
 
@@ -148,7 +148,7 @@ export async function processUserContext(
     // Build system messages for each text file
     const textFileSystemMessages = textFiles.map(file => ({
       role: 'system' as const,
-      content: `The user has attached this text file:\n\n[Text File]\nFilename: ${file.name}\nSize: ${formatFileSize(file.size)} bytes\nContent:\n${file.content}\n\nPlease use this file content to answer the user's questions.`
+      content: `The user has attached this text file:\n\n[Text File]\nFilename: ${file.name}\nSize: ${formatFileSize(file.size)}\nContent:\n${file.content}\n\nPlease use this file content to answer the user's questions.`
     }));
     
     systemMessages.push(...textFileSystemMessages);

@@ -8,6 +8,7 @@ import { logger } from './logger';
 import { STUFFING_CHAR_LIMIT } from '../constants/rag';
 import { addCensus, censusText, emptyCensus } from './rag/scriptCensus';
 import { joinTextItems } from './rag/pdfText';
+import { normalizeExtractedText } from './text';
 import type { PdfTextItemLike } from './rag/pdfText';
 import {
   SHOW_OP_NAMES,
@@ -124,33 +125,11 @@ export function formatPagesForContext(pages: PdfPage[]): string {
     .map((page) => `\n\n--- Page ${page.page} ---\n${page.text}`)
     .join('');
 
-  return cleanAndFormatText(fullText).substring(0, STUFFING_CHAR_LIMIT).trim();
+  return normalizeExtractedText(fullText).substring(0, STUFFING_CHAR_LIMIT).trim();
 }
 
 /**
- * Clean and format extracted text for LLM consumption
- * @param text - Raw extracted text
- * @returns Cleaned and formatted text
- */
-function cleanAndFormatText(text: string): string {
-  // Remove excessive whitespace and normalize line breaks
-  let cleaned = text
-    .replace(/\r\n/g, '\n')           // Normalize line endings
-    .replace(/\n{3,}/g, '\n\n')       // Replace 3+ newlines with 2
-    .replace(/[ \t]+/g, ' ')          // Replace multiple spaces/tabs with single space
-    .trim();
-  
-  // Remove lines that are only whitespace
-  cleaned = cleaned
-    .split('\n')
-    .filter(line => line.trim().length > 0)
-    .join('\n');
-  
-  return cleaned;
-}
-
-/**
- * Check if a file is a valid PDF by checking its magic number
+ * Check if a file is a valid PDF by MIME type or extension.
  * @param file - File to check
  * @returns True if the file appears to be a PDF
  */

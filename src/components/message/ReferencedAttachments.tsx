@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Message } from '../../types';
-import { formatFileSize } from '../../utils/textFileProcessor';
+import { formatFileSize } from '../../utils/format';
 
 interface ReferencedAttachmentsProps {
   message: Message;
