@@ -89,6 +89,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 30 | One chrome for attachment chips | `components/AttachmentChip`; shell tone, remove badge, spinner and warning icon exist once | 1625247 |
 | 31 | One anchored-menu surface | `components/PopoverPanel`; portal, panel classes, scroll body and the 400 px ceiling exist once | cdcb108 |
 | 32 | One host-disconnect transition | `useHostConnection.markDisconnected`; dead `clearConnectionError` and picker loading branch deleted | c0eafe5 |
+| 33 | One id generator | `utils/id.createId`; local `newId`, `Date.now()` message ids and the `+1` assistant offset deleted | 97c0808 |
 
 ### Batch 5 behavior notes
 
@@ -515,6 +516,22 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Behavior preserved: error copy unchanged on all four paths, host history and
   the permission request untouched, and the model list still empties when the
   address changes.
+
+### Batch 33 behavior notes
+
+- Every locally minted id now comes from `utils/id.createId(prefix)`:
+  `${prefix}-${crypto.randomUUID()}`. Covers message ids (`user`,
+  `assistant`, `ctx-*`), attachment chips (`image`, `pdf`, `textfile`, `tab`)
+  and the stream request ids (`chat`, `pull`) that correlate a port.
+- Deleted the composer's private `newId` duplicate, the `Date.now()` ids in
+  `turnContext` (including the per-index suffix that disambiguated same-ms
+  context messages) and the `(Date.now() + 1)` assistant-id offset in
+  `useChat` — with a UUID the user and assistant messages of one turn can
+  never collide, so the offset has no job left.
+- Request ids stay opaque: the worker keys `StreamJobs` by them and echoes them
+  back; nothing parses their format.
+- `tests/id.test.ts` (2 cases) pins the prefix format and the no-collision
+  property for ids minted in one burst.
 
 ## Known product decisions pending user confirmation
 

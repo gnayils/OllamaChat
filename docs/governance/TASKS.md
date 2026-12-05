@@ -56,19 +56,19 @@ migrated — never when a parallel abstraction merely exists.
 | done | One anchored-menu surface | `components/PopoverPanel`; three inline portal bodies deleted (cdcb108) |
 | done | One host-disconnect transition | `useHostConnection.markDisconnected`; `clearConnectionError` and the picker's dead loading branch deleted (c0eafe5) |
 | done | Audit the attachment extractors for shared validation | judged not duplicate: PDF and text results and checks differ; only the accept lists and ceilings are shared, and those are already constants |
+| done | One id generator | `utils/id.createId`; assistant no longer offsets by 1 ms; 2 cases (97c0808) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One id generator | `useAttachments` has a local `newId(prefix)` over `crypto.randomUUID`, while `turnContext` builds `Date.now()` ids and `useChat` offsets the assistant id by `+1` to dodge a same-millisecond collision; request ids in `ollama`/`embedClient` are a third form |
+| next | One ceiling for popover size | `PopoverPanel` hardcodes `max-w/max-h-[400px]`; `useAttachmentMenu` repeats 400 as `dropdownMaxHeight/dropdownMaxWidth` for its flip-above maths |
 
 ## Later
 
 | Status | Task | Notes |
 | --- | --- | --- |
 | next | Give the attachment menu the shared popover lifecycle | deliberately not merged in c5a75f6: flip-above is a different placement rule; revisiting needs a browser check |
-| next | One ceiling for popover size | `PopoverPanel` hardcodes `max-w/max-h-[400px]`; `useAttachmentMenu` repeats 400 as `dropdownMaxHeight/dropdownMaxWidth` for its flip-above maths |
 
 ## Parked / needs a product decision
 
