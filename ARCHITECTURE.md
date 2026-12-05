@@ -43,12 +43,14 @@ src/
 ├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
 ├── services/             Page-side abstractions over the messaging layer
 │   ├── portStream.ts       worker-stream transport: keepalive, watchdog, abort
+│   ├── turnContext.ts      one turn's prompt: attachments, excerpts, history
 │   ├── chatTurn.ts         one user turn: stream, run tools, repeat
 │   ├── ollama.ts           chatStream over portStream; request/response helpers
 │   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts
 │   └── rag/                ingest, embedding, embedClient, retrieve, capability,
 │                           documentRoute (stuff/index/defer), embedModelProvision
-├── hooks/                useChat, useHostConnection, useRagIndex, useEmbedModel,
+├── hooks/                useChat (state + per-turn abort; assembly is in services),
+│                         useHostConnection, useRagIndex, useEmbedModel,
 │                         useModelSelection (capability cache + gated toggles),
 │                         useAnchoredPopover (popover lifecycle)
 ├── components/

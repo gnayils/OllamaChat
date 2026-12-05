@@ -49,7 +49,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | vector indexes | `utils/rag/vectorStore` | module-level Map, page-side only |
 | embed-model install | `hooks/useEmbedModel` | server identity invalidates progress |
 | model capability cache + selection | `hooks/useModelSelection` | cache is keyed by host; owns the selected model and the capability-gated toggles |
-| chat messages / stream | `hooks/useChat` | ephemeral turn context never persisted |
+| chat messages / stream | `hooks/useChat` | prompt assembly is `services/turnContext`; ephemeral turn context never persisted |
 | host + model list | `hooks/useHostConnection` | history in localStorage |
 
 ## Batch log
@@ -83,6 +83,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 24 | Tunable SSOT | search default lives only in `SEARCH_CONFIG`; textarea ceiling named once | 5aa30b5 |
 | 25 | Stream job lifecycle | `background/streamJobs`; the router's controller map is gone | dc1143f |
 | 26 | One failed-response adapter | `api/utils.toApiError`; `safeFetch` stops discarding Ollama's reason | 42ffb96 |
+| 27 | Turn preparation out of React | `services/turnContext`; one per-turn abort signal; dead marker helper deleted | bde8bfe |
 
 ### Batch 5 behavior notes
 
@@ -382,6 +383,30 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/apiErrors.test.ts` (8 cases) pins the JSON-detail, short-text, empty,
   oversized and unreadable bodies plus `safeFetch`'s reject/pass-through/network
   paths.
+
+### Batch 27 behavior notes
+
+- `services/turnContext.prepareTurnContext` now owns the whole prompt assembly
+  that was inline in `useChat`: attachment context classification, excerpt
+  retrieval (including the previous-user-turn fallback query and the
+  context-length budget), the persisted messages, and the conversation history.
+  It returns either `{ cancelled: true }` or the two message lists; `useChat`
+  keeps React state and the assistant message.
+- Cancellation has one representation: the turn's `AbortController`. `useChat`
+  no longer keeps an `isCancelledRef`, `runChatTurn` reads
+  `() => controller.signal.aborted`, and Stop/New Chat only abort. The controller
+  is created before context preparation, so a cancel during tab processing or
+  retrieval is now honoured instead of running to completion and being
+  discarded.
+- Deleted: `isRetrievedContextMessage`, which had no caller; its comment
+  claimed filtering that `useChat` had stopped doing. `selfCheck` now asserts
+  against `RETRIEVED_CONTEXT_MARKER` instead of a second literal.
+- Behavior preserved: attachment system messages persist, indexed-document
+  notices and excerpts stay ephemeral, refs ride on the user message, and the
+  assistant message is still filtered out on failure when it is empty.
+- `tests/turnContext.test.ts` (8 cases) covers persisted-vs-ephemeral ordering,
+  refs, the fallback query, processed-content queries, retrieval skips,
+  retrieval failure, and cancellation before and during retrieval.
 
 ## Known product decisions pending user confirmation
 

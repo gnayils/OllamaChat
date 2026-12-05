@@ -49,12 +49,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One home for the search default and the textarea ceiling | `SEARCH_CONFIG` only; stale `runChatTurn` reference fixed (5aa30b5) |
 | done | One lifecycle for fire-and-forget stream jobs | `background/streamJobs.StreamJobs`; router controller map deleted; 6 cases (dc1143f) |
 | done | One failure description for HTTP responses | `api/utils.toApiError` + `safeFetch` context; `NetworkError` deleted; 8 cases (42ffb96) |
+| done | Turn preparation outside React | `services/turnContext`; one per-turn abort signal; dead `isRetrievedContextMessage` deleted; 8 cases (bde8bfe) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Audit `useChat` for duplicated assistant-message and cancellation handling | the hook is the last file mixing message assembly with transport concerns |
+| next | Audit `useAttachments` for duplicated extraction/install paths | the hook keeps state and side effects; check whether the pending-install effect repeats the addPdf logic |
 
 ## Later
 
