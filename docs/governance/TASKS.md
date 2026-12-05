@@ -60,12 +60,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One popover ceiling | `constants/ui.POPOVER_MAX_SIZE`; the panel and the flip-above maths read one number (d3acf30) |
 | done | One request-to-response contract | `shared/messaging.ResponseByRequestType`; sender and router handlers typed by the map; guard probe-tested (3e0a742) |
 | done | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` (3e91c03) |
+| done | One stream-start send | `shared/messaging.postExtensionMessage`; both raw start sends typed (a750a29) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One stream-start send | `chatStream` and `pullModelWithProgress` call `chrome.runtime.sendMessage` directly for their start request, bypassing the typed protocol; a `postExtensionMessage` helper would type-check them |
+| next | One stream port name | `services/portStream` builds `ollama-stream-<id>` and `background/messageRouter` parses the same prefix with a literal; one shared builder/parser removes the split-brain |
 
 ## Later
 

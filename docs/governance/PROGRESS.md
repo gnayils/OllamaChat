@@ -93,6 +93,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 34 | One popover ceiling | `constants/ui.POPOVER_MAX_SIZE`; panel clamp and flip-above fallback read one number | d3acf30 |
 | 35 | One request-to-response contract | `shared/messaging.ResponseByRequestType`; 7 dead interfaces revived, 8 inline shapes deleted, sender and handlers typed | 3e0a742 |
 | 36 | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` names the file fields | 3e91c03 |
+| 37 | One stream-start send | `shared/messaging.postExtensionMessage`; the two raw start sends are type-checked | a750a29 |
 
 ### Batch 5 behavior notes
 
@@ -578,6 +579,18 @@ convention. See `decisions/0001-layering-and-verification.md`.
   objects in `documentRoute.test.ts` are unchanged.
 - Behavior preserved: a blocking assessment still registers an index without an
   embedding model, and the attach/drop install flow is untouched.
+
+### Batch 37 behavior notes
+
+- `shared/messaging.postExtensionMessage` is the one way to fire a request
+  whose answer is ignored. `chatStream` and `pullModelWithProgress` used a raw
+  `chrome.runtime.sendMessage` for their start request, which bypassed the
+  typed protocol: a misspelled field compiled and failed silently at runtime,
+  showing up only as a stream that never starts. Both now send through the
+  helper; the start message still resolves on the ack, which is still ignored,
+  and failures are still reported by the port stream.
+- Probe-tested: renaming `requestId` to `requestID` in the chat start message
+  fails tsc (TS2561/TS2552); restored, all gates pass.
 
 ## Known product decisions pending user confirmation
 
