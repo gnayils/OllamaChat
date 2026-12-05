@@ -24,7 +24,6 @@ function App() {
     hostHistory,
     connect,
     refreshModels,
-    clearConnectionError,
   } = useHostConnection();
   
   // Memoize chat host URL to prevent unnecessary re-renders
@@ -80,9 +79,9 @@ function App() {
   };
 
   const handleHostUrlChange = (url: string) => {
+    // Changing the address already resets the connection state in the hook; the
+    // selected model belongs to the previous host, so it is cleared here.
     setHostUrl(url);
-    clearConnectionError();
-    // Reset selected model when host URL changes
     setSelectedModel('');
   };
 
@@ -115,7 +114,6 @@ function App() {
           models,
           selectedModel,
           onModelChange: setSelectedModel,
-          isLoading: false,
           modelCapabilitiesCache: allModelCapabilities,
         }}
         connection={{
