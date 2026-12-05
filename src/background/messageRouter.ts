@@ -13,15 +13,15 @@ import { SEARCH_CONFIG } from '../constants/search';
 import { isOversizeRejection } from '../shared/embedContract';
 import { sendStreamMessage } from '../shared/messaging';
 import { handleChatStream, handleModelPull } from './ollamaService';
+import { StreamJobs } from './streamJobs';
 import { extractTabContent, listTabs } from './tabs';
 import type { ExtensionRequest } from '../shared/messaging';
 import type { SearchEngine } from '../types/search';
 import { logger } from '../utils/logger';
 import { errorMessage } from '../utils/errors';
 
-// Abort controllers for in-flight streams and pulls, keyed by requestId. The
-// page's port disconnecting is the cancel signal.
-const streamControllers = new Map<string, AbortController>();
+// Stream jobs live until their port disconnects; the map is owned by StreamJobs.
+const streamJobs = new StreamJobs();
 
 type RequestOf<K extends ExtensionRequest['type']> = Extract<ExtensionRequest, { type: K }>;
 
@@ -63,23 +63,18 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
   OLLAMA_CHAT_STREAM: ({ request: chatRequest, hostUrl, requestId }) => {
     logger.log('[Message Router] OLLAMA_CHAT_STREAM received, requestId:', requestId);
 
-    const controller = new AbortController();
-    streamControllers.set(requestId, controller);
-
-    // Fire-and-forget: chat chunks, completion and failures all travel on the
-    // stream channel. A rejection here is a bug, not a request failure.
-    handleChatStream(chatRequest, hostUrl, requestId, controller.signal)
-      .catch(async (error) => {
+    return streamJobs.start(
+      requestId,
+      (signal) => handleChatStream(chatRequest, hostUrl, requestId, signal),
+      async (error) => {
         logger.error('[Message Router] Ollama chat stream error:', error);
         await sendStreamMessage({
           type: 'OLLAMA_STREAM_ERROR',
           requestId,
           error: errorMessage(error),
         });
-      })
-      .finally(() => streamControllers.delete(requestId));
-
-    return { started: true };
+      }
+    );
   },
 
   OLLAMA_EMBED: async ({ model, input, hostUrl }) => ({
@@ -93,23 +88,18 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
   OLLAMA_PULL: ({ model, hostUrl, requestId }) => {
     logger.log('[Message Router] OLLAMA_PULL received, model:', model, 'requestId:', requestId);
 
-    const controller = new AbortController();
-    streamControllers.set(requestId, controller);
-
-    // Fire-and-forget: a pull runs for minutes, far past the message timeout.
-    // Port disconnect aborts the controller, and Ollama resumes the download.
-    handleModelPull(model, hostUrl, requestId, controller.signal)
-      .catch(async (error) => {
+    return streamJobs.start(
+      requestId,
+      (signal) => handleModelPull(model, hostUrl, requestId, signal),
+      async (error) => {
         logger.error('[Message Router] Ollama pull error:', error);
         await sendStreamMessage({
           type: 'OLLAMA_PULL_ERROR',
           requestId,
           error: errorMessage(error),
         });
-      })
-      .finally(() => streamControllers.delete(requestId));
-
-    return { started: true };
+      }
+    );
   },
 
   TAB_QUERY: async ({ filter }) => ({ tabs: await listTabs(filter) }),
@@ -191,8 +181,7 @@ export function setupMessageRouter(): void {
 
     port.onDisconnect.addListener(() => {
       logger.log('[Message Router] Port disconnected for streaming:', requestId);
-      streamControllers.get(requestId)?.abort();
-      streamControllers.delete(requestId);
+      streamJobs.cancel(requestId);
     });
   });
 }
