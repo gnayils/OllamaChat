@@ -37,7 +37,7 @@ map that types both the page-side sender and every router handler.
 src/
 ├── api/                  Pure HTTP. No chrome.* imports; usable anywhere.
 │   ├── ollama/client.ts    fetchModels, checkConnection, streamChat, show, embed, pull
-│   ├── search/             bing.ts, duckduckgo.ts (HTML parsing)
+│   ├── search.ts           HTML search: one transport, per-engine parser map
 │   ├── ndjson.ts           the one NDJSON stream reader
 │   └── utils.ts            ApiError, toApiError/safeFetch, buildApiUrl, withDeadline
 ├── background/           Service worker: routing, stream jobs (start/cancel/release), DNR setup

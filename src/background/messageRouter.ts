@@ -7,8 +7,7 @@
  */
 
 import * as ollamaApi from '../api/ollama/client';
-import { searchDuckDuckGo } from '../api/search/duckduckgo';
-import { searchBing } from '../api/search/bing';
+import { SEARCH_ENGINES, searchHtml } from '../api/search';
 import { SEARCH_CONFIG } from '../constants/search';
 import { isOversizeRejection } from '../shared/embedContract';
 import { sendStreamMessage } from '../shared/messaging';
@@ -17,25 +16,11 @@ import { handleChatStream, handleModelPull } from './ollamaService';
 import { StreamJobs } from './streamJobs';
 import { extractTabContent, listTabs } from './tabs';
 import type { ExtensionRequest, ResponseByRequestType } from '../shared/messaging';
-import type { SearchEngine, SearchResult } from '../types/search';
 import { logger } from '../utils/logger';
 import { errorMessage } from '../utils/errors';
 
 // Stream jobs live until their port disconnects; the map is owned by StreamJobs.
 const streamJobs = new StreamJobs();
-
-/**
- * One entry per engine: the parser and the name its failure copy uses. The
- * record makes the vocabulary exhaustive — a third engine fails type-checking
- * until it is handled here.
- */
-const SEARCH_ENGINES: Record<
-  SearchEngine,
-  { label: string; search: (query: string, maxResults: number) => Promise<SearchResult[]> }
-> = {
-  bing: { label: 'Bing', search: searchBing },
-  duckduckgo: { label: 'DuckDuckGo', search: searchDuckDuckGo },
-};
 
 type RequestOf<K extends ExtensionRequest['type']> = Extract<ExtensionRequest, { type: K }>;
 
@@ -46,10 +31,11 @@ type Handler<K extends ExtensionRequest['type']> = (
 
 const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
   WEB_SEARCH: async ({ query, maxResults, engine }) => {
-    const { label, search } = SEARCH_ENGINES[engine || SEARCH_CONFIG.DEFAULT_ENGINE];
+    const chosen = engine || SEARCH_CONFIG.DEFAULT_ENGINE;
+    const { label } = SEARCH_ENGINES[chosen];
 
     try {
-      return { results: await search(query, maxResults) };
+      return { results: await searchHtml(chosen, query, maxResults) };
     } catch (error) {
       const message = errorMessage(error, 'Unknown error');
       throw new Error(
