@@ -1,8 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
-import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, SendMessageRequest, RetrievedChunkRef } from '../types';
-import { executeToolCalls } from '../services/toolExecutor';
-import { MAX_TOOL_ROUNDS } from '../constants/chat';
+import type { Message, Tool, ChatMessage, SendMessageRequest, RetrievedChunkRef } from '../types';
+import { runChatTurn } from '../services/chatTurn';
 import { webSearchToolDefinition } from '../services/webSearch';
 import { processUserContext } from '../services/contextProcessor';
 import { contextBudgetChars, formatRetrievedContext, retrieveContext } from '../services/rag/retrieve';
@@ -24,167 +22,6 @@ interface UseChatReturn {
   clearMessages: () => void;
   stopGeneration: () => void;
 }
-
-interface ChatRoundResult {
-  thinkingBlocks: ThinkingBlock[];
-  toolProgressBlocks: ToolProgressBlock[];
-}
-
-interface ChatRoundParams {
-  model: string;
-  conversationHistory: ChatMessage[];
-  enableThinking: boolean;
-  tools: Tool[] | undefined;
-  hostUrl?: string;
-  assistantMessageId: string;
-  signal?: AbortSignal;
-  isCancelled: () => boolean;
-}
-
-/**
- * Execute multi-round chat with tool calling support.
- * Handles streaming responses and tool execution loops.
- */
-async function executeChatRounds(
-  params: ChatRoundParams,
-  updateMessage: (content: string, thinkingBlocks: ThinkingBlock[], toolProgressBlocks: ToolProgressBlock[]) => void
-): Promise<ChatRoundResult> {
-  const { model, conversationHistory: initialHistory, enableThinking, tools, hostUrl, signal, isCancelled } = params;
-
-  const conversationHistory = [...initialHistory];
-  let toolRound = 0;
-  let toolProgressBlocks: ToolProgressBlock[] = [];
-  let thinkingBlocks: ThinkingBlock[] = [];
-
-  while (toolRound <= MAX_TOOL_ROUNDS) {
-    let toolCalls: ToolCall[] | undefined;
-    let isDone = false;
-    let currentThinking = '';
-    let currentContent = '';
-    const currentRound = toolRound;
-    let currentToolEntries: ToolProgressEntry[] = [];
-
-    // Stream response
-    for await (const response of chatStream({
-      model,
-      messages: conversationHistory,
-      stream: true,
-      think: enableThinking,
-      tools,
-    }, hostUrl, signal)) {
-      if (response.message?.thinking) {
-        currentThinking += response.message.thinking;
-      }
-
-      if (response.message?.content) {
-        currentContent += response.message.content;
-      }
-
-      if (response.message?.tool_calls && response.message.tool_calls.length > 0) {
-        toolCalls = response.message.tool_calls;
-      }
-
-      if (isCancelled()) {
-        break;
-      }
-
-      const streamingThinkingBlocks = currentThinking
-        ? [...thinkingBlocks.filter(b => b.round !== currentRound), { round: currentRound, content: currentThinking, isComplete: false }]
-        : [...thinkingBlocks.filter(b => b.round !== currentRound)];
-
-      updateMessage(currentContent, streamingThinkingBlocks, toolProgressBlocks);
-
-      if (response.done) {
-        isDone = true;
-        if (response.message?.tool_calls && response.message.tool_calls.length > 0) {
-          toolCalls = response.message.tool_calls;
-        }
-        break;
-      }
-    }
-
-    logger.log('Stream ended. toolCalls:', toolCalls, 'isDone:', isDone);
-
-    // No tool calls — finalize thinking and exit
-    if (!toolCalls || toolCalls.length === 0) {
-      if (currentThinking) {
-        thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
-        thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
-      }
-      break;
-    }
-
-    if (isCancelled()) {
-      break;
-    }
-
-    if (toolRound >= MAX_TOOL_ROUNDS) {
-      break;
-    }
-
-    logger.log('Executing tool calls:', toolCalls);
-
-    // Save completed thinking block
-    thinkingBlocks = thinkingBlocks.filter(b => b.round !== currentRound);
-    if (currentThinking.trim()) {
-      thinkingBlocks.push({ round: currentRound, content: currentThinking, isComplete: true });
-    }
-
-    // Record tool calls
-    for (const toolCall of toolCalls) {
-      currentToolEntries.push({
-        type: 'call',
-        toolName: toolCall.function.name,
-        args: toolCall.function.arguments,
-      });
-    }
-
-    toolProgressBlocks = toolProgressBlocks.filter(b => b.round !== currentRound);
-    toolProgressBlocks.push({ round: currentRound, entries: [...currentToolEntries] });
-
-    toolRound++;
-
-    conversationHistory.push({
-      role: 'assistant',
-      content: currentContent,
-      tool_calls: toolCalls,
-    });
-
-    if (isCancelled()) {
-      break;
-    }
-
-    updateMessage(currentContent, [...thinkingBlocks], [...toolProgressBlocks]);
-
-    const toolResults = await executeToolCalls(toolCalls);
-    logger.log('Tool results:', toolResults);
-
-    for (const result of toolResults) {
-      currentToolEntries.push({
-        type: 'result',
-        toolName: result.name,
-        result: result.error ? undefined : result.content,
-        error: result.error,
-      });
-
-      conversationHistory.push({
-        role: 'tool',
-        name: result.name,
-        content: result.error ? `Error: ${result.error}` : result.content,
-      });
-    }
-
-    toolProgressBlocks = toolProgressBlocks.filter(b => b.round !== currentRound);
-    toolProgressBlocks.push({ round: currentRound, entries: [...currentToolEntries] });
-
-    currentContent = '';
-    currentThinking = '';
-    currentToolEntries = [];
-  }
-
-  return { thinkingBlocks, toolProgressBlocks };
-}
-
 
 export function useChat(options: UseChatOptions = {}): UseChatReturn {
   const { hostUrl, embedModel, contextLength } = options;
@@ -329,14 +166,13 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
     logger.log('[useChat] Conversation history includes', attachmentSystemMessages.length, 'attachment context messages');
 
     try {
-      const result = await executeChatRounds(
+      const result = await runChatTurn(
         {
           model,
           conversationHistory,
           enableThinking,
           tools,
           hostUrl,
-          assistantMessageId,
           signal: controller.signal,
           isCancelled: () => isCancelledRef.current,
         },
