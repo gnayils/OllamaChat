@@ -70,6 +70,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 11 | One notice banner | three `App` banner copies → `NoticeBanner` | 099a885 |
 | 12 | Retrieval contracts | 16 cases for `formatRetrievedContext` / `partitionIndexes` | 1ba3925 |
 | 13 | One worker-stream transport | `portStream`; the pull 100 ms poll is gone | d6cd235 |
+| 14 | One anchored popover | header menus share `useAnchoredPopover` + tested placement math | c5a75f6 |
+| 15 | Header split | 424 → 64-line layout; three control components | c282f5b |
 
 ### Batch 5 behavior notes
 
@@ -182,6 +184,29 @@ convention. See `decisions/0001-layering-and-verification.md`.
   first. The worker sends the error last, so nothing user-visible is lost.
 - `tests/portStream.test.ts` (8 cases) uses a `chrome.runtime` stub to lock
   filtering, abort, watchdog reset/expiry and cleanup on early exit.
+
+### Batch 14 behavior notes
+
+- `useAnchoredPopover` owns the open-menu lifecycle that `Header` had twice:
+  outside-click close, a rAF measure pass, viewport clamping and teardown.
+  `computePopoverPosition` is the pure placement rule and has 7 test cases.
+- Behavior is unchanged except that a click on the trigger button no longer
+  counts as "outside": the old listeners closed the menu on `mousedown` before
+  the button's `click` could toggle it.
+- The attachment menu was deliberately left alone. It flips above the trigger
+  when there is no room below, which is a different placement rule, not a
+  second copy of this one.
+
+### Batch 15 behavior notes
+
+- `Header` is now a 64-line layout taking three prop groups. Each group owns
+  its own popover state and markup:
+  - `header/ModelPicker`: model list, capability chips, context length.
+  - `header/HostConnectionControl`: address input, connect state, history.
+  - `header/ModeToggles`: thinking and web-search buttons.
+- Both dropdowns already shared `useAnchoredPopover`, so splitting did not
+  touch placement. Markup and user-visible behavior are unchanged; the build
+  was checked for the header's utility classes.
 
 ## Known product decisions pending user confirmation
 

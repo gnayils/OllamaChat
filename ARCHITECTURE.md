@@ -47,13 +47,16 @@ src/
 │   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts
 │   └── rag/                ingest, embedding, embedClient, retrieve, capability,
 │                           embedModelProvision
-├── hooks/                useChat, useHostConnection, useRagIndex, useEmbedModel
+├── hooks/                useChat, useHostConnection, useRagIndex, useEmbedModel,
+│                         useModelSelection (capability cache + gated toggles),
+│                         useAnchoredPopover (popover lifecycle)
 ├── components/
 │   ├── composer/         useAttachments (single attachment store), useAttachmentMenu,
 │   │                     AttachmentChips, AttachmentMenu, types
+│   ├── header/           ModelPicker, HostConnectionControl, ModeToggles
 │   ├── message/          MarkdownContent, ReferencedAttachments, MessageSection,
 │   │                     ThinkingSection, ToolProgressSection
-│   └── *.tsx             App-level components compose the above
+│   └── *.tsx             App-level components compose the above (Header is layout only)
 ├── utils/                Pure helpers (host URL/permissions, PDF/text extraction, …)
 │   └── rag/              chunker, cjk, vectorStore (in-memory), blocks, pdfText,
 │                         scriptCensus, glyphLoss, tokenCost

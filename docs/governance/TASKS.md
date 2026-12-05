@@ -36,18 +36,20 @@ migrated — never when a parallel abstraction merely exists.
 | done | One notice banner | `components/NoticeBanner`; three `App` copies deleted (099a885) |
 | done | Contract tests for `formatRetrievedContext` and `partitionIndexes` | `tests/ragContext.test.ts`, 16 cases (1ba3925) |
 | done | One worker-stream transport | `services/portStream.ts`; chat + pull use it, 100 ms poll gone (d6cd235) |
+| done | One anchored-popover hook for the header dropdowns | `hooks/useAnchoredPopover` + `utils/popoverPosition`, 7 cases (c5a75f6); attachment menu keeps its flip-above rule |
+| done | `Header` split by control group | `header/ModelPicker`, `HostConnectionControl`, `ModeToggles`; 424 → 64 lines (c282f5b) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Split `Header` into `ModelPicker`, `HostConnectionControl`, `ModeToggles` | 19 props today |
+| next | Extract the stream/tool-round loop out of `useChat` | 427 lines; the loop cannot be tested inside the hook, and it carries dead locals (`isDone`, end-of-iteration resets) |
 
 ## Later
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Unify the three anchored-popover implementations (Header ×2, attachment menu) into one hook | behavior-preserving, needs browser check |
+| next | Give the attachment menu the shared popover lifecycle | deliberately not merged in c5a75f6: flip-above is a different placement rule; revisiting needs a browser check |
 | next | Capability cache is keyed by model name only; clear it when the host changes | stale entries for one fetch cycle; needs browser check |
 
 ## Parked / needs a product decision
