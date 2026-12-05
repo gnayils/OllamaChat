@@ -105,6 +105,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 46 | One verification gate | `npm run verify` is the only gate list; CI and release call it; 3 contract cases | d610166 |
 | 47 | Semantic colour tokens, finished | palette utilities gone from components; `link*` and `surface-destructive*` added; lint rule | aa2525d |
 | 48 | No `dark:` variants | one rule covers palette and `dark:` utilities in every file that writes class names; probe-tested | a26ad07 |
+| 49 | Enforced web-search result range | `clampResultCount` + `SEARCH_CONFIG` min/max feed the tool schema; 4 cases | 67365fb |
 
 ### Batch 5 behavior notes
 
@@ -768,6 +769,21 @@ convention. See `decisions/0001-layering-and-verification.md`.
   template-literal chip class in `ReferencedAttachments`, and the icon default
   prop — one `no-restricted-syntax` error each; restored, then `npm run verify`
   green. No behavior change: no `dark:` existed to remove.
+
+### Batch 49 behavior notes
+
+- The `web_search` tool schema promised “1-10 results, default 5”, but the
+  count flowed straight into `performWebSearch`: `0` returned nothing, `50`
+  over-fetched, and the description was prose disconnected from any constant.
+- `SEARCH_CONFIG` now owns `MIN_RESULTS`/`MAX_RESULTS` beside
+  `DEFAULT_MAX_RESULTS`; `utils/search.clampResultCount` is the one normaliser
+  (missing/NaN → default, fractions round, out-of-range clamps). The tool
+  schema's `minimum`/`maximum` and the description string are derived from the
+  same constants, so they cannot drift again.
+- Deliberately left `num_results.type` as `number` rather than `integer`: the
+  model-facing type is unchanged and the clamp rounds.
+- Probe: replacing the clamp body with `value ?? DEFAULT` failed 3 of the 4 new
+  cases; restored, `npm run verify` green (134 cases).
 
 ## Known product decisions pending user confirmation
 

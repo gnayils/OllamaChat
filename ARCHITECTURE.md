@@ -80,7 +80,9 @@ src/
 `api/ollama.streamChat`. Chunks return as `OLLAMA_STREAM_CHUNK` messages matched
 by `requestId`; a long-lived port with keepalive pings keeps the worker alive
 during model loads. Tool rounds loop in `services/chatTurn` (tools executed via
-`toolExecutor` → `WEB_SEARCH`).
+`toolExecutor` → `WEB_SEARCH`). The result count is clamped by
+`utils/search.clampResultCount` to the same `SEARCH_CONFIG` range the tool
+schema advertises.
 
 ### Attachments and local RAG
 `useAttachments` owns one chronological attachment list (tabs, images, PDFs,

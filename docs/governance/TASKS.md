@@ -72,12 +72,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One verification gate for local runs, CI and releases | `npm run verify` in package.json; both workflows call it; 3 contract cases (d610166) |
 | done | Finish the semantic color-token migration | 58 palette classes replaced by tokens; `ExternalLink` is the one link chrome; palette banned by lint (aa2525d) |
 | done | Ban `dark:` variants beside the colour tokens | zero uses today; one lint rule covers palette and `dark:` in App, components and icons; probe-tested (a26ad07) |
+| done | Make the web-search result count one enforced contract | `clampResultCount` and the tool schema both read `SEARCH_CONFIG` min/max; 4 cases (67365fb) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Make the web-search result count one enforced contract | the tool description promises 1-10 with default 5; nothing clamps it, so the model can ask for 0 or 50 |
+| next | Remove the release workflow's unmatched-file allowance | `release.yml` uploads `dist/*` beside the zip with `fail_on_unmatched_files: false`, so a release can silently ship an incomplete asset set |
 
 ## Later
 
