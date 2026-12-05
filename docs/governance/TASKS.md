@@ -43,12 +43,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One way to read a thrown value | `utils/errors`; `isCancellation` deleted, ~20 sites migrated (6b52c13) |
 | done | Composer submission contract | `components/composer/submission`; one producer for `@{id}`; 6 cases (849c3ec) |
 | done | One routing rule for extracted documents | `services/rag/documentRoute`; `PendingRagDoc` carries its `docId`; 6 cases (cdd6390) |
+| done | One origin derivation for tab permissions | composer passes `tab.url`; `parseHost` contract tested (5464d79) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Build the tab permission origin with `parseHost` instead of concatenating a URL in the composer | one-off origin reconstruction; behavior-preserving |
+| next | Enforce framework-free lower layers and chrome-free `api/` in lint | React imports below hooks/ and `chrome.*` in api/ are only conventions today |
 
 ## Later
 

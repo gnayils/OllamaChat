@@ -77,6 +77,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 18 | One error reading | `utils/errors`; `isCancellation` deleted, ~20 call sites migrated | 6b52c13 |
 | 19 | Composer submission contract | `composer/submission` + `formatTabReferences`; textarea no longer spells `@{id}` or filters payloads | 849c3ec |
 | 20 | Document routing | `services/rag/documentRoute`; stuff/index/defer + weighted ceiling + docId in one tested rule | cdd6390 |
+| 21 | One origin derivation | composer hands the tab URL to `hostPermission`; `parseHost` contract pinned | 5464d79 |
 
 ### Batch 5 behavior notes
 
@@ -292,6 +293,19 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/documentRoute.test.ts` (6 cases) covers the exclusive ceiling, CJK
   weighting, deferral, blocked-without-model and a non-blocking warning. The
   hook keeps only state and extraction side effects.
+
+### Batch 21 behavior notes
+
+- Tab attachment used to rebuild `scheme://host:port` in the composer before
+  asking for permission. `hostOriginPatterns` derives the patterns from
+  `parseHost`, and only the hostname and port survive, so the composer now hands
+  over `tab.url` and the reconstruction is deleted.
+- `requestHostPermission`/`hasHostPermission` document that they accept a host
+  address or a page URL. Every existing caller behaved this way already; the
+  JSDoc now says so.
+- `tests/hostUrl.test.ts` (5 cases) pins the parse contract: scheme-less hosts,
+  page URLs, unparsable input, the stated plain-HTTP normalisation and loopback
+  detection.
 
 ## Known product decisions pending user confirmation
 
