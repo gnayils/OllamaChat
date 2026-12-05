@@ -92,6 +92,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 33 | One id generator | `utils/id.createId`; local `newId`, `Date.now()` message ids and the `+1` assistant offset deleted | 97c0808 |
 | 34 | One popover ceiling | `constants/ui.POPOVER_MAX_SIZE`; panel clamp and flip-above fallback read one number | d3acf30 |
 | 35 | One request-to-response contract | `shared/messaging.ResponseByRequestType`; 7 dead interfaces revived, 8 inline shapes deleted, sender and handlers typed | 3e0a742 |
+| 36 | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` names the file fields | 3e91c03 |
 
 ### Batch 5 behavior notes
 
@@ -561,6 +562,22 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Callers that defended with `|| []` / `?? []` now return the field directly,
   because the contract makes it non-optional. Behavior preserved: the router
   still answers thrown handlers with `{error}` and the sender still rejects it.
+
+### Batch 36 behavior notes
+
+- `PendingRagDoc` is now `Omit<IndexRequest, 'embedModel'>`: the composer's
+  waiting queue and the indexer share one field list, so a field added to one
+  fails the other instead of drifting.
+- Both `startIndex` call sites build their request through one `toPendingDoc`
+  mapper, and neither passes `embedModel` any more. The hook already falls back
+  to the installed model (`request.embedModel ?? embedModelRef.current`), which
+  is the same value but with one owner; a queued document still drains as soon
+  as the install completes.
+- `FileIdentity` names the three stable fields `makeDocId`, the route input and
+  `IngestRequest` need. `File` is assignable to it, so callers and the plain
+  objects in `documentRoute.test.ts` are unchanged.
+- Behavior preserved: a blocking assessment still registers an index without an
+  embedding model, and the attach/drop install flow is untouched.
 
 ## Known product decisions pending user confirmation
 

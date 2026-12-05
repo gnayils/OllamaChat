@@ -59,12 +59,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One id generator | `utils/id.createId`; assistant no longer offsets by 1 ms; 2 cases (97c0808) |
 | done | One popover ceiling | `constants/ui.POPOVER_MAX_SIZE`; the panel and the flip-above maths read one number (d3acf30) |
 | done | One request-to-response contract | `shared/messaging.ResponseByRequestType`; sender and router handlers typed by the map; guard probe-tested (3e0a742) |
+| done | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` (3e91c03) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One index-request shape | `PendingRagDoc` in `composer/types.ts` repeats every field of `hooks/useRagIndex.IndexRequest` minus the model, and `useAttachments` maps both into `startIndex` by hand |
+| next | One stream-start send | `chatStream` and `pullModelWithProgress` call `chrome.runtime.sendMessage` directly for their start request, bypassing the typed protocol; a `postExtensionMessage` helper would type-check them |
 
 ## Later
 
