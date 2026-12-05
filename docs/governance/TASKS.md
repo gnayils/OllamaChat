@@ -66,12 +66,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One search-engine vocabulary | `WebSearchRequest.engine` is `SearchEngine`; one exhaustive `SEARCH_ENGINES` map; probe-tested (a9606d5) |
 | done | One cancellation representation per turn | `ChatTurnParams.isCancelled` deleted; the signal is the only source (783f74c) |
 | done | One way to link a caller's abort | `utils/abort.linkAbort`; `withDeadline` and both jobs share it; 4 cases (5644397) |
+| done | One stream message union for pulls | `embedClient` uses `ExtensionStreamResponse`; local shape deleted (02cf839) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One stream message union for pulls | `embedClient` declares a local `PullStreamMessage` that re-lists the pull members of `ExtensionStreamResponse`; `chatStream` already uses the shared union |
+| next | Delete dead exports, second pass | `DEFAULT_OLLAMA_BASE_URL`, `MessageHandler`, `embedOne`, `listIndexes`, `ShowModelRequest` have no callers; `embedOne`/`listIndexes` duplicate page-side or internal paths |
 
 ## Later
 

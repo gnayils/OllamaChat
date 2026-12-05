@@ -99,6 +99,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 40 | One search-engine vocabulary | `WebSearchRequest.engine` is `SearchEngine`; one exhaustive map replaces the cast and ternary | a9606d5 |
 | 41 | One cancellation representation | `ChatTurnParams.isCancelled` deleted; the turn's signal drives both the stream and the loop checks | 783f74c |
 | 42 | One abort link | `utils/abort.linkAbort`; `withDeadline` and both worker jobs share it; 4 cases | 5644397 |
+| 43 | One stream union for pulls | `embedClient` consumes `ExtensionStreamResponse`; local `PullStreamMessage` deleted | 02cf839 |
 
 ### Batch 5 behavior notes
 
@@ -664,6 +665,17 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/abort.test.ts` (4 cases) pins propagation, the pre-aborted caller, the
   disposer and the no-signal case. Probe-tested by removing the pre-aborted
   branch (119 pass / 3 fail, including the existing `withDeadline` case).
+
+### Batch 43 behavior notes
+
+- `pullModelWithProgress` consumed a local `PullStreamMessage` whose fields were
+  all optional — a parallel copy of the pull members of the shared stream union.
+  It now consumes `ExtensionStreamResponse`, the same union `chatStream` uses,
+  and the local interface is deleted. `PullProgressUpdate` stays: it is the
+  install state's own view of a progress line, not the wire shape.
+- The progress switch is now discriminated: a misspelled field fails tsc
+  (probe: `message.statuss` → TS2551 on `OllamaPullProgressMessage`) where the
+  local shape would have produced `undefined` silently.
 
 ## Known product decisions pending user confirmation
 
