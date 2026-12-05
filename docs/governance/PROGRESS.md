@@ -7,14 +7,11 @@ without changing user-visible behavior or the Ollama contract.
 
 ## Verification baseline
 
-Every batch must keep all of the following green before it is committed:
+Every batch must keep the one gate green before it is committed; the command
+list lives in `package.json` (see ARCHITECTURE.md):
 
 ```
-npx tsc -b          # types, strict since batch 9
-npm run lint        # eslint . incl. architectural import boundaries
-npm test            # behavior baselines (node:test via esbuild)
-npm run build       # production bundle
-npm run rag:selfcheck
+npm run verify
 ```
 
 `npm run build` also exercises `scripts/copy-cmaps.mjs` and the web-extension
@@ -108,6 +105,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 49 | Enforced web-search result range | `clampResultCount` + `SEARCH_CONFIG` min/max feed the tool schema; 4 cases | 67365fb |
 | 50 | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted | 963c049 |
 | 51 | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; contract test; probe-tested | 738d4c6 |
+| 52 | No unused sender plumbing | `Handler`/`dispatch` take the request only; sender validation documented at the listener boundary | 5edd49f |
 
 ### Batch 5 behavior notes
 
@@ -816,6 +814,17 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Deliberate release-surface change: published assets shrink to the zip. The
   extension is installed from that zip, so no user-facing behavior changes.
 
+### Batch 52 behavior notes
+
+- The router's `Handler` type carried a `chrome.runtime.MessageSender` that no
+  route read, and `dispatch` forwarded it at nine call sites. It is removed from
+  the type, the dispatch signature and every call; the listener keeps an unused
+  `_sender` and the dispatch comment states where sender validation belongs if
+  it is ever needed.
+- No behavior change: a type-level deletion, green under `tsc` and 135 tests.
+- The PROGRESS verification baseline now names `npm run verify` instead of
+  repeating the five commands, matching the single gate from batch 46.
+
 ## Known product decisions pending user confirmation
 
 1. **HTTPS hosts are silently rewritten to `http://`.** `normalizeHostUrl`
@@ -825,6 +834,9 @@ convention. See `decisions/0001-layering-and-verification.md`.
 2. **`RAG_THRESHOLD_CHARS` vs `STUFFING_CHAR_LIMIT`.** Two ceilings describe the
    same trade-off. They are not merged because the small-document path has an
    explicit compatibility requirement; documented in `constants/rag.ts`.
-3. **Search engines**: Bing is default and DuckDuckGo is a fallback, but both are
-   implemented as independent parsers with no shared contract test. Needs a
-   fixture decision.
+3. **DuckDuckGo is unreachable.** Its type member, config, transport entry,
+   parser and manifest permission all exist, and README advertises “Bing or
+   DuckDuckGo”, but no caller ever passes `engine: 'duckduckgo'`:
+   `performWebSearch` always sends the default. Either expose engine choice or a
+   fallback (product behavior), or delete the path; parser contract tests depend
+   on that decision.

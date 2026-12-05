@@ -75,12 +75,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | Make the web-search result count one enforced contract | `clampResultCount` and the tool schema both read `SEARCH_CONFIG` min/max; 4 cases (67365fb) |
 | done | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted (963c049) |
 | done | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; `fail_on_unmatched_files: true`; contract test (738d4c6) |
+| done | Remove the unused sender plumbing | `Handler`/`dispatch` take the request only; no route read Chrome's sender (5edd49f) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Third dead-export pass | after the search and release cleanups, rescan exports for anything with no importer |
+| next | Third dead-export pass | rescan exports for anything with no importer; the second pass predates the search/transport cleanups |
 
 ## Later
 
@@ -94,5 +95,6 @@ migrated — never when a parallel abstraction merely exists.
 | --- | --- | --- |
 | blocked | HTTPS host support | `normalizeHostUrl` rewrites to `http://`; changing it alters a product constraint |
 | blocked | Merge `RAG_THRESHOLD_CHARS` and `STUFFING_CHAR_LIMIT` | small-document path has a stated compatibility requirement |
+| blocked | DuckDuckGo search path | type, config, parser and manifest permission exist and README advertises it, but nothing selects `duckduckgo`; choose engine UI/fallback or delete the path |
 | parked | Persist chat history across reloads | product scope, not refactoring |
 | parked | Split `src/dev/selfCheck.ts` (843 lines) | dev harness by design; splitting it needs a decision on invocation, not more refactoring |
