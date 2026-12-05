@@ -63,12 +63,14 @@ migrated — never when a parallel abstraction merely exists.
 | done | One stream-start send | `shared/messaging.postExtensionMessage`; both raw start sends typed (a750a29) |
 | done | One stream port name | `shared/streamPort`; producer and parser share the prefix; 3 cases (885a470) |
 | done | Remove dead surface from `useRagIndex` | `clearStatus` and `IndexRequest.embedModel` deleted; `PendingRagDoc = IndexRequest` (10102ec) |
+| done | One search-engine vocabulary | `WebSearchRequest.engine` is `SearchEngine`; one exhaustive `SEARCH_ENGINES` map; probe-tested (a9606d5) |
+| done | One cancellation representation per turn | `ChatTurnParams.isCancelled` deleted; the signal is the only source (783f74c) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One search-engine vocabulary | `WebSearchRequest.engine` is `string`, so the router casts; type it as `SearchEngine` and dispatch through one exhaustive map |
+| next | One way to link a caller's abort | `withDeadline` and both `ollamaService` jobs hand-roll the same "abort this controller when the caller's signal aborts" block; one `utils/abort` helper with a dispose function |
 
 ## Later
 

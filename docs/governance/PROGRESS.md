@@ -96,6 +96,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 37 | One stream-start send | `shared/messaging.postExtensionMessage`; the two raw start sends are type-checked | a750a29 |
 | 38 | One stream port name | `shared/streamPort` builds and parses `ollama-stream-<id>`; page and worker both import it | 885a470 |
 | 39 | Dead surface removed | `useRagIndex.clearStatus` and the never-set `IndexRequest.embedModel` deleted; `PendingRagDoc = IndexRequest` | 10102ec |
+| 40 | One search-engine vocabulary | `WebSearchRequest.engine` is `SearchEngine`; one exhaustive map replaces the cast and ternary | a9606d5 |
+| 41 | One cancellation representation | `ChatTurnParams.isCancelled` deleted; the turn's signal drives both the stream and the loop checks | 783f74c |
 
 ### Batch 5 behavior notes
 
@@ -621,6 +623,31 @@ convention. See `decisions/0001-layering-and-verification.md`.
   as `Omit<IndexRequest, 'embedModel'>`, is now a plain alias.
 - Behavior preserved: a queued document still drains when a model appears, and
   a blocked document still registers with `''` when no model exists.
+
+### Batch 40 behavior notes
+
+- `WebSearchRequest.engine` was `string` in the protocol, so the worker cast it
+  before comparing. It is now `SearchEngine`, the same vocabulary the page-side
+  service already used, and the cast is gone.
+- The worker dispatches through `SEARCH_ENGINES: Record<SearchEngine, {label,
+  search}>`: one entry per engine carrying its parser and the name its failure
+  copy uses. The record makes the vocabulary exhaustive — a third engine fails
+  type-checking until it has an entry (probe: removing `duckduckgo` → TS2741).
+- Behavior preserved: the page already sent one of the two names, the default
+  engine is unchanged, and the failure copy still names the engine that was
+  tried.
+
+### Batch 41 behavior notes
+
+- A turn had two cancellation representations derived from the same
+  controller: the signal passed to the stream and an `isCancelled()` predicate
+  passed to the loop. `ChatTurnParams` now carries only `signal`; the loop
+  reads `signal.aborted` at its checks, exactly as the stream does, so Stop and
+  New Chat cannot cancel one without the other. `useChat` no longer passes the
+  duplicate predicate.
+- The two cancellation tests now abort a real `AbortController` from the update
+  callback instead of counting predicate calls; probe-tested by ignoring the
+  signal (116 pass / 2 fail).
 
 ## Known product decisions pending user confirmation
 
