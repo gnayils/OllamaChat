@@ -10,7 +10,6 @@ export type {
   ChatResponse,
   ModelInfo,
   ModelsResponse,
-  ShowModelRequest,
   ShowModelResponse,
   Tool,
   ToolCall,

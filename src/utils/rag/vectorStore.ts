@@ -107,10 +107,6 @@ export function clearIndexes(): void {
   indexes.clear();
 }
 
-export function listIndexes(): VectorIndex[] {
-  return [...indexes.values()];
-}
-
 export function totalChunks(): number {
   let total = 0;
   for (const index of indexes.values()) total += index.chunks.length;

@@ -10,9 +10,6 @@ import type { ModelCapabilities } from '../types';
  */
 export const DEFAULT_OLLAMA_HOST = 'localhost:11434';
 
-/** Fully-qualified default base URL, derived so the two cannot disagree. */
-export const DEFAULT_OLLAMA_BASE_URL = `http://${DEFAULT_OLLAMA_HOST}`;
-
 export const DEFAULT_MODEL_CAPABILITIES: ModelCapabilities = {
   supportsImages: false,
   supportsTools: false,

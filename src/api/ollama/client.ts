@@ -245,23 +245,6 @@ async function embedBatchLegacy(
   return vectors;
 }
 
-/**
- * Embed a single query at retrieval time.
- */
-export async function embedOne(
-  text: string,
-  model: string,
-  hostUrl: string,
-  signal?: AbortSignal,
-  timeoutMs: number = TIMEOUTS.EMBED_QUERY
-): Promise<number[]> {
-  const [vector] = await embedBatch([text], model, hostUrl, signal, timeoutMs);
-  if (!vector) {
-    throw new Error('Embedding request returned no vector');
-  }
-  return vector;
-}
-
 export interface PullOptions {
   signal?: AbortSignal;
   onProgress?: (progress: PullProgress) => void;

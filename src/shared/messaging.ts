@@ -284,12 +284,3 @@ export async function sendStreamMessage(
     }
   }
 }
-
-// ============================================================================
-// Message Router Types
-// ============================================================================
-
-export type MessageHandler = (
-  request: ExtensionRequest,
-  sender: chrome.runtime.MessageSender
-) => Promise<unknown> | unknown;
