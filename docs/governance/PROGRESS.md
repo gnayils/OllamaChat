@@ -107,6 +107,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 51 | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; contract test; probe-tested | 738d4c6 |
 | 52 | No unused sender plumbing | `Handler`/`dispatch` take the request only; sender validation documented at the listener boundary | 5edd49f |
 | 53 | Dead-export audit, two re-export paths deleted | no dead runtime exports, orphan files or import cycles; `ToolCall`/`RagComposerProps` re-exports removed | 7e1b002 |
+| 54 | Module graph is a contract test | reachability + Tarjan SCC from the two build entry points, enforced by `npm test`; probe-tested | ec2e117 |
 
 ### Batch 5 behavior notes
 
@@ -841,6 +842,22 @@ convention. See `decisions/0001-layering-and-verification.md`.
   interfaces, small helpers). They were deliberately kept: they name the
   module's signatures instead of hiding them behind `ReturnType<>`, and
   unexporting was judged cosmetic churn rather than deletion of complexity.
+
+### Batch 54 behavior notes
+
+- The batch 53 import-graph walk and Tarjan pass were one-off scripts. They are
+  now `tests/moduleGraph.test.ts`: every `src/**/*.{ts,tsx}` module must be
+  reachable from `src/main.tsx` or `src/background/index.ts`, and the strongly
+  connected components must all be singletons.
+- The entry list mirrors the build inputs in `vite.config.ts`. Adding a third
+  entry means updating this list; otherwise its exclusive modules fail the
+  reachability test, which is the intended signal.
+- Probes: two temporary modules importing each other failed both tests with
+  `unreachable modules: src/utils/probeA.ts, src/utils/probeB.ts` and
+  `import cycles: src/utils/probeA.ts -> src/utils/probeB.ts`; both files were
+  deleted and the suite is green again (137 tests).
+- The test only reads files: it runs on the same Node as the rest of the suite
+  and adds no dependency.
 
 ## Known product decisions pending user confirmation
 

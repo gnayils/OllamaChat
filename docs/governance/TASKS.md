@@ -77,11 +77,12 @@ migrated — never when a parallel abstraction merely exists.
 | done | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; `fail_on_unmatched_files: true`; contract test (738d4c6) |
 | done | Remove the unused sender plumbing | `Handler`/`dispatch` take the request only; no route read Chrome's sender (5edd49f) |
 | done | Third dead-export pass | audit: no dead runtime exports, orphan files or import cycles; two redundant re-exports deleted (7e1b002) |
+| done | Enforce the module graph | `tests/moduleGraph.test.ts`: reachability from both build entries + Tarjan SCC; probe-tested (ec2e117) |
 
 ## High value / next
 
-No unblocked task remains: the batch 53 audit closed the last one. Everything
-left below is parked or needs a product decision.
+No unblocked task remains: the batch 54 contract test closed the last audit
+item. Everything left below is parked or needs a product decision.
 
 ## Later
 
