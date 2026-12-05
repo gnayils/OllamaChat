@@ -76,6 +76,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 17 | Per-host capability cache | `utils/modelCapabilityCache`; no cross-host stale entries | ac8057d |
 | 18 | One error reading | `utils/errors`; `isCancellation` deleted, ~20 call sites migrated | 6b52c13 |
 | 19 | Composer submission contract | `composer/submission` + `formatTabReferences`; textarea no longer spells `@{id}` or filters payloads | 849c3ec |
+| 20 | Document routing | `services/rag/documentRoute`; stuff/index/defer + weighted ceiling + docId in one tested rule | cdd6390 |
 
 ### Batch 5 behavior notes
 
@@ -275,6 +276,22 @@ convention. See `decisions/0001-layering-and-verification.md`.
   are appended after the text in selection order.
 - `RichTextInputArea.handleSend` is now four lines; the component keeps only
   focus, resize, paste and file-input concerns.
+
+### Batch 20 behavior notes
+
+- `services/rag/documentRoute.routeExtractedDocument` owns the rule that was
+  inline in `useAttachments.addPdf`: small documents are stuffed, large ones
+  indexed, a document that lost glyphs is indexed whatever its size, and a
+  large document with no embedding model is deferred until install.
+- The ceiling is compared against CJK-weighted characters, and the `docId` is
+  derived once by the router. `PendingRagDoc` now carries that `docId`, so the
+  post-install path cannot disagree with the deferral path.
+- A blocked document is still indexed without an embedding model: its index
+  holds only the reason, so a download prompt would promise progress that
+  cannot happen.
+- `tests/documentRoute.test.ts` (6 cases) covers the exclusive ceiling, CJK
+  weighting, deferral, blocked-without-model and a non-blocking warning. The
+  hook keeps only state and extraction side effects.
 
 ## Known product decisions pending user confirmation
 

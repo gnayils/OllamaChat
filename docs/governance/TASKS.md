@@ -42,19 +42,20 @@ migrated — never when a parallel abstraction merely exists.
 | done | Capability cache keyed by host | `utils/modelCapabilityCache`; late responses cannot cross hosts (ac8057d) |
 | done | One way to read a thrown value | `utils/errors`; `isCancellation` deleted, ~20 sites migrated (6b52c13) |
 | done | Composer submission contract | `components/composer/submission`; one producer for `@{id}`; 6 cases (849c3ec) |
+| done | One routing rule for extracted documents | `services/rag/documentRoute`; `PendingRagDoc` carries its `docId`; 6 cases (cdd6390) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Audit `useAttachments` (294 lines) for responsibilities that belong to the submission contract | after batch 19 the hook still owns file reading, RAG gating and dialog state |
+| next | Build the tab permission origin with `parseHost` instead of concatenating a URL in the composer | one-off origin reconstruction; behavior-preserving |
 
 ## Later
 
 | Status | Task | Notes |
 | --- | --- | --- |
 | next | Give the attachment menu the shared popover lifecycle | deliberately not merged in c5a75f6: flip-above is a different placement rule; revisiting needs a browser check |
-| next | Build the tab permission origin with `parseHost` instead of concatenating a URL in the composer | one-off reconstruction of an origin; behavior-preserving |
+| next | Audit the remaining extractors (`pdfProcessor`, `textFileProcessor`) for shared file-validation structure | both expose `isValid*` + `extract*`; merging needs a decision on whether the duplication is real |
 
 ## Parked / needs a product decision
 
