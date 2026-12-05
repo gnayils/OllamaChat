@@ -74,6 +74,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 15 | Header split | 424 → 64-line layout; three control components | c282f5b |
 | 16 | One chat turn loop | `services/chatTurn`; `useChat` keeps only React state | 9acf712 |
 | 17 | Per-host capability cache | `utils/modelCapabilityCache`; no cross-host stale entries | ac8057d |
+| 18 | One error reading | `utils/errors`; `isCancellation` deleted, ~20 call sites migrated | 6b52c13 |
 
 ### Batch 5 behavior notes
 
@@ -240,6 +241,22 @@ convention. See `decisions/0001-layering-and-verification.md`.
   existing derived-state adjustments.
 - `tests/modelCapabilityCache.test.ts` (6 cases) covers visibility, merging
   and the late-response race. No other behavior changed.
+
+### Batch 18 behavior notes
+
+- `utils/errors` is the one place that reads a thrown value:
+  `errorMessage` (Error message, non-Error stringified, caller fallback only
+  for non-Errors), `isAbortError` (by name, so DOMException, Error and queue
+  failures agree) and `toError` (the wrap used for logging).
+- Roughly twenty call sites migrated. `embedModelProvision.isCancellation` is
+  deleted in favour of `isAbortError`. Fallbacks are preserved exactly
+  (`'Unknown error'`, `'Failed to connect'`, tool-specific text).
+- Two deliberate exceptions: `pdfProcessor`/`textFileProcessor` keep their own
+  message-to-copy mapping, and `isOversizeRejection` stays Error-only because
+  `selfCheck` asserts that a plain string must not count as an oversize
+  rejection.
+- `tests/errors.test.ts` (5 cases) covers fallbacks, empty messages, abort
+  detection across constructors and `toError` identity.
 
 ## Known product decisions pending user confirmation
 

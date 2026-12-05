@@ -40,18 +40,20 @@ migrated — never when a parallel abstraction merely exists.
 | done | `Header` split by control group | `header/ModelPicker`, `HostConnectionControl`, `ModeToggles`; 424 → 64 lines (c282f5b) |
 | done | One chat turn loop outside React | `services/chatTurn.runChatTurn`; 7 contract cases with fake stream/tools (9acf712) |
 | done | Capability cache keyed by host | `utils/modelCapabilityCache`; late responses cannot cross hosts (ac8057d) |
+| done | One way to read a thrown value | `utils/errors`; `isCancellation` deleted, ~20 sites migrated (6b52c13) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One way to detect cancellation and read a thrown value | `AbortError` and `error instanceof Error ? ... : ...` are spelled out at ~20 sites with three fallback variants |
+| next | Move composer submission assembly out of the textarea component | tab-reference syntax and attachment filtering live in JSX today |
 
 ## Later
 
 | Status | Task | Notes |
 | --- | --- | --- |
 | next | Give the attachment menu the shared popover lifecycle | deliberately not merged in c5a75f6: flip-above is a different placement rule; revisiting needs a browser check |
+| next | Build the tab permission origin with `parseHost` instead of concatenating a URL in the composer | one-off reconstruction of an origin; behavior-preserving |
 
 ## Parked / needs a product decision
 
