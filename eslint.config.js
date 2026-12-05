@@ -141,9 +141,10 @@ const chromeFreeLayers = {
 
 /**
  * Colour roles come from the semantic tokens in src/styles/globals.css, which
- * carry their own light and dark values. A raw Tailwind palette class is how
- * the chips and links once grew a second scheme with hand-written `dark:`
- * variants; this rule keeps the palette out of the rendering layers.
+ * carry their own light and dark values (`tailwind.config.js` uses
+ * `darkMode: 'media'`). The chips and links once grew a second scheme from raw
+ * Tailwind palette classes plus hand-written `dark:` variants; these selectors
+ * keep both out of the files that write class names.
  */
 const PALETTE_COLORS =
   '(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)'
@@ -151,13 +152,17 @@ const PALETTE_UTILITY =
   `(?:^|[\\s:\`])(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration|placeholder|accent|caret)-${PALETTE_COLORS}-[0-9]{2,3}`
 const paletteMessage =
   'Use a semantic colour token from globals.css (surface-*, text-*, border-*, status-*, link*, surface-destructive*) instead of a Tailwind palette colour.'
+const darkVariantMessage =
+  'Dark values belong to the CSS variables in globals.css (darkMode: media); do not hand-write `dark:` utility variants.'
 
-const tokenColorsOnly = {
-  files: ['src/components/**/*.{ts,tsx}', 'src/App.tsx'],
+const colourClassesOnly = {
+  files: ['src/components/**/*.{ts,tsx}', 'src/assets/icons/**/*.{ts,tsx}', 'src/App.tsx'],
   rules: {
     'no-restricted-syntax': ['error',
       { selector: `Literal[value=/${PALETTE_UTILITY}/]`, message: paletteMessage },
       { selector: `TemplateElement[value.raw=/${PALETTE_UTILITY}/]`, message: paletteMessage },
+      { selector: 'Literal[value=/\\bdark:/]', message: darkVariantMessage },
+      { selector: 'TemplateElement[value.raw=/\\bdark:/]', message: darkVariantMessage },
     ],
   },
 }
@@ -192,6 +197,6 @@ export default defineConfig([
   ...layerBoundaries,
   frameworkFreeLayers,
   chromeFreeLayers,
-  tokenColorsOnly,
+  colourClassesOnly,
   ...loggerOnlyConsole,
 ])
