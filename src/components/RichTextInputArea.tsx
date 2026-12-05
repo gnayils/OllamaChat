@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import { TEXT_FILE_ACCEPT } from '../utils/textFileProcessor';
 import { logger } from '../utils/logger';
-import type { ComposerSubmission, PdfAttachmentPayload, TabInfo } from '../types';
+import type { ComposerSubmission, TabInfo } from '../types';
 import EmbedModelInstallDialog from './EmbedModelInstallDialog';
 import AttachmentChips from './composer/AttachmentChips';
 import AttachmentMenu from './composer/AttachmentMenu';
 import { useAttachmentMenu } from './composer/useAttachmentMenu';
 import { useAttachments } from './composer/useAttachments';
+import { buildComposerSubmission } from './composer/submission';
 import type { RagComposerProps } from './composer/types';
 
 export type { RagComposerProps } from './composer/types';
@@ -124,42 +125,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   const handleSend = () => {
-    const trimmedValue = inputValue.trim();
-    const hasContent = trimmedValue || images.length > 0 || tabs.length > 0 || pdfs.length > 0 || textFiles.length > 0;
-    if (!hasContent || isLoading || !hasModel) return;
+    if (isLoading || !hasModel) return;
 
-    // Indexed documents travel with an empty `content` and a `docId`; the text
-    // lives in the vector store and is retrieved per question.
-    const pdfPayloads: PdfAttachmentPayload[] = pdfs
-      .filter(pdf => !pdf.extracting && !pdf.error && pdf.content !== undefined && pdf.pageCount !== undefined)
-      .map(pdf => ({
-        name: pdf.name,
-        content: pdf.content!,
-        pageCount: pdf.pageCount!,
-        docId: pdf.docId,
-      }));
+    const submission = buildComposerSubmission({ text: inputValue, images, tabs, pdfs, textFiles });
+    if (!submission) return;
 
-    const textFilePayloads = textFiles
-      .filter(f => !f.extracting && !f.error && f.content !== undefined && f.size !== undefined)
-      .map(f => ({
-        name: f.name,
-        content: f.content!,
-        size: f.size!,
-      }));
-
-    // Reconstruct content with @{id} format for backend compatibility
-    let finalContent = trimmedValue;
-    if (tabs.length > 0) {
-      const tabReferences = tabs.map(tab => `@{${tab.id}}`).join(' ');
-      finalContent = trimmedValue ? `${trimmedValue} ${tabReferences}` : tabReferences;
-    }
-
-    onSendMessage({
-      content: finalContent,
-      images: images.map(img => img.base64),
-      pdfs: pdfPayloads,
-      textFiles: textFilePayloads,
-    });
+    onSendMessage(submission);
     setInputValue('');
     clearAfterSend();
   };

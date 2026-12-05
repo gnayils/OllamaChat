@@ -17,6 +17,14 @@ const TAB_REFERENCE_PATTERN = /@\{(\d+)\}/;
 const TAB_REFERENCE_PATTERN_GLOBAL = /@\{(\d+)\}/g;
 
 /**
+ * Write tab references in the only syntax the parser recognises. Callers hand
+ * over the selected tabs instead of spelling `@{id}` themselves.
+ */
+export function formatTabReferences(tabs: TabInfo[]): string {
+  return tabs.map((tab) => `@{${tab.id}}`).join(' ');
+}
+
+/**
  * Parse content for tab references and extract tab IDs.
  * Returns array of unique tab IDs found in the content.
  */
