@@ -1,5 +1,9 @@
 # Optimization Task Pool
 
+Archived 2026-12-05 — the refactor landed on `main` (`cd1cb12`) and this pool
+is no longer a working ledger. The "Done" table is kept as the historical
+record; only "Parked / needs a product decision" remains live.
+
 Status values: `done`, `next`, `blocked`, `parked`.
 A task is only `done` when its old implementation is deleted and all callers are
 migrated — never when a parallel abstraction merely exists.

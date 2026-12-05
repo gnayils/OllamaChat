@@ -1,6 +1,9 @@
 # Architecture Governance — Progress
 
-Branch: `refactor/architecture-governance` (isolated git worktree).
+Status: completed — branch `refactor/architecture-governance` was merged into
+`main` as `cd1cb12` ("merge: architecture governance refactor") on 2026-12-05;
+the worktree and branch were then deleted. This document is retained as the
+batch ledger and convergence audit.
 Goal: converge the codebase toward one authoritative implementation per business
 concept, deep modules with stable interfaces, and machine-enforced boundaries —
 without changing user-visible behavior or the Ollama contract.
