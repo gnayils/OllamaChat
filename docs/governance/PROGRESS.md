@@ -104,6 +104,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 45 | One PDF page walk | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the eval harness both call it; 5 cases | 48c9624 |
 | 46 | One verification gate | `npm run verify` is the only gate list; CI and release call it; 3 contract cases | d610166 |
 | 47 | Semantic colour tokens, finished | palette utilities gone from components; `link*` and `surface-destructive*` added; lint rule | aa2525d |
+| 48 | No `dark:` variants | one rule covers palette and `dark:` utilities in every file that writes class names; probe-tested | a26ad07 |
 
 ### Batch 5 behavior notes
 
@@ -752,6 +753,21 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Light-mode chip values move to the nearest token (`gray-50`→`surface-header`,
   `gray-200`→`border-primary`); dark mode follows the tokens instead of the
   ad-hoc `dark:` variants. No browser pass was run for this batch.
+
+### Batch 48 behavior notes
+
+- Batch 47 removed the last hand-written `dark:` variant along with the palette
+  classes, so the codebase had zero uses. Without a rule, the next chip could
+  reintroduce one and grow a second dark scheme beside the CSS variables.
+- `eslint.config.js` now rejects `dark:` in the same rule that rejects palette
+  utilities, extended to `src/assets/icons` — the icons also write `className`
+  and previously escaped the rule. One config object owns both selectors, since
+  a second `no-restricted-syntax` block over the same files would replace the
+  first one's options.
+- Probe-tested three shapes: a literal `className` in `ExternalLink`, a
+  template-literal chip class in `ReferencedAttachments`, and the icon default
+  prop — one `no-restricted-syntax` error each; restored, then `npm run verify`
+  green. No behavior change: no `dark:` existed to remove.
 
 ## Known product decisions pending user confirmation
 

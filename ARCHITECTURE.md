@@ -103,9 +103,10 @@ No duplicated capability state.
 ### Colour roles
 Every colour role is a CSS variable in `styles/globals.css` with its light and
 dark values; Tailwind exposes them as semantic utilities (`surface-*`, `text-*`,
-`border-*`, `status-*`, `link*`, `surface-destructive*`). Component code may not
-use Tailwind's palette — `eslint.config.js` rejects it, so dark mode cannot grow
-a second set of colours.
+`border-*`, `status-*`, `link*`, `surface-destructive*`). The files that write
+class names may not use Tailwind's palette or hand-write `dark:` variants —
+`eslint.config.js` rejects both, so dark mode cannot grow a second set of
+colours.
 
 ## Verification
 
@@ -121,7 +122,7 @@ npm run verify
 What it runs, in order:
 
 ```
-npm run lint        # eslint .: layer direction, framework-free lower layers, logger-only console, palette-free colour
+npm run lint        # eslint .: layer direction, framework-free lower layers, logger-only console, token-only colour (no palette or dark: variants)
 npm test            # node:test baselines (tests/*.test.ts)
 npm run build       # tsc -b (app, worker, tests; strict everywhere) then the Vite bundle
 npm run rag:selfcheck

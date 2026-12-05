@@ -71,12 +71,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One PDF page walk for production and the eval harness | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the harness keep only their transports; 5 cases (48c9624) |
 | done | One verification gate for local runs, CI and releases | `npm run verify` in package.json; both workflows call it; 3 contract cases (d610166) |
 | done | Finish the semantic color-token migration | 58 palette classes replaced by tokens; `ExternalLink` is the one link chrome; palette banned by lint (aa2525d) |
+| done | Ban `dark:` variants beside the colour tokens | zero uses today; one lint rule covers palette and `dark:` in App, components and icons; probe-tested (a26ad07) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Ban `dark:` variants in component code | zero uses today; without the rule the dark palette can regrow next to the CSS-variable roles |
+| next | Make the web-search result count one enforced contract | the tool description promises 1-10 with default 5; nothing clamps it, so the model can ask for 0 or 50 |
 
 ## Later
 
