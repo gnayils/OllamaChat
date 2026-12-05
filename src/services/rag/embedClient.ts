@@ -9,6 +9,7 @@
 import { sendExtensionMessage } from '../../shared/messaging';
 import { TIMEOUTS } from '../../constants/timeouts';
 import { logger } from '../../utils/logger';
+import { portStream } from '../portStream';
 
 /** One /api/pull progress line, forwarded from the service worker. */
 export interface PullProgressUpdate {
@@ -75,10 +76,9 @@ export async function embedText(
 /**
  * Ask Ollama to download a model, reporting progress.
  *
- * Uses the long-lived-port pattern rather than request/response because a pull
- * runs for minutes and the shared messaging helper has a 30s timeout. The port
- * also keeps the service worker alive; disconnecting it cancels the pull, which
- * Ollama resumes from its cache on the next attempt.
+ * A pull runs for minutes, so it uses the worker-stream transport rather than
+ * the request/response helper (which has a 30s timeout). Disconnecting the
+ * port cancels the pull, which Ollama resumes from its cache next time.
  */
 export async function pullModelWithProgress(
   model: string,
@@ -90,76 +90,36 @@ export async function pullModelWithProgress(
 
   logger.log('[RAG] Starting model pull:', model, 'requestId:', requestId);
 
-  const progressQueue: PullProgressUpdate[] = [];
-  let error: Error | null = null;
-  let isComplete = false;
-  let lastActivityTime = Date.now();
+  const messages = portStream<PullStreamMessage>({
+    requestId,
+    signal,
+    abortMessage: 'Model pull aborted',
+    inactivityMs: TIMEOUTS.PULL_INACTIVITY,
+    inactivityError: () => new Error(
+      `No progress from the Ollama server for ${TIMEOUTS.PULL_INACTIVITY / 1000}s while pulling ${model}.`
+    ),
+    start: () => {
+      chrome.runtime.sendMessage({ type: 'OLLAMA_PULL', model, hostUrl, requestId });
+    },
+  });
 
-  const messageListener = (message: PullStreamMessage): void => {
-    if (message?.requestId !== requestId) return;
-
-    lastActivityTime = Date.now();
-
-    if (message.type === 'OLLAMA_PULL_PROGRESS') {
-      progressQueue.push({
-        status: message.status,
-        digest: message.digest,
-        total: message.total,
-        completed: message.completed,
-      });
-    } else if (message.type === 'OLLAMA_PULL_COMPLETE') {
-      isComplete = true;
-    } else if (message.type === 'OLLAMA_PULL_ERROR') {
-      error = new Error(message.error ?? `Failed to pull ${model}`);
-      isComplete = true;
+  for await (const message of messages) {
+    switch (message.type) {
+      case 'OLLAMA_PULL_PROGRESS':
+        onProgress?.({
+          status: message.status,
+          digest: message.digest,
+          total: message.total,
+          completed: message.completed,
+        });
+        break;
+      case 'OLLAMA_PULL_COMPLETE':
+        logger.log('[RAG] Model pull complete:', model);
+        return;
+      case 'OLLAMA_PULL_ERROR':
+        throw new Error(message.error ?? `Failed to pull ${model}`);
+      default:
+        break;
     }
-  };
-
-  chrome.runtime.onMessage.addListener(messageListener);
-  const port = chrome.runtime.connect({ name: `ollama-stream-${requestId}` });
-
-  const keepaliveInterval = setInterval(() => {
-    try {
-      port.postMessage({ type: 'keepalive' });
-    } catch {
-      // Port already disconnected; the abort path will surface the failure.
-    }
-  }, TIMEOUTS.KEEPALIVE_INTERVAL);
-
-  chrome.runtime.sendMessage({ type: 'OLLAMA_PULL', model, hostUrl, requestId });
-
-  try {
-    while (!isComplete) {
-      if (signal?.aborted) {
-        throw new DOMException('Model pull aborted', 'AbortError');
-      }
-      if (error !== null) {
-        throw error;
-      }
-      if (Date.now() - lastActivityTime > TIMEOUTS.PULL_INACTIVITY) {
-        throw new Error(
-          `No progress from the Ollama server for ${TIMEOUTS.PULL_INACTIVITY / 1000}s while pulling ${model}.`
-        );
-      }
-
-      if (progressQueue.length > 0) {
-        onProgress?.(progressQueue.shift()!);
-      } else {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-    }
-
-    while (progressQueue.length > 0) {
-      onProgress?.(progressQueue.shift()!);
-    }
-    if (error !== null) {
-      throw error;
-    }
-
-    logger.log('[RAG] Model pull complete:', model);
-  } finally {
-    chrome.runtime.onMessage.removeListener(messageListener);
-    clearInterval(keepaliveInterval);
-    port.disconnect();
   }
 }
