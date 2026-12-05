@@ -84,9 +84,11 @@ and indexed once the pull (`OLLAMA_PULL`) completes. Budgets throughout are
 token budgets (CJK-weighted), not raw character counts.
 
 ### Model capabilities
-Fetched eagerly per model into a cache in `App`; the selected model's
-capabilities are derived from that cache, and unsupported toggles reset on
-capability change. No duplicated capability state.
+`hooks/useModelSelection` owns the whole protocol: the per-model capability
+cache, the selected model, and the thinking/web-search toggles gated by the
+selection. `App` only reads the result; `pickDefaultModel`
+(`utils/modelSelection.ts`) is the one rule for which model starts selected.
+No duplicated capability state.
 
 ## Verification
 

@@ -48,7 +48,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | RAG index statuses | `hooks/useRagIndex` | queue of one-at-a-time ingest jobs |
 | vector indexes | `utils/rag/vectorStore` | module-level Map, page-side only |
 | embed-model install | `hooks/useEmbedModel` | server identity invalidates progress |
-| model capability cache | `App` today | eager fetch per model; batch 10 moves it into `hooks/useModelCapabilities` |
+| model capability cache + selection | `hooks/useModelSelection` | owns the cache, the selected model and the capability-gated toggles |
 | chat messages / stream | `hooks/useChat` | ephemeral turn context never persisted |
 | host + model list | `hooks/useHostConnection` | history in localStorage |
 
@@ -65,8 +65,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 6 | Stream transport | `AsyncQueue` replaces the 100 ms poll; lossy dedupe removed; `npm test` baseline | d7c0002 |
 | 7 | Outgoing message contract | `SendMessageRequest` replaces 7 positional arguments; one text-file payload type | 9debf55 |
 | 8 | Structured attachment context | `AttachmentSystemMessage` replaces string-prefix classification | 07e249d |
-| 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | 3d438bd |
-| 10 | Model capability ownership | capability cache moved out of `App` | pending |
+| 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | f7a2208 |
+| 10 | Model capability ownership | capability cache + selection moved out of `App` | this batch |
 
 ### Batch 5 behavior notes
 
@@ -134,6 +134,21 @@ convention. See `decisions/0001-layering-and-verification.md`.
   (`no-restricted-imports` per layer). Probe files confirmed that an illegal
   `types → utils` import fails while a legal `background → types` import passes.
 - `npm test` remains 15 passing baselines; the CI workflow runs the same gate.
+
+### Batch 10 behavior notes
+
+- `useModelSelection` now owns the capability cache, the selected model, and
+  the thinking/web-search toggles: they are all answers to "what can the
+  selected model do", so they must not diverge. `App` lost four `useState`
+  calls and ~70 lines of fetch/auto-select/reset logic; `Header` and
+  `useEmbedModel` still receive the cache.
+- `pickDefaultModel` is the one rule for the default model ("first with
+  completion"), covered by `tests/modelSelection.test.ts` (5 cases).
+- Behavior is unchanged, including the render-phase adjustments: a model is
+  selected once capabilities land, and a toggle the model cannot honour is
+  switched off. One pre-existing limitation is recorded in TASKS.md: the
+  cache is keyed by model name, so switching hosts keeps stale entries until
+  each fetch returns.
 
 ## Known product decisions pending user confirmation
 

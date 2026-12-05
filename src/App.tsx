@@ -6,11 +6,10 @@ import RichTextInputArea from './components/RichTextInputArea';
 import { useHostConnection } from './hooks/useHostConnection';
 import { useChat } from './hooks/useChat';
 import { useEmbedModel } from './hooks/useEmbedModel';
-import { getModelCapabilities } from './services/ollama';
-import { DEFAULT_MODEL_CAPABILITIES } from './constants/ollama';
+import { useModelSelection } from './hooks/useModelSelection';
 import { logger } from './utils/logger';
 import './styles/globals.css';
-import type { ComposerSubmission, ModelCapabilities } from './types';
+import type { ComposerSubmission } from './types';
 
 function App() {
   const {
@@ -29,12 +28,21 @@ function App() {
   
   // Memoize chat host URL to prevent unnecessary re-renders
   const chatHostUrl = useMemo(() => isConnected ? fullHostUrl : undefined, [isConnected, fullHostUrl]);
-  const [selectedModel, setSelectedModel] = useState<string>('');
-  const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
-  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
-  const [allModelCapabilities, setAllModelCapabilities] = useState<Record<string, ModelCapabilities>>({});
-  const cachedCapabilities = allModelCapabilities[selectedModel];
-  const modelCapabilities = cachedCapabilities ?? DEFAULT_MODEL_CAPABILITIES;
+
+  // Capability cache, selected model, and capability-gated toggles all live in
+  // one hook: they answer the same question (what can this model do?) and must
+  // not diverge.
+  const {
+    selectedModel,
+    setSelectedModel,
+    thinkingEnabled,
+    setThinkingEnabled,
+    webSearchEnabled,
+    setWebSearchEnabled,
+    capabilities: modelCapabilities,
+    capabilitiesByModel: allModelCapabilities,
+  } = useModelSelection(models, isConnected, fullHostUrl);
+
   const composerRef = useRef<HTMLDivElement>(null);
   const [composerHeight, setComposerHeight] = useState(132);
 
@@ -52,63 +60,6 @@ function App() {
     contextLength: modelCapabilities.contextLength,
   });
 
-  // Eager load all model capabilities when models are loaded
-  useEffect(() => {
-    if (models.length === 0 || !isConnected || !fullHostUrl) return;
-    
-    let cancelled = false;
-    
-    const loadCapabilities = async () => {
-      const updates: Record<string, ModelCapabilities> = {};
-      
-      await Promise.all(
-        models.map(async (model) => {
-          if (!allModelCapabilities[model.name]) {
-            try {
-              const capabilities = await getModelCapabilities(model.name, fullHostUrl);
-              updates[model.name] = capabilities;
-            } catch (error) {
-              logger.error(`Failed to fetch capabilities for ${model.name}:`, error);
-            }
-          }
-        })
-      );
-      
-      if (!cancelled && Object.keys(updates).length > 0) {
-        setAllModelCapabilities(prev => ({...prev, ...updates}));
-      }
-    };
-    
-    loadCapabilities();
-    
-    return () => { cancelled = true; };
-  }, [models, isConnected, fullHostUrl, allModelCapabilities]);
-
-  // Auto-select first model with text capability when models are loaded
-  if (models.length > 0 && !selectedModel) {
-    const textCapableModel = models.find((model) => {
-      const capabilities = allModelCapabilities[model.name];
-      // Only select if capabilities are loaded AND model has text capability
-      return capabilities?.capabilities?.includes('completion');
-    });
-    if (textCapableModel) {
-      setSelectedModel(textCapableModel.name);
-    }
-  }
-
-  // Reset toggles the selected model cannot support; render-time adjustment
-  // because capabilities can arrive after the model was already selected.
-  const [appliedCapabilities, setAppliedCapabilities] = useState(cachedCapabilities);
-  if (cachedCapabilities !== appliedCapabilities) {
-    setAppliedCapabilities(cachedCapabilities);
-    if (cachedCapabilities && !cachedCapabilities.supportsTools) {
-      setWebSearchEnabled(false);
-    }
-    if (cachedCapabilities && !cachedCapabilities.supportsThinking) {
-      setThinkingEnabled(false);
-    }
-  }
-
   const handleSendMessage = (submission: ComposerSubmission) => {
     if (!selectedModel) {
       logger.error('No model selected');
@@ -125,18 +76,6 @@ function App() {
       enableThinking: thinkingEnabled,
       enableWebSearch: webSearchEnabled,
     });
-  };
-
-  const handleModelChange = (model: string) => {
-    setSelectedModel(model);
-  };
-
-  const handleThinkingToggle = (enabled: boolean) => {
-    setThinkingEnabled(enabled);
-  };
-
-  const handleWebSearchToggle = (enabled: boolean) => {
-    setWebSearchEnabled(enabled);
   };
 
   const handleHostUrlChange = (url: string) => {
@@ -177,12 +116,12 @@ function App() {
       <Header
         models={models}
         selectedModel={selectedModel}
-        onModelChange={handleModelChange}
+        onModelChange={setSelectedModel}
         isLoading={false}
         thinkingEnabled={thinkingEnabled}
-        onThinkingToggle={handleThinkingToggle}
+        onThinkingToggle={setThinkingEnabled}
         webSearchEnabled={webSearchEnabled}
-        onWebSearchToggle={handleWebSearchToggle}
+        onWebSearchToggle={setWebSearchEnabled}
         supportsTools={modelCapabilities.supportsTools}
         supportsThinking={modelCapabilities.supportsThinking}
         hasModels={models.length > 0}

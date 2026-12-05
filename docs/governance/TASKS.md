@@ -32,12 +32,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | `TabInfo` out of the protocol module | `types/tabs.ts` (this batch) |
 | done | One host-URL module | `utils/hostUrl.ts`; removes the `hooks → api` import (this batch) |
 | done | Dev harness out of library code | `selfCheck.ts` → `src/dev/` (this batch) |
+| done | Capability cache + model selection out of `App` | `hooks/useModelSelection`; `pickDefaultModel` tested (this batch) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Model capability cache out of `App` | `hooks/useModelCapabilities` |
+| next | `App` notice banners → one `NoticeBanner` component | three copies of nearly the same markup |
 
 ## Later
 
@@ -45,8 +46,8 @@ migrated — never when a parallel abstraction merely exists.
 | --- | --- | --- |
 | next | Unify the three anchored-popover implementations (Header ×2, attachment menu) into one hook | behavior-preserving, needs browser check |
 | next | Split `Header` into `ModelPicker`, `HostConnectionControl`, `ModeToggles` | 19 props today |
-| next | `App` notice banners → one `NoticeBanner` component | three copies of the same markup |
 | next | Contract tests for `formatRetrievedContext` and `partitionIndexes` | pure functions, cheap to lock |
+| next | Capability cache is keyed by model name only; clear it when the host changes | stale entries for one fetch cycle; needs browser check |
 
 ## Parked / needs a product decision
 
