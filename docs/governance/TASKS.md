@@ -61,12 +61,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One request-to-response contract | `shared/messaging.ResponseByRequestType`; sender and router handlers typed by the map; guard probe-tested (3e0a742) |
 | done | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` (3e91c03) |
 | done | One stream-start send | `shared/messaging.postExtensionMessage`; both raw start sends typed (a750a29) |
+| done | One stream port name | `shared/streamPort`; producer and parser share the prefix; 3 cases (885a470) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One stream port name | `services/portStream` builds `ollama-stream-<id>` and `background/messageRouter` parses the same prefix with a literal; one shared builder/parser removes the split-brain |
+| next | Remove dead surface from `useRagIndex` | `clearStatus` has no caller and `IndexRequest.embedModel` is never set; deleting them collapses `PendingRagDoc` back to `IndexRequest` |
 
 ## Later
 

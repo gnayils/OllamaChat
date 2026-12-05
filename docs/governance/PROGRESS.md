@@ -94,6 +94,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 35 | One request-to-response contract | `shared/messaging.ResponseByRequestType`; 7 dead interfaces revived, 8 inline shapes deleted, sender and handlers typed | 3e0a742 |
 | 36 | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` names the file fields | 3e91c03 |
 | 37 | One stream-start send | `shared/messaging.postExtensionMessage`; the two raw start sends are type-checked | a750a29 |
+| 38 | One stream port name | `shared/streamPort` builds and parses `ollama-stream-<id>`; page and worker both import it | 885a470 |
 
 ### Batch 5 behavior notes
 
@@ -591,6 +592,21 @@ convention. See `decisions/0001-layering-and-verification.md`.
   and failures are still reported by the port stream.
 - Probe-tested: renaming `requestId` to `requestID` in the chat start message
   fails tsc (TS2561/TS2552); restored, all gates pass.
+
+### Batch 38 behavior notes
+
+- The long-lived port that pairs a page stream with its worker job had its name
+  assembled in `services/portStream` and taken apart in
+  `background/messageRouter`, each with its own copy of the
+  `ollama-stream-` literal. `shared/streamPort` now owns both directions:
+  `streamPortName(requestId)` and `streamRequestId(portName)` (null for a port
+  this protocol does not own). A renamed prefix is now one edit instead of two
+  sides silently disagreeing.
+- Behavior preserved: the same port names are opened, and a foreign port still
+  causes no listener work. The request id stays opaque.
+- `tests/streamPort.test.ts` (3 cases) pins the round-trip, the prefix and the
+  foreign-port rejection. Probe-tested by off-by-one in the parser's slice
+  (117 pass / 1 fail); restored, all gates pass.
 
 ## Known product decisions pending user confirmation
 
