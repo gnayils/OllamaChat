@@ -3,13 +3,14 @@ import { SEARCH_CONFIG } from '../constants/search';
 import type { SearchResult, SearchEngine } from '../types';
 import { logger } from '../utils/logger';
 import { errorMessage } from '../utils/errors';
+import { clampResultCount } from '../utils/search';
 
 /**
  * Perform web search using available search engines
  * Uses Chrome background service worker to avoid CORS issues
  */
 export async function performWebSearch(query: string, numResults?: number, engine?: SearchEngine): Promise<SearchResult[]> {
-  const maxResults = numResults ?? SEARCH_CONFIG.DEFAULT_MAX_RESULTS;
+  const maxResults = clampResultCount(numResults);
   const searchEngine = engine || SEARCH_CONFIG.DEFAULT_ENGINE;
 
   try {
@@ -60,7 +61,9 @@ export const webSearchToolDefinition = {
         },
         num_results: {
           type: 'number',
-          description: 'Number of results to return (1-10). Default is 5.',
+          minimum: SEARCH_CONFIG.MIN_RESULTS,
+          maximum: SEARCH_CONFIG.MAX_RESULTS,
+          description: `Number of results to return (${SEARCH_CONFIG.MIN_RESULTS}-${SEARCH_CONFIG.MAX_RESULTS}). Default is ${SEARCH_CONFIG.DEFAULT_MAX_RESULTS}.`,
         },
       },
       required: ['query'],
