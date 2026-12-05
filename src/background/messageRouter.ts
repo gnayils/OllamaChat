@@ -25,8 +25,7 @@ const streamJobs = new StreamJobs();
 type RequestOf<K extends ExtensionRequest['type']> = Extract<ExtensionRequest, { type: K }>;
 
 type Handler<K extends ExtensionRequest['type']> = (
-  request: RequestOf<K>,
-  sender: chrome.runtime.MessageSender
+  request: RequestOf<K>
 ) => Promise<ResponseByRequestType[K]> | ResponseByRequestType[K];
 
 const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
@@ -106,30 +105,29 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
 /**
  * Route one request to its handler. The switch exists solely so TypeScript can
  * correlate `request.type` with the handler's argument; it contains no logic.
+ * The Chrome sender is not forwarded: no route reads it, and sender validation
+ * belongs at the listener boundary where a decision applies to every request.
  */
-function dispatch(
-  request: ExtensionRequest,
-  sender: chrome.runtime.MessageSender
-): Promise<unknown> | unknown {
+function dispatch(request: ExtensionRequest): Promise<unknown> | unknown {
   switch (request.type) {
     case 'WEB_SEARCH':
-      return handlers.WEB_SEARCH(request, sender);
+      return handlers.WEB_SEARCH(request);
     case 'OLLAMA_FETCH_MODELS':
-      return handlers.OLLAMA_FETCH_MODELS(request, sender);
+      return handlers.OLLAMA_FETCH_MODELS(request);
     case 'OLLAMA_CHECK_CONNECTION':
-      return handlers.OLLAMA_CHECK_CONNECTION(request, sender);
+      return handlers.OLLAMA_CHECK_CONNECTION(request);
     case 'OLLAMA_GET_MODEL_CAPABILITIES':
-      return handlers.OLLAMA_GET_MODEL_CAPABILITIES(request, sender);
+      return handlers.OLLAMA_GET_MODEL_CAPABILITIES(request);
     case 'OLLAMA_CHAT_STREAM':
-      return handlers.OLLAMA_CHAT_STREAM(request, sender);
+      return handlers.OLLAMA_CHAT_STREAM(request);
     case 'OLLAMA_EMBED':
-      return handlers.OLLAMA_EMBED(request, sender);
+      return handlers.OLLAMA_EMBED(request);
     case 'OLLAMA_PULL':
-      return handlers.OLLAMA_PULL(request, sender);
+      return handlers.OLLAMA_PULL(request);
     case 'TAB_QUERY':
-      return handlers.TAB_QUERY(request, sender);
+      return handlers.TAB_QUERY(request);
     case 'TAB_CONTENT':
-      return handlers.TAB_CONTENT(request, sender);
+      return handlers.TAB_CONTENT(request);
   }
 }
 
@@ -142,14 +140,14 @@ function isExtensionRequest(message: unknown): message is ExtensionRequest {
 }
 
 export function setupMessageRouter(): void {
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!isExtensionRequest(message)) {
       logger.warn('[Message Router] Unknown message:', message);
       sendResponse({ error: 'Unknown message type' });
       return false;
     }
 
-    Promise.resolve(dispatch(message, sender))
+    Promise.resolve(dispatch(message))
       .then((response) => sendResponse(response))
       .catch((error) => {
         // `/api/embed` with `truncate:false` refuses an input past the model's
