@@ -11,8 +11,6 @@ import { useAttachments } from './composer/useAttachments';
 import { buildComposerSubmission } from './composer/submission';
 import type { RagComposerProps } from './composer/types';
 
-export type { RagComposerProps } from './composer/types';
-
 interface RichTextInputAreaProps {
   onSendMessage: (submission: ComposerSubmission) => void;
   onStopMessage: () => void;

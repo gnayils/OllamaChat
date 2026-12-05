@@ -86,6 +86,3 @@ export type ComposerSubmission = Omit<
   SendMessageRequest,
   'model' | 'enableThinking' | 'enableWebSearch'
 >;
-
-// Re-export ToolCall from api types
-export type { ToolCall } from './api';
