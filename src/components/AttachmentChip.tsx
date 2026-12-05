@@ -18,10 +18,10 @@ const SHELL =
   'select-none cursor-default whitespace-nowrap relative group';
 
 const TONES: Record<ChipTone, string> = {
-  ready: 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300',
-  busy: 'bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400',
-  error: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300',
-  degraded: 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300',
+  ready: 'bg-surface-header border-border-primary text-text-primary',
+  busy: 'bg-surface-header border-border-primary text-text-secondary',
+  error: 'bg-status-error-surface border-status-error-border text-status-error-text',
+  degraded: 'bg-status-warning-surface border-status-warning-border text-status-warning-text',
 };
 
 export const ChipSpinner: FC = () => (
@@ -54,8 +54,8 @@ export const RemoveButton: FC<{
     type="button"
     onClick={onClick}
     className={`absolute ${size === 'md' ? '-top-2 -right-2 w-5 h-5' : '-top-1.5 -right-1.5 w-4 h-4'}
-               bg-red-500 text-white rounded-full flex items-center justify-center
-               opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600`}
+               bg-surface-destructive text-white rounded-full flex items-center justify-center
+               opacity-0 group-hover:opacity-100 transition-opacity hover:bg-surface-destructive-hover`}
     title={title}
   >
     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">

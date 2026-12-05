@@ -72,9 +72,9 @@ const RagIndexChip: React.FC<RagIndexChipProps> = ({
         <span
           className={`text-[11px] font-normal px-1.5 py-0.5 rounded border
                       ${indexState?.status === 'indexed' && !degraded ? 'border-border-secondary text-accent'
-                        : failed ? 'border-red-300 dark:border-red-700 text-red-700 dark:text-red-300'
-                        : degraded ? 'border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
-                        : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'}`}
+                        : failed ? 'border-status-error-border text-status-error-text'
+                        : degraded ? 'border-status-warning-border text-status-warning-text'
+                        : 'border-border-primary text-text-muted'}`}
         >
           {label}
         </span>

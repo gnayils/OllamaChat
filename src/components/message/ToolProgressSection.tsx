@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ToolProgressBlock, ToolProgressEntry } from '../../types';
 import MessageSection from './MessageSection';
+import ExternalLink from '../ExternalLink';
 
 interface ToolProgressSectionProps {
   block: ToolProgressBlock;
@@ -21,14 +22,7 @@ const ToolResultLine: React.FC<{ line: string }> = ({ line }) => {
     return (
       <div>
         <span>{urlMatch[1]}</span>
-        <a
-          href={urlMatch[2]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue-600 hover:text-blue-800 underline cursor-pointer"
-        >
-          {urlMatch[2]}
-        </a>
+        <ExternalLink href={urlMatch[2]}>{urlMatch[2]}</ExternalLink>
       </div>
     );
   }

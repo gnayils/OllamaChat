@@ -8,9 +8,9 @@ interface ReferencedAttachmentsProps {
   onToggleContext: () => void;
 }
 
-const chipClassName = `inline-flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900/20
-  border border-gray-200 dark:border-gray-800 rounded-lg
-  text-gray-700 dark:text-gray-300 text-xs`;
+const chipClassName = `inline-flex items-center gap-2 px-3 py-1.5 bg-surface-header
+  border border-border-primary rounded-lg
+  text-text-secondary text-xs`;
 
 const ReferencedAttachments: React.FC<ReferencedAttachmentsProps> = ({ message, isContextExpanded, onToggleContext }) => (
   <>
@@ -39,7 +39,7 @@ const ReferencedAttachments: React.FC<ReferencedAttachmentsProps> = ({ message, 
               <span className="text-xs opacity-75 ml-1">({pdf.pageCount}p)</span>
             </span>
             {pdf.indexed && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 opacity-75">
+              <span className="text-[10px] px-1.5 py-0.5 rounded border border-border-primary opacity-75">
                 {pdf.chunkCount} passages indexed
               </span>
             )}
@@ -50,12 +50,12 @@ const ReferencedAttachments: React.FC<ReferencedAttachmentsProps> = ({ message, 
 
     {message.retrievedContext && message.retrievedContext.length > 0 && (
       <div className="mb-3">
-        <div className="inline-flex flex-col gap-1 px-3 py-1.5 bg-gray-50 dark:bg-gray-900/20
-                        border border-gray-200 dark:border-gray-800 rounded-lg
-                        text-gray-700 dark:text-gray-300 text-xs">
+        <div className="inline-flex flex-col gap-1 px-3 py-1.5 bg-surface-header
+                        border border-border-primary rounded-lg
+                        text-text-secondary text-xs">
           <button
             onClick={onToggleContext}
-            className="flex items-center gap-2 cursor-pointer hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
+            className="flex items-center gap-2 cursor-pointer hover:text-text-primary transition-colors"
             title="Show which passages were sent to the model"
           >
             <svg className={`w-3 h-3 flex-shrink-0 transition-transform ${isContextExpanded ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">

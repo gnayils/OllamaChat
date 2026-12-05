@@ -139,6 +139,29 @@ const chromeFreeLayers = {
   },
 }
 
+/**
+ * Colour roles come from the semantic tokens in src/styles/globals.css, which
+ * carry their own light and dark values. A raw Tailwind palette class is how
+ * the chips and links once grew a second scheme with hand-written `dark:`
+ * variants; this rule keeps the palette out of the rendering layers.
+ */
+const PALETTE_COLORS =
+  '(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)'
+const PALETTE_UTILITY =
+  `(?:^|[\\s:\`])(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration|placeholder|accent|caret)-${PALETTE_COLORS}-[0-9]{2,3}`
+const paletteMessage =
+  'Use a semantic colour token from globals.css (surface-*, text-*, border-*, status-*, link*, surface-destructive*) instead of a Tailwind palette colour.'
+
+const tokenColorsOnly = {
+  files: ['src/components/**/*.{ts,tsx}', 'src/App.tsx'],
+  rules: {
+    'no-restricted-syntax': ['error',
+      { selector: `Literal[value=/${PALETTE_UTILITY}/]`, message: paletteMessage },
+      { selector: `TemplateElement[value.raw=/${PALETTE_UTILITY}/]`, message: paletteMessage },
+    ],
+  },
+}
+
 /** console.* is allowed only in the logger, so verbosity stays one switch. */
 const loggerOnlyConsole = [
   {
@@ -169,5 +192,6 @@ export default defineConfig([
   ...layerBoundaries,
   frameworkFreeLayers,
   chromeFreeLayers,
+  tokenColorsOnly,
   ...loggerOnlyConsole,
 ])

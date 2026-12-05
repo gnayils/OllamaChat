@@ -4,22 +4,14 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
+import ExternalLink from '../ExternalLink';
 
 const MarkdownContent: React.FC<{ content: string }> = ({ content }) => (
   <ReactMarkdown
     remarkPlugins={[remarkGfm, remarkMath]}
     rehypePlugins={[rehypeKatex]}
     components={{
-      a: ({ href, children }) => (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue-600 hover:text-blue-800 underline cursor-pointer"
-        >
-          {children}
-        </a>
-      ),
+      a: ({ href, children }) => <ExternalLink href={href}>{children}</ExternalLink>,
       p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
       table: ({ children }) => (
         <div className="overflow-x-auto my-4">
