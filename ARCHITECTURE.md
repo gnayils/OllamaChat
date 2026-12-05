@@ -12,8 +12,8 @@ Built with Vite + `vite-plugin-web-extension`; styling via Tailwind.
 │                            │         │                             │
 │  components/  UI           │         │  background/messageRouter   │
 │  hooks/       state logic  │ ──────► │  background/ollamaService   │
-│  services/    abstractions │ chrome. │                             │
-│  utils/       pure logic   │ runtime │  (DNR rules strip Origin/   │
+│  services/    domain logic │ chrome. │                             │
+│  utils/       leaf helpers │ runtime │  (DNR rules strip Origin/   │
 │                            │ messages│   Referer for /api/*)       │
 └────────────────────────────┘         └──────────────┬──────────────┘
                                                       │
@@ -26,23 +26,27 @@ Built with Vite + `vite-plugin-web-extension`; styling via Tailwind.
 ```
 
 The page never calls `fetch` against Ollama directly: all server traffic goes
-through the background worker, which owns host permissions, streaming ports,
-and header rules. The message protocol is a typed discriminated union in
-`shared/messaging.ts`: requests, stream events, and a `ResponseByRequestType`
-map that types both the page-side sender and every router handler.
+through the background worker, which owns stream jobs and the DNR header rules
+and serves the long-lived streaming ports. Host permission prompts are issued
+page-side before a host or tab is used. The message protocol is a typed
+discriminated union in `shared/messaging.ts`: requests, stream events, and a
+`ResponseByRequestType` map that types both the page-side sender and every
+router handler.
 
 ## Source Layout
 
 ```
 src/
 ├── api/                  Pure HTTP. No chrome.* imports; usable anywhere.
-│   ├── ollama/client.ts    fetchModels, checkConnection, streamChat, show, embed, pull
+│   ├── ollama/client.ts    fetchModels, checkConnection, getModelCapabilities,
+│   │                       embedBatch (legacy fallback), pullModel, streamChat
 │   ├── search.ts           HTML search: one transport, per-engine parser map
 │   ├── ndjson.ts           the one NDJSON stream reader
 │   └── utils.ts            ApiError, toApiError/safeFetch, buildApiUrl, withDeadline
-├── background/           Service worker: routing, stream jobs (start/cancel/release), DNR setup
-├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
-├── services/             Page-side abstractions over the messaging layer
+├── background/           Service worker: routing, stream jobs (start/cancel), DNR setup
+├── shared/               Typed messaging protocol, stream-port naming, and embed
+│                         contract (page ↔ worker)
+├── services/             Page-side domain: turn assembly, tools, context, RAG
 │   ├── portStream.ts       worker-stream transport: keepalive, watchdog, abort
 │   ├── turnContext.ts      one turn's prompt: attachments, excerpts, history
 │   ├── chatTurn.ts         one user turn: stream, run tools, repeat
@@ -62,17 +66,35 @@ src/
 │   ├── message/          MarkdownContent, ReferencedAttachments, MessageSection,
 │   │                     ThinkingSection, ToolProgressSection
 │   └── *.tsx             App-level components compose the above (Header is layout only)
-├── utils/                Pure helpers (host URL/permissions, error reading, PDF/text extraction, …)
+├── utils/                Leaf helpers (host URL/permissions, PDF/text extraction, …)
 │   └── rag/              chunker, cjk, vectorStore (in-memory), blocks, pdfText,
 │                         pdfPages (page walk shared with the eval harness),
-│                         scriptCensus, glyphLoss, tokenCost
+│                         scriptCensus, glyphLoss, tokenCost, embedModelSelector
 ├── dev/                  Dev-only harness (RAG self-check); nothing imports it
 │                         except main.tsx behind a debug flag
-├── constants/            One definition per constant (endpoints, RAG budgets, DNR)
+├── constants/            One definition per constant (endpoints, timeouts,
+│                         search, RAG, tabs, DNR, UI)
 └── types/                api.ts, messages.ts, search.ts, rag.ts, tabs.ts
                           (`index.ts` is the only import surface; lint rejects
                           deep imports so a shape never has two paths)
 ```
+
+Supporting code outside `src/`:
+
+```
+scripts/
+├── rag-eval/             Harness; loads production modules through Vite SSR
+├── copy-cmaps.mjs        Populates public/cmaps from pdfjs-dist before dev/build
+└── run-tests.mjs         Bundles tests/*.test.ts with esbuild and runs node:test
+tests/                  node:test behavior and contract tests
+```
+
+`utils/pdfConfig.ts` points pdf.js at the bundled worker and the extension's
+`cmaps/` directory; `scripts/copy-cmaps.mjs` populates `public/cmaps` from the
+installed `pdfjs-dist` on every dev run and build. Without those files a CID
+font that carries no `ToUnicode` map — how much Chinese is typeset — decodes to
+nothing, so they belong to the extraction path rather than being an optional
+asset.
 
 ## Key Flows
 
@@ -90,26 +112,33 @@ schema advertises.
 text files) — the single source of truth; per-type views are derived. Small
 PDFs are stuffed into the prompt; large or text-lossy PDFs are chunked,
 embedded with `all-minilm` via the worker (`OLLAMA_EMBED`), and held in an
-in-memory vector store. Indexed PDFs stay attached across turns with empty
-content and a `docId`; `services/rag/retrieve` searches per question. If no
-embedding model exists yet, the document is deferred behind an install dialog
-and indexed once the pull (`OLLAMA_PULL`) completes. Budgets throughout are
-token budgets (CJK-weighted), not raw character counts.
+in-memory vector store. Children are the embedding unit and parents are the
+reading unit: retrieval searches child vectors and injects deduped parent
+sections. Indexed PDFs stay attached across turns with empty content and a
+`docId`; `services/rag/retrieve` searches per question. A readable document
+with no embedding model is deferred behind an install dialog and indexed once
+the pull (`OLLAMA_PULL`) completes; a document whose extraction is blocked is
+registered with the reason alone, so retrieval and the UI report it as not
+searchable instead of showing a green badge. The thresholds that gate stuffing
+and injection are CJK-weighted token budgets rather than raw character counts;
+chunk ceilings are script-specific character bands capped by an estimated token
+budget. The measured retrieval design, its evaluation history, and the limits
+that remain are in `docs/rag-retrieval-strategy.md`.
 
 ### Model capabilities
-`hooks/useModelSelection` owns the whole protocol: the per-model capability
-cache, the selected model, and the thinking/web-search toggles gated by the
-selection. `App` only reads the result; `pickDefaultModel`
+`hooks/useModelSelection` owns the whole protocol: the per-host capability
+cache keyed by model, the selected model, and the thinking/web-search toggles
+gated by the selection. `App` only reads the result; `pickDefaultModel`
 (`utils/modelSelection.ts`) is the one rule for which model starts selected.
 No duplicated capability state.
 
-### Colour roles
-Every colour role is a CSS variable in `styles/globals.css` with its light and
+### Color roles
+Every color role is a CSS variable in `styles/globals.css` with its light and
 dark values; Tailwind exposes them as semantic utilities (`surface-*`, `text-*`,
-`border-*`, `status-*`, `link*`, `surface-destructive*`). The files that write
-class names may not use Tailwind's palette or hand-write `dark:` variants —
-`eslint.config.js` rejects both, so dark mode cannot grow a second set of
-colours.
+`border-*`, `accent*`, `status-*`, `link*`, `code-*`, `table-*`,
+`surface-destructive*`). The files that write class names may not use
+Tailwind's palette or hand-write `dark:` variants — `eslint.config.js` rejects
+both, so dark mode cannot grow a second set of colors.
 
 ## Verification
 
@@ -125,15 +154,23 @@ npm run verify
 What it runs, in order:
 
 ```
-npm run lint        # eslint .: layer direction, framework-free lower layers, logger-only console, token-only colour (no palette or dark: variants)
-npm test            # node:test baselines (tests/*.test.ts)
-npm run build       # tsc -b (app, worker, tests; strict everywhere) then the Vite bundle
-npm run rag:selfcheck
+npm run lint            # eslint .: layer direction, framework-free lower layers, logger-only console, token-only color (no palette or dark: variants)
+npm test                # node:test baselines (tests/*.test.ts)
+npm run build           # tsc -b (app, worker, tests; strict everywhere) then the Vite bundle
+npm run rag:selfcheck   # shared retrieval invariants; no server required
 ```
 
 `tests/verifyGate.test.ts` keeps the two workflows calling `verify` instead of
 restating the commands, and keeps the release artifact set to the installable
-zip with `fail_on_unmatched_files: true`.
+zip with `fail_on_unmatched_files: true`. `tests/moduleGraph.test.ts` pins the
+module graph: every module must stay reachable from an entry point, and the
+import graph must stay acyclic.
+
+`npm run rag:eval` loads the same production modules through Vite's SSR
+pipeline for the fixture and a real PDF against a local Ollama; `--json`,
+`--two-doc` and `--probe-contract` cover snapshots, cross-document ranking and
+the embedding contract. Its committed baselines sit beside the harness in
+`scripts/rag-eval`.
 
 Layer direction is machine-checked, not just documented — see
 `docs/governance/decisions/0001-layering-and-verification.md`.

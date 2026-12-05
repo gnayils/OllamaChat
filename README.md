@@ -1,112 +1,195 @@
 # Ollama Chat
 
-A powerful Chrome browser extension that provides a seamless chat interface for interacting with locally-hosted Ollama language models, enhanced with web search tools and document context processing.
+A Chrome (Manifest V3) extension that turns your local Ollama server into a full chat workspace: streaming conversations, capability-aware tools, web search, tab and file attachments, and private retrieval-augmented generation over large PDFs.
 
 ![Ollama Chat Screenshot](screenshot.png)
 
 ## Project Overview
 
-Ollama Chat bridges the gap between your browser and local Large Language Models (LLMs). It allows you to leverage the power of Ollama directly within Chrome, offering features like real-time streaming responses, automated web searches via Bing or DuckDuckGo, and the ability to analyze PDFs, text files, and active browser tabs as context for your conversations.
+Ollama Chat connects to an Ollama server running on the same machine or on your local network. Chat traffic, embeddings and model downloads go only to that server; web search queries go to Bing or DuckDuckGo. There is no backend service.
+
+The extension detects each model's capabilities from `/api/show` (vision, tools, thinking, embeddings, context length), gates the UI on them, and assembles every turn — attachments, retrieved excerpts and history — in one page-side pipeline. Large documents are chunked in the browser, embedded locally with `all-minilm`, and searched in memory: no vector database and no document persistence.
 
 ## Key Features
 
-### Core Capabilities
-- **Real-time Streaming**: Receive token-by-token responses from Ollama models for immediate feedback.
-- **Model Management**: Automatically detect and switch between locally available Ollama models.
-- **Markdown & Code Support**: Full rendering of Markdown content with syntax highlighting for code blocks using `highlight.js`.
-- **Conversation History**: Maintains multi-turn context for coherent dialogues.
+### Core chat
+- **Streaming responses** — token-by-token output over a long-lived worker port, with keepalive pings and an inactivity watchdog.
+- **Model management** — lists models from `/api/tags`, selects a sensible default, keeps an in-memory per-host capability cache, and re-detects capabilities when the host changes.
+- **Capability-gated controls** — web search and thinking toggles turn off automatically for models that do not support tools or thinking; image attachment is only offered to vision models.
+- **Multi-turn history** — previous turns are replayed with the prompt; Stop and New Chat abort the active stream and any in-flight retrieval.
+- **Rich rendering** — GitHub-flavored Markdown, tables, external links, and LaTeX math rendered with KaTeX. Code blocks render in a monospace, scrollable surface.
+- **Host management** — address box with history; loopback hosts work out of the box, LAN hosts request an optional host permission.
 
-### Advanced Integrations
-- **Web Search Tool**: Built-in tool calling support allowing models to fetch up-to-date information from the internet using DuckDuckGo or Bing.
-- **Document Processing**: Upload and process PDF documents and text files, which are automatically converted into system context for the LLM.
-- **Tab Context Awareness**: Reference open browser tabs in your chat to have the model analyze current web page content.
-- **Vision Support**: Upload images for analysis by vision-capable models (e.g., llava).
-- **Thinking Mode**: Enable step-by-step reasoning for compatible models to improve complex problem-solving.
+### Search and tools
+- **Web search tool** — models can call `web_search`; results come from Bing (default) or DuckDuckGo via HTML parsing, and tool rounds are capped at three.
+- **Result contract** — the tool schema and the executor share one result range (1–10, default 5), so a model cannot request more than the transport enforces.
 
-### Developer Experience
-- **Development Logging**: Integrated logger utility that outputs detailed debug information only in development mode.
-- **Type Safety**: Built with strict TypeScript configurations for robust code quality.
-- **Hot Reloading**: Fast development workflow using Vite.
+### Attachments and context
+- **Browser tabs** — attach open tabs from the attachment menu; the worker extracts readable page text with `chrome.scripting` (up to 102,400 characters) and asks for permission when the page is outside the declared host permissions.
+- **Text files** — common text, markup, config, and source files (`.txt`, `.md`, `.html`, `.css`, `.json`, `.yaml`, `.csv`, `.js`/`.ts`, `.py`, `.java`, `.c`/`.cpp`, `.go`, `.rs`, `.swift`, `.kt`, and more) are read as UTF-8 and attached as context.
+- **PDF attachments** — text is extracted with pdf.js and a per-page script census is recorded; the bundled CMaps let Chinese and other CID fonts decode correctly.
+- **Local RAG for large PDFs** — small PDFs are stuffed into the prompt; documents above the retrieval threshold are chunked, embedded with `all-minilm`, and searched per question. Indexed PDFs stay attached across turns, and the most relevant parent sections are injected with page and section citations.
+- **Readability gate** — a script census and glyph-loss ratio detect PDFs whose text was only partly extracted. A partly readable document is marked as such; a document that lost too much text is refused rather than presented as searchable.
+- **On-demand embedding model** — if `all-minilm` is missing, the extension offers to pull it through Ollama (about 46 MB) and indexes deferred documents once the download completes.
+- **Vision and thinking** — images can be attached or pasted for vision models; thinking models can stream their reasoning into a separate section.
+
+### Developer experience
+- **Strict TypeScript** across the page, worker, tests, and tooling.
+- **Test suite** — behavior tests in `tests/*.test.ts`, bundled with esbuild and run with `node:test`.
+- **One verification gate** — `npm run verify` runs lint, tests, the production build, and the RAG self-check; CI and releases invoke the same command.
+- **RAG evaluation harness** — a labeled fixture measured with the production chunker, vector store, and ranker, with committed baseline snapshots.
+- **Development logging and self-check** — `__DEV__` builds keep detailed logs and run a RAG invariants check on load; production logs only errors.
 
 ## Tech Stack
 
-- **Frontend**: React 19, TypeScript
-- **Build Tool**: Vite, `vite-plugin-web-extension`
-- **Styling**: Tailwind CSS, PostCSS
-- **Rendering**: `react-markdown`, `remark-gfm`, `highlight.js`
-- **PDF Processing**: `pdfjs-dist`
-- **Browser API**: Chrome Extension Manifest V3 (Service Workers, Declarative Net Request)
-- **AI Integration**: Ollama API (`/api/chat`, `/api/tags`, `/api/show`)
+- **Frontend:** React 19, TypeScript (strict)
+- **Build:** Vite 8, `vite-plugin-web-extension`; esbuild bundles the test files
+- **Styling:** Tailwind CSS 3, PostCSS, semantic color tokens (light/dark)
+- **Rendering:** `react-markdown`, `remark-gfm`, `remark-math`, `rehype-katex`, KaTeX
+- **PDF:** `pdfjs-dist` 5, with CMap files copied from the installed package at build time
+- **Extension platform:** Manifest V3 service worker, typed runtime messaging, long-lived ports, `chrome.scripting`, Declarative Net Request, optional host permissions
+- **Ollama API:** `/api/chat`, `/api/tags`, `/api/show`, `/api/embed` (fallback `/api/embeddings`), `/api/pull`
+- **Tooling:** Node.js 20+, ESLint 9, `node:test`
 
 ## Project Structure
 
 ```
 src/
-├── api/              # Low-level API clients for Ollama and Search engines
-├── background/       # Chrome Service Worker logic (message routing, DNR rules)
-├── components/       # Reusable React UI components (Header, MessageList, etc.)
-├── hooks/            # Custom React hooks for state management (useChat, useHostConnection)
-├── services/         # Business logic (webSearch, contextProcessor, toolExecutor)
-├── shared/           # Shared types and messaging utilities between UI and Background
-├── types/            # Centralized TypeScript type definitions
-├── utils/            # Helper functions (logger, pdfProcessor, htmlParser)
-└── constants/        # Configuration constants (API endpoints, timeouts, search config)
+├── api/              # Chrome-agnostic HTTP: Ollama client, HTML search, NDJSON, deadlines
+├── background/       # Service worker: message routing, stream jobs, DNR rules, tab extraction
+├── components/       # React UI, grouped as composer/, header/, message/ and shared chrome
+├── constants/        # Endpoints, timeouts, search, RAG budgets, tabs, DNR, UI ceilings
+├── dev/              # Development-only RAG self-check (not imported by production code)
+├── hooks/            # Stateful React logic: chat, host connection, model selection, indexes
+├── services/         # Page-side domain layer: turn assembly, tools, context, RAG pipeline
+│   └── rag/          # document routing, ingest, embedding, retrieval, capability, provisioning
+├── shared/           # Typed page ↔ worker messaging and the embedding contract
+├── styles/           # Global styles and semantic color tokens
+├── types/            # Central type definitions (index.ts is the only import surface)
+└── utils/            # Leaf helpers: URLs, permissions, PDF/text extraction, search, errors
+    └── rag/          # chunker, block model, CJK and token budgets, vector store, PDF page walk
+scripts/
+├── rag-eval/         # Labeled RAG evaluation harness, fixture, and committed baselines
+├── copy-cmaps.mjs    # Copies pdf.js CMaps into public/ before every dev run or build
+└── run-tests.mjs     # Bundles and runs tests/*.test.ts with node:test
+tests/                # Behavior and contract tests
 ```
 
-### Key Directories
-- **`src/background`**: Handles the extension's service worker, including message routing between the popup and external APIs, and setting up Declarative Net Request rules to manage CORS headers.
-- **`src/services`**: Contains the core logic for tool execution, web searching, and processing user-provided context like PDFs and browser tabs.
-- **`src/api`**: Pure HTTP communication layers for interacting with the Ollama server and search engine HTML scraping.
-- **`src/components`**: The visual building blocks of the extension, including the rich text input area and message bubbles.
+### Key directories
+
+- **`src/background`** — The only bridge to Chrome APIs. It owns host traffic, stream lifecycle, DNR header rules that strip `Origin`/`Referer` for Ollama requests, and tab text extraction. The page never calls Ollama directly.
+- **`src/api`** — Pure HTTP and parsing with no `chrome.*` imports, so it can be exercised outside the extension.
+- **`src/services`** — Prompt assembly (`turnContext`), the tool loop (`chatTurn`), search/tool execution, and the RAG pipeline. These read as domain logic; Chrome communication goes through `shared/messaging`.
+- **`src/utils/rag`** — The retrieval mechanics: structure-aware chunking, CJK-aware budgets, glyph-loss measurement, and an in-memory vector store shared with the evaluation harness.
+- **`scripts/rag-eval`** — Loads production modules through Vite's SSR pipeline, so a change in the shipped code moves the measured numbers. It is never bundled into `dist/`.
 
 ## Getting Started
 
 ### Prerequisites
-- [Ollama](https://ollama.ai/) installed and running locally.
-- Node.js 18+ and npm.
-- Chrome browser (or Chromium-based browsers).
 
-### Installation & Development
+- [Ollama](https://ollama.ai/) running locally or reachable on your LAN.
+- Node.js 20 or newer and npm (CI targets Node 20).
+- Chrome or a Chromium-based browser.
 
-1. **Clone and Install Dependencies**:
+### Installation and development
+
+1. **Install dependencies**
    ```bash
    npm install
    ```
 
-2. **Start Development Server**:
+2. **Start the development build**
    ```bash
    npm run dev
    ```
-   This will start the Vite dev server and watch for changes.
+   Vite watches the sources and writes the extension to `dist/`.
 
-3. **Load the Extension**:
-   - Open Chrome and go to `chrome://extensions/`.
-   - Enable "Developer mode".
-   - Click "Load unpacked" and select the `dist/` folder (after running `npm run build`).
+3. **Load the extension**
+   - Open `chrome://extensions/`.
+   - Enable **Developer mode**.
+   - Choose **Load unpacked** and select the `dist/` directory.
+   - Click the extension icon to open the chat page in a new tab.
 
-4. **Production Build**:
+4. **Production build**
    ```bash
    npm run build
    ```
+   `npm run build:debug` produces an unminified bundle with inline source maps, development logging, and the RAG self-check enabled.
+
+### Releases
+
+Pushing a `v*` tag runs the full verification gate and publishes a draft GitHub release with `ollama-chat-<tag>.zip`. Unzip it and load the extracted directory as an unpacked extension.
 
 ## Configuration
 
-### Ollama Host
-The extension defaults to connecting to `http://127.0.0.1:11434`. You can change this URL directly in the extension's header UI. 
-*Note: Using `127.0.0.1` is recommended over `localhost` to avoid potential DNS resolution issues in some network configurations.*
+### Ollama host
 
-### Constants & Environment
-Key configurations are managed in the `src/constants/` directory:
-- **`ollama.ts`**: Defines default base URLs and API endpoint paths.
-- **`search.ts`**: Configures default search engines and result limits.
-- **`timeouts.ts`**: Manages request timeout durations for API calls.
+The address box defaults to `localhost:11434` and remembers previously used hosts. Both `localhost` and `127.0.0.1` are pre-granted; any other host triggers an optional-permission prompt the first time it is used. Addresses are normalized to plain HTTP, which is the stated product constraint for LAN servers.
+
+The context length reported by `/api/show` sizes retrieved excerpts; when it is unknown, the extension assumes a 4,096-token window.
+
+### Constants
+
+Tunables live under `src/constants/`:
+
+- **`ollama.ts`** — default host, API endpoints, default capabilities.
+- **`search.ts`** — default engine, result range, search URLs and user agents.
+- **`timeouts.ts`** — request deadlines, stream inactivity, keepalive and embed batch timeouts.
+- **`rag.ts`** — every retrieval tunable: thresholds, child/parent sizes, token budgets, score floor and relative window, embedding model and download size, glyph-loss and script gates. Comments record the measurement or trade-off behind each value.
+- **`chat.ts`** — tool-round ceiling.
+- **`tabs.ts`** — tab list protocol exclusions and extracted-text limit.
+- **`dnr.ts`** — Declarative Net Request rule IDs.
+- **`ui.ts`** — shared popover size ceiling.
+
+### Local embeddings and documents
+
+`all-minilm` is the only embedding model, so one vector space covers all indexes. It is never bundled: the extension asks Ollama to pull it (about 46 MB) only when a document needs an index and the model is absent. The index is in memory and page-side, built from `Float32Array` vectors; reloading the extension discards it, and re-attaching the PDF rebuilds it. Documents under the 24,000-weighted-character threshold are sent in full unless extraction reported blocking text loss; larger ones are searched instead.
 
 ### Logging
-The project uses a custom `logger` utility (`src/utils/logger.ts`). Logs are automatically suppressed in production builds to keep the console clean, while errors are always reported for debugging purposes.
+
+`src/utils/logger.ts` is the only console surface. `log`/`info`/`warn`/`debug` are suppressed in production builds; errors are always reported. Use `npm run dev` or `npm run build:debug` for verbose logs.
+
+## Testing and Verification
+
+```bash
+npm run lint            # ESLint: layer boundaries, framework-free lower layers, color tokens
+npm test                # node:test behavior baselines
+npm run build           # tsc -b (page, worker, tests) then the Vite production bundle
+npm run rag:selfcheck   # RAG invariants, no server required
+npm run verify          # the gate above, in order
+```
+
+CI runs `npm run verify` on every push to `main` and every pull request; the release workflow runs it again before packaging.
+
+### RAG evaluation harness
+
+The harness needs a local Ollama with the embedding model:
+
+```bash
+ollama pull all-minilm
+npm run rag:eval
+```
+
+It generates a labeled 10-page fixture, runs extraction → chunking → embedding → ranking with the production modules, and reports hit@1, hit@4, MRR, chunk shape, duplication, coverage, embed-request count, and the score separation band.
+
+Useful options:
+
+```bash
+npm run rag:eval -- --pdf path/to/file.pdf --labels labels.json
+npm run rag:eval -- --json            # write a committed snapshot (baseline.json)
+npm run rag:eval -- --two-doc         # split the fixture into two documents (scenario 13)
+npm run rag:eval -- --probe-contract  # verify truncate:false behavior against the server
+```
+
+`--host http://host:11434` overrides the server; `OLLAMA_HOST` does the same. The committed snapshots (`scripts/rag-eval/baseline.json`, `two-document.json`) are the evidence behind every threshold change.
+
+## Architecture
+
+`ARCHITECTURE.md` describes the layers, message protocol, streaming path, attachment/RAG flow, color roles, and the verification gate. `docs/rag-retrieval-strategy.md` records the measured retrieval design, its phases, and the limits that remain. Changes are expected to keep the module graph and lint boundaries intact — `tests/moduleGraph.test.ts` and `eslint.config.js` enforce them.
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit issues and pull requests to help improve the extension.
+Contributions are welcome! Please open an issue or pull request. Run `npm run verify` before submitting; the same gate runs in CI.
 
 ## License
 
