@@ -62,12 +62,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` (3e91c03) |
 | done | One stream-start send | `shared/messaging.postExtensionMessage`; both raw start sends typed (a750a29) |
 | done | One stream port name | `shared/streamPort`; producer and parser share the prefix; 3 cases (885a470) |
+| done | Remove dead surface from `useRagIndex` | `clearStatus` and `IndexRequest.embedModel` deleted; `PendingRagDoc = IndexRequest` (10102ec) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Remove dead surface from `useRagIndex` | `clearStatus` has no caller and `IndexRequest.embedModel` is never set; deleting them collapses `PendingRagDoc` back to `IndexRequest` |
+| next | One search-engine vocabulary | `WebSearchRequest.engine` is `string`, so the router casts; type it as `SearchEngine` and dispatch through one exhaustive map |
 
 ## Later
 

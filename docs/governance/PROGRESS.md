@@ -95,6 +95,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 36 | One document-awaiting-index shape | `PendingRagDoc = Omit<IndexRequest,'embedModel'>`; one mapper; `FileIdentity` names the file fields | 3e91c03 |
 | 37 | One stream-start send | `shared/messaging.postExtensionMessage`; the two raw start sends are type-checked | a750a29 |
 | 38 | One stream port name | `shared/streamPort` builds and parses `ollama-stream-<id>`; page and worker both import it | 885a470 |
+| 39 | Dead surface removed | `useRagIndex.clearStatus` and the never-set `IndexRequest.embedModel` deleted; `PendingRagDoc = IndexRequest` | 10102ec |
 
 ### Batch 5 behavior notes
 
@@ -607,6 +608,19 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/streamPort.test.ts` (3 cases) pins the round-trip, the prefix and the
   foreign-port rejection. Probe-tested by off-by-one in the parser's slice
   (117 pass / 1 fail); restored, all gates pass.
+
+### Batch 39 behavior notes
+
+- `useRagIndex.clearStatus` had no caller; the hook's interface is now exactly
+  what the composer uses (`statuses`, `startIndex`, `cancelIndex`).
+- `IndexRequest.embedModel` was documented as "set when re-indexing after a
+  model switch", but no caller ever set it: both `startIndex` call sites pass
+  model-less requests, so the queue always embedded with `embedModelRef.current`.
+  The optional field and its two `??` fallbacks are deleted; the current embed
+  model stays the one owner of that choice. `PendingRagDoc`, which existed only
+  as `Omit<IndexRequest, 'embedModel'>`, is now a plain alias.
+- Behavior preserved: a queued document still drains when a model appears, and
+  a blocked document still registers with `''` when no model exists.
 
 ## Known product decisions pending user confirmation
 
