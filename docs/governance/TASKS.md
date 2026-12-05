@@ -73,6 +73,7 @@ migrated — never when a parallel abstraction merely exists.
 | done | Finish the semantic color-token migration | 58 palette classes replaced by tokens; `ExternalLink` is the one link chrome; palette banned by lint (aa2525d) |
 | done | Ban `dark:` variants beside the colour tokens | zero uses today; one lint rule covers palette and `dark:` in App, components and icons; probe-tested (a26ad07) |
 | done | Make the web-search result count one enforced contract | `clampResultCount` and the tool schema both read `SEARCH_CONFIG` min/max; 4 cases (67365fb) |
+| done | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted (963c049) |
 
 ## High value / next
 

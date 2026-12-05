@@ -106,6 +106,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 47 | Semantic colour tokens, finished | palette utilities gone from components; `link*` and `surface-destructive*` added; lint rule | aa2525d |
 | 48 | No `dark:` variants | one rule covers palette and `dark:` utilities in every file that writes class names; probe-tested | a26ad07 |
 | 49 | Enforced web-search result range | `clampResultCount` + `SEARCH_CONFIG` min/max feed the tool schema; 4 cases | 67365fb |
+| 50 | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted | 963c049 |
 
 ### Batch 5 behavior notes
 
@@ -784,6 +785,20 @@ convention. See `decisions/0001-layering-and-verification.md`.
   model-facing type is unchanged and the clamp rounds.
 - Probe: replacing the clamp body with `value ?? DEFAULT` failed 3 of the 4 new
   cases; restored, `npm run verify` green (134 cases).
+
+### Batch 50 behavior notes
+
+- `src/api/search/bing.ts` and `duckduckgo.ts` were the same 35-line transport
+  twice: same headers, same `safeFetch` call, same log shape — only URL, user
+  agent, label and parser differed. The router kept a third copy of the engine
+  map.
+- One `api/search.searchHtml(engine, query, maxResults)` now owns the flow, and
+  `SEARCH_ENGINES` is the single engine record (label, URL, user agent, parser);
+  `messageRouter` reads its failure-copy label from that record. Both per-engine
+  files are deleted.
+- Behavior preserved: identical URLs, headers, user agents, parser calls, log
+  lines and error copy. No new test: the move has no branches, and the record is
+  type-exhaustive; 134 cases stay green.
 
 ## Known product decisions pending user confirmation
 
