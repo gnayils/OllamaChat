@@ -51,12 +51,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One failure description for HTTP responses | `api/utils.toApiError` + `safeFetch` context; `NetworkError` deleted; 8 cases (42ffb96) |
 | done | Turn preparation outside React | `services/turnContext`; one per-turn abort signal; dead `isRetrievedContextMessage` deleted; 8 cases (bde8bfe) |
 | done | One extraction assessment and one `docId` | `documentRoute` assesses; `capability`/`docId` travel to ingest; `totalChars` deleted from the requests (e8e11c1) |
+| done | Audit the embed-model install path | `useEmbedModel` has one ownership rule; unreachable cancellation copy deleted from `embedModelProvision` (3c72ab3) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Audit the embed-model install path (`useEmbedModel` ↔ `embedModelProvision`) | check whether install-state transitions are duplicated between the hook and the service |
+| next | One attachment-chip chrome | shell, tone map, remove badge, spinner and warning icon are duplicated between `AttachmentChips` and `RagIndexChip` |
 
 ## Later
 

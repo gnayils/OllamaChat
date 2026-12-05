@@ -85,6 +85,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 26 | One failed-response adapter | `api/utils.toApiError`; `safeFetch` stops discarding Ollama's reason | 42ffb96 |
 | 27 | Turn preparation out of React | `services/turnContext`; one per-turn abort signal; dead marker helper deleted | bde8bfe |
 | 28 | One extraction assessment | `documentRoute` assesses once; `docId`/`capability` travel into ingest | e8e11c1 |
+| 29 | One install owner, one stream cleanup | `useEmbedModel` ownership rule; dead install-abort copy deleted; pull cleanup in `finally` | 3c72ab3 |
 
 ### Batch 5 behavior notes
 
@@ -429,6 +430,32 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/documentRoute.test.ts` now builds real extraction profiles (clean,
   no-text, heavy glyph loss, warning) instead of passing a fabricated
   capability, so it exercises the composed route + assessment rule (7 cases).
+
+### Batch 29 behavior notes
+
+- The embed-model install state machine has one ownership rule:
+  `useEmbedModel` ignores progress, success and failure from any pull whose
+  controller is no longer the current one. Two rapid installs, a host switch
+  and unmount are now the same case; before, a superseded pull's late `catch`
+  could reset the new pull's visible state to idle. The host-switch cleanup
+  also marks its pull superseded.
+- Deleted the cancellation copy in
+  `embedModelProvision.describeInstallFailure`: its only caller classifies an
+  aborted pull as a state reset before asking for copy, so the branch could
+  never run. `isAbortError` is no longer imported there.
+- `handleChatStream` now aborts its per-attempt controller when the page port
+  closed before the attempt, matching `handleModelPull` and `withDeadline`. The
+  request still reaches `fetch`, but with an already-aborted signal, so nothing
+  goes on the wire and the turn is not retried.
+- `handleModelPull` has one cleanup site: the inactivity timer, keepalive
+  interval and abort listener are released in `finally`, so success,
+  cancellation and failure share it. Message order is unchanged — the terminal
+  message still follows the flushed progress backlog.
+- Behavior preserved: cancellation still reports nothing, a timeout still says
+  how long the server was silent, and a failed pull still reports Ollama's own
+  text.
+- `tests/streamCancellation.test.ts` (1 case) pins the closed-port contract and
+  was probe-tested by removing the pre-abort check (112 pass / 1 fail).
 
 ## Known product decisions pending user confirmation
 
