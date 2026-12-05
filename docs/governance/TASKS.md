@@ -78,11 +78,12 @@ migrated — never when a parallel abstraction merely exists.
 | done | Remove the unused sender plumbing | `Handler`/`dispatch` take the request only; no route read Chrome's sender (5edd49f) |
 | done | Third dead-export pass | audit: no dead runtime exports, orphan files or import cycles; two redundant re-exports deleted (7e1b002) |
 | done | Enforce the module graph | `tests/moduleGraph.test.ts`: reachability from both build entries + Tarjan SCC; probe-tested (ec2e117) |
+| done | One import path for type shapes | `types/index.ts` barrel only; deep `types/*` imports rejected in every layer; probe-tested (c43ed56) |
 
 ## High value / next
 
-No unblocked task remains: the batch 54 contract test closed the last audit
-item. Everything left below is parked or needs a product decision.
+No unblocked task remains: the batch 55 import-surface rule closed the last
+outlier. Everything left below is parked or needs a product decision.
 
 ## Later
 

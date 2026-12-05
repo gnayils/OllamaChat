@@ -70,7 +70,8 @@ src/
 │                         except main.tsx behind a debug flag
 ├── constants/            One definition per constant (endpoints, RAG budgets, DNR)
 └── types/                api.ts, messages.ts, search.ts, rag.ts, tabs.ts
-                          (+ index re-exports)
+                          (`index.ts` is the only import surface; lint rejects
+                          deep imports so a shape never has two paths)
 ```
 
 ## Key Flows

@@ -108,6 +108,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 52 | No unused sender plumbing | `Handler`/`dispatch` take the request only; sender validation documented at the listener boundary | 5edd49f |
 | 53 | Dead-export audit, two re-export paths deleted | no dead runtime exports, orphan files or import cycles; `ToolCall`/`RagComposerProps` re-exports removed | 7e1b002 |
 | 54 | Module graph is a contract test | reachability + Tarjan SCC from the two build entry points, enforced by `npm test`; probe-tested | ec2e117 |
+| 55 | One import path for type shapes | `vectorStore` uses the `types` barrel; every layer's lint config bans `**/types/**`; probe-tested | c43ed56 |
 
 ### Batch 5 behavior notes
 
@@ -858,6 +859,19 @@ convention. See `decisions/0001-layering-and-verification.md`.
   deleted and the suite is green again (137 tests).
 - The test only reads files: it runs on the same Node as the rest of the suite
   and adds no dependency.
+
+### Batch 55 behavior notes
+
+- The import-surface audit found one outlier: `utils/rag/vectorStore.ts`
+  imported `types/rag` directly while the other forty-nine type imports use
+  `types/index.ts`. It now imports the barrel; types are erased at compile time,
+  so there is no runtime change.
+- `types/index.ts` is now the declared single import surface: each layer's
+  `no-restricted-imports` config appends `**/types/**` with its own message.
+  Probes at two depths (`src/api` and `src/utils/rag`) each failed lint with
+  that message and were deleted.
+- `ARCHITECTURE.md` records the rule beside the source layout, and
+  `npm run verify` stays green (137 tests).
 
 ## Known product decisions pending user confirmation
 
