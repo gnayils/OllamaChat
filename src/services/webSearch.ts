@@ -4,17 +4,12 @@ import type { SearchResult, SearchEngine } from '../types';
 import { logger } from '../utils/logger';
 import { errorMessage } from '../utils/errors';
 
-// Web search configuration
-const WEB_SEARCH_CONFIG = {
-  maxResults: 5,
-};
-
 /**
  * Perform web search using available search engines
  * Uses Chrome background service worker to avoid CORS issues
  */
 export async function performWebSearch(query: string, numResults?: number, engine?: SearchEngine): Promise<SearchResult[]> {
-  const maxResults = numResults ?? WEB_SEARCH_CONFIG.maxResults;
+  const maxResults = numResults ?? SEARCH_CONFIG.DEFAULT_MAX_RESULTS;
   const searchEngine = engine || SEARCH_CONFIG.DEFAULT_ENGINE;
 
   try {

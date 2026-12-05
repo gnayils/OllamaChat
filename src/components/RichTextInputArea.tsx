@@ -23,6 +23,9 @@ interface RichTextInputAreaProps {
   rag: RagComposerProps;
 }
 
+/** Grows with the draft until this height, then scrolls. */
+const MAX_TEXTAREA_HEIGHT = 200;
+
 const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   onSendMessage,
   onStopMessage,
@@ -58,9 +61,9 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       const scrollHeight = textareaRef.current.scrollHeight;
-      const newHeight = Math.min(scrollHeight, 200);
+      const newHeight = Math.min(scrollHeight, MAX_TEXTAREA_HEIGHT);
       textareaRef.current.style.height = `${newHeight}px`;
-      textareaRef.current.style.overflowY = scrollHeight > 200 ? 'auto' : 'hidden';
+      textareaRef.current.style.overflowY = scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
     }
   }, [inputValue]);
 
