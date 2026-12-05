@@ -87,6 +87,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 28 | One extraction assessment | `documentRoute` assesses once; `docId`/`capability` travel into ingest | e8e11c1 |
 | 29 | One install owner, one stream cleanup | `useEmbedModel` ownership rule; dead install-abort copy deleted; pull cleanup in `finally` | 3c72ab3 |
 | 30 | One chrome for attachment chips | `components/AttachmentChip`; shell tone, remove badge, spinner and warning icon exist once | 1625247 |
+| 31 | One anchored-menu surface | `components/PopoverPanel`; portal, panel classes, scroll body and the 400 px ceiling exist once | cdcb108 |
+| 32 | One host-disconnect transition | `useHostConnection.markDisconnected`; dead `clearConnectionError` and picker loading branch deleted | c0eafe5 |
 
 ### Batch 5 behavior notes
 
@@ -476,6 +478,43 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Deleted: the private `RemoveButton` and inline spinner in
   `AttachmentChips`, and the private `Spinner` and warning icon copy in
   `RagIndexChip`.
+
+### Batch 31 behavior notes
+
+- The model picker, host control and attachment menu now share
+  `components/PopoverPanel`: the body portal, the glass panel, the 400×400
+  ceiling and the scrolling body exist once. Only the real differences remain
+  as props — `minWidth` (200 / 280), `rounding` (`md` / `lg`), `fadeIn`,
+  `surfaceRef` and the attachment menu's `onPointerDown` stop.
+- Placement stays with each caller (`useAnchoredPopover` for the header
+  dropdowns, the attachment menu's own flip-above hook): the panel owns what a
+  menu looks like, the hook owns where it goes. `createPortal` now appears only
+  in `PopoverPanel` and the install dialog, which is a modal with a backdrop,
+  not a menu.
+- Every class string moved verbatim; no browser check was run — the build is
+  the strongest layout evidence this batch has.
+- Deleted: three inline portal bodies in `ModelPicker`, `HostConnectionControl`
+  and `AttachmentMenu`.
+
+### Batch 32 behavior notes
+
+- `useHostConnection` has one disconnect transition:
+  `markDisconnected(message)` sets `isConnected=false`, empties `models` and
+  writes the error. Switching the address, a refused permission, an
+  unreachable host and a thrown request all call it, so the three-part reset
+  cannot drift between paths.
+- Deleted `clearConnectionError`: it only nulled the error that `setHostUrl`
+  already nulls, and `App` called it immediately after `setHostUrl`. Address
+  changes still clear the error, now through the same shared transition.
+- Deleted `ModelPicker`'s `isLoading` prop: `App` passed `false`
+  unconditionally, so the disabled button, the `disabled:` classes, the
+  "Loading..." label and the "Loading models..." branch were unreachable. The
+  picker renders from `models` alone, and an empty list still opens nothing.
+- The local `isConnected` that `connect()` derived from
+  `checkOllamaConnection` is named `reachable`, no longer shadowing the state.
+- Behavior preserved: error copy unchanged on all four paths, host history and
+  the permission request untouched, and the model list still empties when the
+  address changes.
 
 ## Known product decisions pending user confirmation
 

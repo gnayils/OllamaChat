@@ -53,19 +53,22 @@ migrated — never when a parallel abstraction merely exists.
 | done | One extraction assessment and one `docId` | `documentRoute` assesses; `capability`/`docId` travel to ingest; `totalChars` deleted from the requests (e8e11c1) |
 | done | Audit the embed-model install path | `useEmbedModel` has one ownership rule; unreachable cancellation copy deleted from `embedModelProvision` (3c72ab3) |
 | done | One attachment-chip chrome | `components/AttachmentChip`; tone map, remove badge, spinner and warning icon exist once (1625247) |
+| done | One anchored-menu surface | `components/PopoverPanel`; three inline portal bodies deleted (cdcb108) |
+| done | One host-disconnect transition | `useHostConnection.markDisconnected`; `clearConnectionError` and the picker's dead loading branch deleted (c0eafe5) |
+| done | Audit the attachment extractors for shared validation | judged not duplicate: PDF and text results and checks differ; only the accept lists and ceilings are shared, and those are already constants |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One anchored-menu surface | model picker, host history and attachment picker repeat the body portal, panel classes and scroll body |
+| next | One id generator | `useAttachments` has a local `newId(prefix)` over `crypto.randomUUID`, while `turnContext` builds `Date.now()` ids and `useChat` offsets the assistant id by `+1` to dodge a same-millisecond collision; request ids in `ollama`/`embedClient` are a third form |
 
 ## Later
 
 | Status | Task | Notes |
 | --- | --- | --- |
 | next | Give the attachment menu the shared popover lifecycle | deliberately not merged in c5a75f6: flip-above is a different placement rule; revisiting needs a browser check |
-| next | Audit the remaining extractors (`pdfProcessor`, `textFileProcessor`) for shared file-validation structure | both expose `isValid*` + `extract*`; merging needs a decision on whether the duplication is real |
+| next | One ceiling for popover size | `PopoverPanel` hardcodes `max-w/max-h-[400px]`; `useAttachmentMenu` repeats 400 as `dropdownMaxHeight/dropdownMaxWidth` for its flip-above maths |
 
 ## Parked / needs a product decision
 
