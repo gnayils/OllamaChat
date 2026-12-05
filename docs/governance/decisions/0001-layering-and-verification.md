@@ -23,16 +23,22 @@
    `src/main.tsx` are entry points and are exempt. The rules were probe-tested in
    both directions: an illegal `types → utils` import fails lint, a legal
    `background → types` import passes.
-3. **The message protocol is the only page↔worker seam.** `shared/messaging.ts`
+3. **Framework-free lower layers.** `no-restricted-syntax` rejects React imports
+   below `hooks/`, so `types/`, `constants/`, `utils/`, `api/`, `shared/`,
+   `services/` and `background/` stay plain TypeScript. `no-restricted-globals`
+   rejects `chrome.*` inside `api/`, which the map describes as plain HTTP.
+   `no-console` allows `console.*` only in `utils/logger`, so verbosity remains
+   one switch. Each rule was probe-tested with a temporary violating file.
+4. **The message protocol is the only page↔worker seam.** `shared/messaging.ts`
    owns request/response shapes; the router must dispatch them through an
    exhaustive, typed handler map (no per-handler casts).
-4. **Verification is executable, not editorial.** `tsc -b` (strict), ESLint,
+5. **Verification is executable, not editorial.** `tsc -b` (strict), ESLint,
    `npm test`, `npm run build`, and `npm run rag:selfcheck` are the gate. The
    same five commands run in `.github/workflows/ci.yml` on every push to `main`
    and every pull request, so the gate is not optional locally. `npm test` runs
    pure-logic baselines with `node:test` after an esbuild pass, so no new
    dependency was added.
-5. **Behavior is preserved by baseline, not by assumption.** Where a batch
+6. **Behavior is preserved by baseline, not by assumption.** Where a batch
    changes control flow (stream transport), the new unit is tested in isolation
    before the old path is deleted.
 

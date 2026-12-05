@@ -103,7 +103,7 @@ same five commands on every push to `main` and every pull request:
 
 ```
 npx tsc -b          # includes tests; strict everywhere
-npm run lint        # eslint . incl. layer boundaries (eslint.config.js)
+npm run lint        # eslint .: layer direction, framework-free lower layers, logger-only console
 npm test            # node:test baselines (tests/*.test.ts)
 npm run build       # page + worker + manifest + KaTeX/PDF assets
 npm run rag:selfcheck

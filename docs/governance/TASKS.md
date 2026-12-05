@@ -44,12 +44,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | Composer submission contract | `components/composer/submission`; one producer for `@{id}`; 6 cases (849c3ec) |
 | done | One routing rule for extracted documents | `services/rag/documentRoute`; `PendingRagDoc` carries its `docId`; 6 cases (cdd6390) |
 | done | One origin derivation for tab permissions | composer passes `tab.url`; `parseHost` contract tested (5464d79) |
+| done | Enforce framework-free lower layers, chrome-free api, logger-only console | three lint rules, probe-tested (7c22f47) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Enforce framework-free lower layers and chrome-free `api/` in lint | React imports below hooks/ and `chrome.*` in api/ are only conventions today |
+| next | One request-deadline primitive in `api/` | four handlers hand-roll `AbortController` + timer + cleanup |
 
 ## Later
 

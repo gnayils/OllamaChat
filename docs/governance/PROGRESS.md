@@ -78,6 +78,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 19 | Composer submission contract | `composer/submission` + `formatTabReferences`; textarea no longer spells `@{id}` or filters payloads | 849c3ec |
 | 20 | Document routing | `services/rag/documentRoute`; stuff/index/defer + weighted ceiling + docId in one tested rule | cdd6390 |
 | 21 | One origin derivation | composer hands the tab URL to `hostPermission`; `parseHost` contract pinned | 5464d79 |
+| 22 | Enforceable properties | lint rejects React below hooks/, `chrome.*` in api/, `console.*` outside the logger | 7c22f47 |
 
 ### Batch 5 behavior notes
 
@@ -306,6 +307,18 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/hostUrl.test.ts` (5 cases) pins the parse contract: scheme-less hosts,
   page URLs, unparsable input, the stated plain-HTTP normalisation and loopback
   detection.
+
+### Batch 22 behavior notes
+
+- Three properties that were only conventions are now lint errors:
+  `no-restricted-syntax` rejects React imports below `hooks/`, so `utils/`,
+  `services/`, `api/`, `shared/`, `background/`, `types/` and `constants/` stay
+  framework-free; `no-restricted-globals` rejects `chrome.*` inside `api/`, which
+  the architecture describes as plain HTTP; `no-console` allows `console.*` only
+  in `utils/logger`.
+- Each rule was probe-tested with a temporary violating file and confirmed to
+  fire; the probes were deleted before the commit. The existing code already
+  satisfied all three, so no production file changed.
 
 ## Known product decisions pending user confirmation
 
