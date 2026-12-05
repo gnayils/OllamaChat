@@ -65,16 +65,18 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
     const controller = new AbortController();
     streamControllers.set(requestId, controller);
 
-    // Fire-and-forget: errors are delivered as stream messages.
-    handleChatStream(chatRequest, hostUrl, requestId, controller.signal).catch(async (error) => {
-      streamControllers.delete(requestId);
-      logger.error('[Message Router] Ollama chat stream error:', error);
-      await sendStreamMessage({
-        type: 'OLLAMA_STREAM_ERROR',
-        requestId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
+    // Fire-and-forget: chat chunks, completion and failures all travel on the
+    // stream channel. A rejection here is a bug, not a request failure.
+    handleChatStream(chatRequest, hostUrl, requestId, controller.signal)
+      .catch(async (error) => {
+        logger.error('[Message Router] Ollama chat stream error:', error);
+        await sendStreamMessage({
+          type: 'OLLAMA_STREAM_ERROR',
+          requestId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      })
+      .finally(() => streamControllers.delete(requestId));
 
     return { started: true };
   },
@@ -95,15 +97,16 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
 
     // Fire-and-forget: a pull runs for minutes, far past the message timeout.
     // Port disconnect aborts the controller, and Ollama resumes the download.
-    handleModelPull(model, hostUrl, requestId, controller.signal).catch(async (error) => {
-      streamControllers.delete(requestId);
-      logger.error('[Message Router] Ollama pull error:', error);
-      await sendStreamMessage({
-        type: 'OLLAMA_PULL_ERROR',
-        requestId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
+    handleModelPull(model, hostUrl, requestId, controller.signal)
+      .catch(async (error) => {
+        logger.error('[Message Router] Ollama pull error:', error);
+        await sendStreamMessage({
+          type: 'OLLAMA_PULL_ERROR',
+          requestId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      })
+      .finally(() => streamControllers.delete(requestId));
 
     return { started: true };
   },

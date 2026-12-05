@@ -51,19 +51,31 @@ convention. See `decisions/0001-layering-and-verification.md`.
 
 ## Batch log
 
-| # | Batch | Outcome |
-| --- | --- | --- |
-| 0 | Governance baseline | worktree, docs, verified `tsc`/`lint`/`rag:selfcheck` |
-| 1 | Deletion over accumulation | unused barrels + dead exports removed |
-| 2 | Canonical text/format helpers | one cleaner, one size formatter, one limit |
-| 3 | Host address SSOT | one default host, one origin-pattern builder |
-| 4 | Typed message router | exhaustive handler map, zero `as Extract` casts, tab extraction extracted |
-| 5 | One NDJSON reader | chat + pull share a single streaming reader |
-| 6 | Stream transport | polling queue replaced by an async queue; dedupe hack removed |
-| 7 | Outgoing message contract | parameter object replaces 7-positional `sendMessage` |
-| 8 | Structured attachment context | string-prefix re-parsing removed |
-| 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow |
-| 10 | Model capability ownership | capability cache moved out of `App` |
+| # | Batch | Outcome | Commit |
+| --- | --- | --- | --- |
+| 0 | Governance baseline | worktree, docs, verified `tsc`/`lint`/`rag:selfcheck` | 08247fe base |
+| 1 | Deletion over accumulation | unused barrels + dead exports removed | dd531c3 |
+| 2 | Canonical text/format helpers | one cleaner, one size formatter, one accept list | 5578c16 |
+| 3 | Host address SSOT | one default host, one origin-pattern builder | 871d32c |
+| 4 | Typed message router | exhaustive handler map, zero `as Extract` casts, tab extraction extracted | 0082441 |
+| 5 | One NDJSON reader | chat + pull share `readNdjson`; one chat failure path; timeout reaches `fetch` | in progress |
+| 6 | Stream transport | polling queue replaced by an async queue; dedupe hack removed | pending |
+| 7 | Outgoing message contract | parameter object replaces 7-positional `sendMessage` | pending |
+| 8 | Structured attachment context | string-prefix re-parsing removed | pending |
+| 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | pending |
+| 10 | Model capability ownership | capability cache moved out of `App` | pending |
+
+### Batch 5 behavior notes
+
+- A failure now reaches the page exactly once, from `handleChatStream`. Before,
+  every attempt sent `OLLAMA_STREAM_ERROR` and the router sent another one.
+- The 5-minute `CHAT_REQUEST` timeout now aborts the fetch. Previously the
+  controller was created and never wired, so a hung request never timed out.
+- A retry is only attempted when no chunk was delivered: restarting after part
+  of an answer was streamed would append a second answer to the first.
+- A non-2xx chat response keeps Ollama's `{"error": "..."}` text instead of
+  `404 404 Not Found`.
+
 
 ## Known product decisions pending user confirmation
 

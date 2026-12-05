@@ -6,6 +6,7 @@
 import { OLLAMA_ENDPOINTS } from '../../constants/ollama';
 import { TIMEOUTS } from '../../constants/timeouts';
 import { ApiError, buildApiUrl, safeFetch } from '../utils';
+import { readNdjson } from '../ndjson';
 import { logger } from '../../utils/logger';
 import type {
   ChatRequest,
@@ -352,50 +353,23 @@ export async function pullModel(
   if (!response.ok) {
     throw await toApiError(response, `Failed to pull model ${model}`);
   }
-  if (!response.body) {
-    throw new Error('No response body from Ollama pull');
-  }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
   let succeeded = false;
 
-  try {
-    while (!succeeded) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-
-        let progress: PullProgress;
-        try {
-          progress = JSON.parse(trimmed) as PullProgress;
-        } catch (parseError) {
-          logger.error('[Ollama API] Failed to parse pull progress:', parseError, trimmed);
-          continue;
-        }
-
-        if (progress.error) {
-          throw new ApiError(progress.error, 0, JSON.stringify(progress));
-        }
-
-        onProgress?.(progress);
-
-        if (progress.status === 'success') {
-          succeeded = true;
-          break;
-        }
-      }
+  for await (const progress of readNdjson<PullProgress>(response, {
+    onParseError: (line, parseError) =>
+      logger.error('[Ollama API] Failed to parse pull progress:', parseError, line),
+  })) {
+    if (progress.error) {
+      throw new ApiError(progress.error, 0, JSON.stringify(progress));
     }
-  } finally {
-    reader.releaseLock();
+
+    onProgress?.(progress);
+
+    if (progress.status === 'success') {
+      succeeded = true;
+      break;
+    }
   }
 
   if (!succeeded) {
@@ -424,8 +398,9 @@ export async function streamChat(
   });
 
   if (!response.ok) {
-    const errorText = `${response.status} ${response.statusText}`;
-    throw new Error(`Chat request failed: ${errorText}`);
+    // Ollama reports failures as {"error": "..."}; keep that text so the page
+    // can tell a missing model from an unreachable server.
+    throw await toApiError(response, 'Chat request failed');
   }
 
   if (!response.body) {
