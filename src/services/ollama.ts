@@ -11,11 +11,11 @@ import { portStream } from './portStream';
  * Fetch available models from Ollama
  */
 export async function fetchModels(hostUrl?: string): Promise<ModelInfo[]> {
-  const response = await sendExtensionMessage<{ models: ModelInfo[] }>({
+  const response = await sendExtensionMessage({
     type: 'OLLAMA_FETCH_MODELS',
     hostUrl,
   });
-  return response.models || [];
+  return response.models;
 }
 
 /**
@@ -78,11 +78,11 @@ export async function* chatStream(
  */
 export async function checkOllamaConnection(hostUrl?: string): Promise<boolean> {
   try {
-    const response = await sendExtensionMessage<{ isConnected: boolean }>({
+    const response = await sendExtensionMessage({
       type: 'OLLAMA_CHECK_CONNECTION',
       hostUrl,
     });
-    return response.isConnected || false;
+    return response.isConnected;
   } catch (error) {
     logger.error('Connection check failed:', error);
     return false;
@@ -93,10 +93,10 @@ export async function checkOllamaConnection(hostUrl?: string): Promise<boolean> 
  * Get model details and check if it supports images
  */
 export async function getModelCapabilities(modelName: string, hostUrl?: string): Promise<ModelCapabilities> {
-  const response = await sendExtensionMessage<{ capabilities: ModelCapabilities }>({
+  const response = await sendExtensionMessage({
     type: 'OLLAMA_GET_MODEL_CAPABILITIES',
     modelName,
     hostUrl,
   });
-  return response.capabilities || DEFAULT_MODEL_CAPABILITIES;
+  return response.capabilities ?? DEFAULT_MODEL_CAPABILITIES;
 }

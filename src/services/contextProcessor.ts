@@ -4,7 +4,6 @@ import type {
   ReferencedPDF,
   ReferencedTextFile,
   PdfAttachmentPayload,
-  TabInfo,
   TextFileAttachmentPayload,
 } from '../types';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';
@@ -58,10 +57,8 @@ export async function processUserContext(
   if (hasTabReferences(content)) {
     logger.log('[contextProcessor] Detected tab references in content');
     try {
-      const response = await sendExtensionMessage<{ tabs: TabInfo[] }>({
-        type: 'TAB_QUERY'
-      });
-      const availableTabs = response.tabs || [];
+      const response = await sendExtensionMessage({ type: 'TAB_QUERY' });
+      const availableTabs = response.tabs;
       logger.log('[contextProcessor] Fetched tabs from extension:', availableTabs.length);
       
       // Process tab references
@@ -73,7 +70,7 @@ export async function processUserContext(
       logger.log('[contextProcessor] Fetching content for referenced tabs:', referencedTabs.length);
       const contentPromises = referencedTabs.map(async (tab) => {
         try {
-          const contentResponse = await sendExtensionMessage<{ content: string; title: string; url: string }>({
+          const contentResponse = await sendExtensionMessage({
             type: 'TAB_CONTENT',
             tabId: tab.id
           });

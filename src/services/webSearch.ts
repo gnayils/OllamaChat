@@ -13,13 +13,13 @@ export async function performWebSearch(query: string, numResults?: number, engin
   const searchEngine = engine || SEARCH_CONFIG.DEFAULT_ENGINE;
 
   try {
-    const response = await sendExtensionMessage<{ results: SearchResult[] }>({
+    const response = await sendExtensionMessage({
       type: 'WEB_SEARCH',
       query,
       maxResults,
       engine: searchEngine,
     });
-    return response.results || [];
+    return response.results;
   } catch (error) {
     logger.error('Web search failed:', error);
     throw new Error(`Web search failed: ${errorMessage(error, 'Unknown error')}`);

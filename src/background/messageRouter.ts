@@ -15,7 +15,7 @@ import { sendStreamMessage } from '../shared/messaging';
 import { handleChatStream, handleModelPull } from './ollamaService';
 import { StreamJobs } from './streamJobs';
 import { extractTabContent, listTabs } from './tabs';
-import type { ExtensionRequest } from '../shared/messaging';
+import type { ExtensionRequest, ResponseByRequestType } from '../shared/messaging';
 import type { SearchEngine } from '../types/search';
 import { logger } from '../utils/logger';
 import { errorMessage } from '../utils/errors';
@@ -28,7 +28,7 @@ type RequestOf<K extends ExtensionRequest['type']> = Extract<ExtensionRequest, {
 type Handler<K extends ExtensionRequest['type']> = (
   request: RequestOf<K>,
   sender: chrome.runtime.MessageSender
-) => Promise<unknown> | unknown;
+) => Promise<ResponseByRequestType[K]> | ResponseByRequestType[K];
 
 const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
   WEB_SEARCH: async ({ query, maxResults, engine }) => {

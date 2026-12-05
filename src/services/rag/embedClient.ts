@@ -51,14 +51,14 @@ export async function embedTexts(
     throw new DOMException('Embedding aborted', 'AbortError');
   }
 
-  const response = await sendExtensionMessage<{ embeddings?: number[][] }>({
+  const response = await sendExtensionMessage({
     type: 'OLLAMA_EMBED',
     model,
     input: texts,
     hostUrl,
   });
 
-  return response.embeddings ?? [];
+  return response.embeddings;
 }
 
 export async function embedText(

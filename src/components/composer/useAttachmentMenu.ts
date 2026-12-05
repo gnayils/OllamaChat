@@ -20,8 +20,8 @@ export function useAttachmentMenu(
 
     setIsLoading(true);
     try {
-      const response = await sendExtensionMessage<{ tabs: TabInfo[] }>({ type: 'TAB_QUERY' });
-      setTabs(response.tabs || []);
+      const response = await sendExtensionMessage({ type: 'TAB_QUERY' });
+      setTabs(response.tabs);
     } catch (error) {
       logger.error('[useAttachmentMenu] Failed to fetch tabs for dropdown:', error);
       setTabs([]);
