@@ -86,10 +86,6 @@ function App() {
     setSelectedModel('');
   };
 
-  const handleConnect = () => {
-    connect();
-  };
-
   const handleNewChat = useCallback(() => {
     clearMessages();
   }, [clearMessages]);
@@ -115,24 +111,30 @@ function App() {
       style={{ '--composer-height': `${composerHeight}px` } as CSSProperties}
     >
       <Header
-        models={models}
-        selectedModel={selectedModel}
-        onModelChange={setSelectedModel}
-        isLoading={false}
-        thinkingEnabled={thinkingEnabled}
-        onThinkingToggle={setThinkingEnabled}
-        webSearchEnabled={webSearchEnabled}
-        onWebSearchToggle={setWebSearchEnabled}
-        supportsTools={modelCapabilities.supportsTools}
-        supportsThinking={modelCapabilities.supportsThinking}
-        hasModels={models.length > 0}
-        hostUrl={hostUrl}
-        hostHistory={hostHistory}
-        modelCapabilitiesCache={allModelCapabilities}
-        onHostUrlChange={handleHostUrlChange}
-        isConnected={isConnected}
-        isConnecting={isConnecting}
-        onConnect={handleConnect}
+        modelPicker={{
+          models,
+          selectedModel,
+          onModelChange: setSelectedModel,
+          isLoading: false,
+          modelCapabilitiesCache: allModelCapabilities,
+        }}
+        connection={{
+          hostUrl,
+          hostHistory,
+          onHostUrlChange: handleHostUrlChange,
+          isConnected,
+          isConnecting,
+          onConnect: connect,
+        }}
+        modes={{
+          thinkingEnabled,
+          onThinkingToggle: setThinkingEnabled,
+          webSearchEnabled,
+          onWebSearchToggle: setWebSearchEnabled,
+          supportsTools: modelCapabilities.supportsTools,
+          supportsThinking: modelCapabilities.supportsThinking,
+          hasModels: models.length > 0,
+        }}
         hasMessages={messages.length > 0}
         onNewChat={handleNewChat}
       />
