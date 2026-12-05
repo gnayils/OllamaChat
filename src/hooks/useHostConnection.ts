@@ -6,6 +6,7 @@ import { requestHostPermission, hasHostPermission } from '../utils/hostPermissio
 import { getHostHistory, addHostToHistory, getMostRecentHost } from '../utils/hostHistory';
 import type { ModelInfo } from '../types';
 import { logger } from '../utils/logger';
+import { errorMessage } from '../utils/errors';
 
 interface UseHostConnectionReturn {
   hostUrl: string;
@@ -92,10 +93,7 @@ export function useHostConnection(): UseHostConnectionReturn {
       const modelsData = await fetchModels(finalUrl);
       setModels(modelsData);
     } catch (err) {
-      const errorMessage = err instanceof Error 
-        ? err.message 
-        : 'Failed to connect to Ollama';
-      setConnectionError(errorMessage);
+      setConnectionError(errorMessage(err, 'Failed to connect to Ollama'));
       setIsConnected(false);
       setModels([]);
       logger.error('Connection error:', err);

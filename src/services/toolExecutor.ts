@@ -1,6 +1,7 @@
 import type { ToolCall, ToolResult } from '../types';
 import { performWebSearch, formatSearchResultsForLLM } from './webSearch';
 import { logger } from '../utils/logger';
+import { errorMessage } from '../utils/errors';
 
 /**
  * The one built-in tool. A registry existed for a second tool that never
@@ -37,7 +38,7 @@ async function executeToolCall(toolCall: ToolCall): Promise<ToolResult> {
     return {
       name,
       content: '',
-      error: error instanceof Error ? error.message : `Failed to execute tool "${name}"`,
+      error: errorMessage(error, `Failed to execute tool "${name}"`),
     };
   }
 }

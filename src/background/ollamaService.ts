@@ -10,6 +10,7 @@ import { sendStreamMessage } from '../shared/messaging';
 import type { ExtensionStreamResponse } from '../shared/messaging';
 import type { ChatRequest, ChatResponse } from '../types';
 import { logger } from '../utils/logger';
+import { errorMessage, isAbortError, toError } from '../utils/errors';
 
 /**
  * Failures that mean the connection died rather than the model refusing the
@@ -90,7 +91,7 @@ export async function handleChatStream(
         await sendStreamMessage({ type: 'OLLAMA_STREAM_COMPLETE', requestId });
         return;
       } catch (error) {
-        lastError = error instanceof Error ? error : new Error(String(error));
+        lastError = toError(error);
         lastTimedOut = timedOut;
 
         if (signal?.aborted) {
@@ -212,7 +213,7 @@ export async function handleModelPull(
     }
     clearInterval(keepaliveInterval);
 
-    const isAbort = error instanceof Error && error.name === 'AbortError';
+    const isAbort = isAbortError(error);
     if (isAbort && !timedOut) {
       // User cancelled. Ollama resumes a cancelled pull, so there is nothing to
       // clean up and no error worth surfacing.
@@ -221,15 +222,13 @@ export async function handleModelPull(
       return;
     }
 
-    const errorMessage = timedOut
+    const failureText = timedOut
       ? `No progress from the Ollama server for ${TIMEOUTS.PULL_INACTIVITY / 1000}s while pulling ${model}.`
-      : error instanceof Error
-        ? error.message
-        : String(error);
+      : errorMessage(error);
 
     logger.error('[Ollama Service] Pull failed for', model, ':', error);
     await sendChain;
-    enqueue({ type: 'OLLAMA_PULL_ERROR', requestId, error: errorMessage });
+    enqueue({ type: 'OLLAMA_PULL_ERROR', requestId, error: failureText });
     await sendChain;
   } finally {
     signal?.removeEventListener('abort', propagateAbort);

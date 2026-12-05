@@ -17,6 +17,7 @@ import {
   RAG_TOP_K,
 } from '../../constants/rag';
 import { logger } from '../../utils/logger';
+import { errorMessage } from '../../utils/errors';
 import { contextWeight } from '../../utils/rag/cjk';
 import { clipToEmbedBudget } from '../../utils/rag/tokenCost';
 import { findQueryBlindSpot } from './capability';
@@ -316,7 +317,7 @@ export async function retrieveContext(request: RetrieveRequest): Promise<Retriev
     }
     queryVector = normalize(await embedText(queryForEmbed, embedModel, hostUrl, signal));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     logger.error('[RAG] Query embedding failed:', message);
     return { ok: false, reason: 'embed-failed', message };
   }

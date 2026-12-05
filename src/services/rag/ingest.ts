@@ -15,6 +15,7 @@
 
 import { RAG_MAX_TOTAL_CHUNKS } from '../../constants/rag';
 import { logger } from '../../utils/logger';
+import { errorMessage, isAbortError } from '../../utils/errors';
 import { makeDocId, planDocument } from '../../utils/rag/chunker';
 import {
   createIndex,
@@ -117,11 +118,11 @@ export async function ingestDocument(request: IngestRequest): Promise<IngestOutc
     embedded = result.embedded;
     dropped = result.dropped;
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
+    if (isAbortError(error)) {
       logger.log('[RAG] Indexing cancelled for', file.name);
       return { ok: false, reason: 'embed-failed', message: 'Indexing was cancelled.' };
     }
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     logger.error('[RAG] Indexing failed for', file.name, message);
     return { ok: false, reason: 'embed-failed', message };
   }

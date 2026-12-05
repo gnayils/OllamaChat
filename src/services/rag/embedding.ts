@@ -18,6 +18,7 @@
 import { isOversizeRejection } from '../../shared/embedContract';
 import { EMBED_BATCH_SIZE, EMBED_MAX_BISECTIONS, EMBED_WARMUP_BATCH } from '../../constants/rag';
 import { logger } from '../../utils/logger';
+import { errorMessage, isAbortError } from '../../utils/errors';
 import { makeSplitId, splitChildText } from '../../utils/rag/chunker';
 import type { TextChunk } from '../../types';
 
@@ -116,9 +117,9 @@ export async function embedChildren(
 
       onProgress?.(embedded.length, queue.length);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
 
-      if (error instanceof DOMException && error.name === 'AbortError') {
+      if (isAbortError(error)) {
         throw error;
       }
       if (isFatalError(message)) {

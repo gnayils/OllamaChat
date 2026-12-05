@@ -7,6 +7,7 @@
  */
 
 import { NON_WEB_PROTOCOLS, TAB_CONTENT_MAX_CHARS } from '../constants/tabs';
+import { errorMessage } from '../utils/errors';
 import type { TabInfo } from '../types';
 import type { TabContentResponse } from '../shared/messaging';
 
@@ -120,7 +121,7 @@ export async function extractTabContent(tabId: number): Promise<TabContentRespon
 
     throw new Error('Failed to extract tab content');
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = errorMessage(error, 'Unknown error');
     throw new Error(`Failed to extract tab content: ${message}`);
   }
 }

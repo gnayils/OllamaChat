@@ -17,6 +17,7 @@ import { extractTabContent, listTabs } from './tabs';
 import type { ExtensionRequest } from '../shared/messaging';
 import type { SearchEngine } from '../types/search';
 import { logger } from '../utils/logger';
+import { errorMessage } from '../utils/errors';
 
 // Abort controllers for in-flight streams and pulls, keyed by requestId. The
 // page's port disconnecting is the cancel signal.
@@ -40,9 +41,9 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
           : await searchDuckDuckGo(query, maxResults);
       return { results };
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const message = errorMessage(error, 'Unknown error');
       throw new Error(
-        `Web search failed: ${errorMessage}. ${searchEngine === 'bing' ? 'Bing' : 'DuckDuckGo'} may be blocking automated requests. Please try again later or use a different search query.`
+        `Web search failed: ${message}. ${searchEngine === 'bing' ? 'Bing' : 'DuckDuckGo'} may be blocking automated requests. Please try again later or use a different search query.`
       );
     }
   },
@@ -73,7 +74,7 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
         await sendStreamMessage({
           type: 'OLLAMA_STREAM_ERROR',
           requestId,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       })
       .finally(() => streamControllers.delete(requestId));
@@ -103,7 +104,7 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
         await sendStreamMessage({
           type: 'OLLAMA_PULL_ERROR',
           requestId,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       })
       .finally(() => streamControllers.delete(requestId));
@@ -173,7 +174,7 @@ export function setupMessageRouter(): void {
         } else {
           logger.error(`[Message Router] ${message.type} error:`, error);
         }
-        sendResponse({ error: error instanceof Error ? error.message : String(error) });
+        sendResponse({ error: errorMessage(error) });
       });
 
     return true; // Keep the message channel open for the async response.

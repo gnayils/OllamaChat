@@ -11,8 +11,8 @@ import { EMBED_MODEL } from '../constants/rag';
 import {
   describeInstallFailure,
   installEmbedModel,
-  isCancellation,
 } from '../services/rag/embedModelProvision';
+import { isAbortError } from '../utils/errors';
 import { isEmbedModelInstalled } from '../utils/rag/embedModelSelector';
 import { logger } from '../utils/logger';
 import type { EmbedModelInstallState, ModelCapabilities, ModelInfo } from '../types';
@@ -84,7 +84,7 @@ export function useEmbedModel(
         await onInstalled?.();
       })
       .catch((error) => {
-        if (isCancellation(error)) {
+        if (isAbortError(error)) {
           logger.log('[useEmbedModel] Install cancelled');
           setInstall(IDLE_INSTALL);
           return;

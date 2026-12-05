@@ -6,6 +6,7 @@
 import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult, TabInfo } from '../types';
 import { TIMEOUTS } from '../constants/timeouts';
 import { logger } from '../utils/logger';
+import { toError } from '../utils/errors';
 
 // ============================================================================
 // Request Messages (Popup/Content -> Background)
@@ -245,7 +246,7 @@ export async function sendStreamMessage(
   try {
     await chrome.runtime.sendMessage(message);
   } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
+    const error = toError(err);
     if (!error.message.includes('could not establish connection')) {
       logger.error('[Stream] Failed to send message:', error);
     }

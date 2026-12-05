@@ -5,6 +5,7 @@ import { webSearchToolDefinition } from '../services/webSearch';
 import { processUserContext } from '../services/contextProcessor';
 import { contextBudgetChars, formatRetrievedContext, retrieveContext } from '../services/rag/retrieve';
 import { logger } from '../utils/logger';
+import { errorMessage, isAbortError } from '../utils/errors';
 
 export interface UseChatOptions {
   hostUrl?: string;
@@ -208,16 +209,12 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
       }
     } catch (err) {
       // Don't show error if the stream was intentionally aborted (e.g., new chat)
-      if (isCancelledRef.current || (err instanceof DOMException && err.name === 'AbortError')) {
+      if (isCancelledRef.current || isAbortError(err)) {
         logger.log('[useChat] Stream was cancelled, not showing error');
         return;
       }
 
-      const errorMessage = err instanceof Error
-        ? err.message
-        : 'Failed to get response from Ollama';
-
-      setError(errorMessage);
+      setError(errorMessage(err, 'Failed to get response from Ollama'));
       logger.error('Chat error:', err);
 
       setMessages((prev) =>

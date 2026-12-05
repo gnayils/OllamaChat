@@ -8,6 +8,7 @@
 
 import { pullModelWithProgress } from './embedClient';
 import { logger } from '../../utils/logger';
+import { errorMessage, isAbortError } from '../../utils/errors';
 
 export interface InstallProgress {
   /** 0..100 for the dominant blob; undefined during non-byte phases. */
@@ -71,20 +72,16 @@ export async function installEmbedModel(options: {
   logger.log('[RAG] Embedding model installed:', model);
 }
 
-export function isCancellation(error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError';
-}
-
 /**
  * Ollama's own error text is more useful than anything we could summarize, so
  * it is passed through verbatim. Only cancellation gets custom copy, because
  * "the request was aborted" hides the fact that retrying is nearly free.
  */
 export function describeInstallFailure(error: unknown): string {
-  if (isCancellation(error)) {
+  if (isAbortError(error)) {
     return 'Download cancelled. Ollama kept the partial file, so installing again resumes where it stopped.';
   }
 
-  const raw = error instanceof Error ? error.message : String(error);
+  const raw = errorMessage(error);
   return raw.length > 0 ? raw : 'The Ollama server could not download the embedding model.';
 }
