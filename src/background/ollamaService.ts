@@ -54,6 +54,8 @@ export async function handleChatStream(
   try {
     for (let attempt = 1; attempt <= RETRY_CONFIG.MAX_ATTEMPTS; attempt++) {
       const controller = new AbortController();
+      // A port that closed before this attempt must not start a request.
+      if (signal?.aborted) controller.abort();
       let timedOut = false;
       const timeoutId = setTimeout(() => {
         logger.log(`[Ollama Service] Chat request timeout after ${TIMEOUTS.CHAT_REQUEST / 1000}s`);
@@ -183,6 +185,8 @@ export async function handleModelPull(
 
   resetInactivityTimer();
 
+  let failureText: string | undefined;
+
   try {
     await ollamaApi.pullModel(model, hostUrl || '', {
       signal: controller.signal,
@@ -199,22 +203,9 @@ export async function handleModelPull(
       },
     });
 
-    if (inactivityTimer !== undefined) {
-      clearTimeout(inactivityTimer);
-    }
-    clearInterval(keepaliveInterval);
-
     enqueue({ type: 'OLLAMA_PULL_COMPLETE', requestId });
-    await sendChain;
-    logger.log('[Ollama Service] Pull complete for', model);
   } catch (error) {
-    if (inactivityTimer !== undefined) {
-      clearTimeout(inactivityTimer);
-    }
-    clearInterval(keepaliveInterval);
-
-    const isAbort = isAbortError(error);
-    if (isAbort && !timedOut) {
+    if (isAbortError(error) && !timedOut) {
       // User cancelled. Ollama resumes a cancelled pull, so there is nothing to
       // clean up and no error worth surfacing.
       logger.log('[Ollama Service] Pull cancelled by user for', model);
@@ -222,15 +213,27 @@ export async function handleModelPull(
       return;
     }
 
-    const failureText = timedOut
+    failureText = timedOut
       ? `No progress from the Ollama server for ${TIMEOUTS.PULL_INACTIVITY / 1000}s while pulling ${model}.`
       : errorMessage(error);
 
     logger.error('[Ollama Service] Pull failed for', model, ':', error);
-    await sendChain;
-    enqueue({ type: 'OLLAMA_PULL_ERROR', requestId, error: failureText });
-    await sendChain;
   } finally {
+    if (inactivityTimer !== undefined) {
+      clearTimeout(inactivityTimer);
+    }
+    clearInterval(keepaliveInterval);
     signal?.removeEventListener('abort', propagateAbort);
   }
+
+  // The terminal message follows the progress backlog, never overtakes it.
+  await sendChain;
+
+  if (failureText !== undefined) {
+    enqueue({ type: 'OLLAMA_PULL_ERROR', requestId, error: failureText });
+    await sendChain;
+    return;
+  }
+
+  logger.log('[Ollama Service] Pull complete for', model);
 }
