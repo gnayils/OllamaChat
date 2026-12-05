@@ -12,15 +12,13 @@ import { createServer } from 'vite';
 const ROOT = new URL('../..', import.meta.url).pathname;
 
 /**
- * Modules the harness drives. `logger` and the constants are pure; `pdfText`,
- * `scriptCensus` and `glyphLoss` are the extraction helpers shared with the
- * extension; `chunker` and `vectorStore` are the stages being measured.
+ * Modules the harness drives. The constants are pure; `pdfPages` is the page
+ * walk shared with the extension; `chunker` and `vectorStore` are the stages
+ * being measured.
  */
 const MODULE_PATHS = {
   constants: '/src/constants/rag.ts',
-  pdfText: '/src/utils/rag/pdfText.ts',
-  scriptCensus: '/src/utils/rag/scriptCensus.ts',
-  glyphLoss: '/src/utils/rag/glyphLoss.ts',
+  pdfPages: '/src/utils/rag/pdfPages.ts',
   capability: '/src/services/rag/capability.ts',
   chunker: '/src/utils/rag/chunker.ts',
   tokenCost: '/src/utils/rag/tokenCost.ts',
@@ -29,7 +27,7 @@ const MODULE_PATHS = {
   embedding: '/src/services/rag/embedding.ts',
   embedContract: '/src/shared/embedContract.ts',
   retrieve: '/src/services/rag/retrieve.ts',
-  selfCheck: '/src/utils/rag/selfCheck.ts',
+  selfCheck: '/src/dev/selfCheck.ts',
 };
 
 export async function loadProduction() {

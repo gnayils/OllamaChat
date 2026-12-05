@@ -53,6 +53,17 @@ export interface PdfPage {
   census: ScriptCensus;
 }
 
+/**
+ * The stable identity of an uploaded file. `makeDocId` is built from these
+ * fields, so every layer that needs a document id speaks this shape instead of
+ * requiring the whole `File`.
+ */
+export interface FileIdentity {
+  name: string;
+  size: number;
+  lastModified: number;
+}
+
 /** Why a document cannot be searched, or absent when it can. */
 export interface DocumentCapability {
   kind: 'glyph-loss' | 'no-text';
@@ -307,6 +318,13 @@ export interface PdfAttachmentPayload {
   content: string;
   pageCount: number;
   docId?: string;
+}
+
+/** A stuffed text file handed from the composer to useChat. */
+export interface TextFileAttachmentPayload {
+  name: string;
+  content: string;
+  size: number;
 }
 
 /** Display-only record of what was retrieved for one user turn. */

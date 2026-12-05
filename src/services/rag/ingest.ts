@@ -15,7 +15,8 @@
 
 import { RAG_MAX_TOTAL_CHUNKS } from '../../constants/rag';
 import { logger } from '../../utils/logger';
-import { makeDocId, planDocument } from '../../utils/rag/chunker';
+import { errorMessage, isAbortError } from '../../utils/errors';
+import { planDocument } from '../../utils/rag/chunker';
 import {
   createIndex,
   getIndex,
@@ -25,10 +26,11 @@ import {
   removeIndex,
   totalChunks,
 } from '../../utils/rag/vectorStore';
-import { assessExtraction } from './capability';
 import { embedChildren, type EmbeddedChild } from './embedding';
 import { embedTexts } from './embedClient';
 import type {
+  DocumentCapability,
+  FileIdentity,
   GlyphLossReport,
   IndexedChunk,
   IngestOutcome,
@@ -38,9 +40,12 @@ import type {
 } from '../../types';
 
 export interface IngestRequest {
-  file: { name: string; size: number; lastModified: number };
+  /** Derived once by the document router; the index is stored under this id. */
+  docId: string;
+  /** The router's extraction assessment; never re-derived here. */
+  capability: DocumentCapability | null;
+  file: FileIdentity;
   pages: PdfPage[];
-  totalChars: number;
   pageCount: number;
   census: ScriptCensus;
   glyphLoss: GlyphLossReport;
@@ -55,9 +60,8 @@ export interface IngestRequest {
  * existing index rather than re-embedding it.
  */
 export async function ingestDocument(request: IngestRequest): Promise<IngestOutcome> {
-  const { file, pages, totalChars, pageCount, census, glyphLoss, embedModel, hostUrl, signal, onProgress } =
+  const { docId, capability, file, pages, pageCount, census, glyphLoss, embedModel, hostUrl, signal, onProgress } =
     request;
-  const docId = makeDocId(file);
 
   const existing = getIndex(docId);
   if (existing && existing.embedModel === embedModel && !existing.capability?.blocking) {
@@ -73,14 +77,6 @@ export async function ingestDocument(request: IngestRequest): Promise<IngestOutc
   if (existing) {
     removeIndex(docId);
   }
-
-  const capability = assessExtraction({
-    fileName: file.name,
-    pageCount,
-    totalChars,
-    census,
-    glyphLoss,
-  });
 
   if (capability?.blocking) {
     // Registered rather than dropped: an unanswered question about this file has
@@ -117,11 +113,11 @@ export async function ingestDocument(request: IngestRequest): Promise<IngestOutc
     embedded = result.embedded;
     dropped = result.dropped;
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
+    if (isAbortError(error)) {
       logger.log('[RAG] Indexing cancelled for', file.name);
       return { ok: false, reason: 'embed-failed', message: 'Indexing was cancelled.' };
     }
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     logger.error('[RAG] Indexing failed for', file.name, message);
     return { ok: false, reason: 'embed-failed', message };
   }

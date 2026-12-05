@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { TabInfo } from '../../shared/messaging';
+import type { PdfPageExtractResult, RagAttachmentState, TabInfo } from '../../types';
 import { extractPdfPages, formatPagesForContext, isValidPdf } from '../../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile } from '../../utils/textFileProcessor';
-import { makeDocId } from '../../utils/rag/chunker';
-import { contextWeight } from '../../utils/rag/cjk';
-import { assessExtraction } from '../../services/rag/capability';
+import { routeExtractedDocument } from '../../services/rag/documentRoute';
+import type { DocumentRoute } from '../../services/rag/documentRoute';
 import { useRagIndex } from '../../hooks/useRagIndex';
-import { EMBED_MODEL, RAG_THRESHOLD_CHARS } from '../../constants/rag';
 import { logger } from '../../utils/logger';
-import type { RagAttachmentState } from '../../types';
+import { createId } from '../../utils/id';
 import type {
   Attachment,
   ImageAttachment,
@@ -18,7 +16,22 @@ import type {
   TextFileAttachment,
 } from './types';
 
-const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+/** The index request for a routed document that wants one. */
+function toPendingDoc(
+  route: Extract<DocumentRoute, { kind: 'index' | 'defer' }>,
+  extracted: PdfPageExtractResult,
+  file: File
+): PendingRagDoc {
+  return {
+    docId: route.docId,
+    capability: route.capability,
+    file,
+    pages: extracted.pages,
+    pageCount: extracted.pageCount,
+    census: extracted.census,
+    glyphLoss: extracted.glyphLoss,
+  };
+}
 
 export interface UseAttachmentsReturn {
   attachments: Attachment[];
@@ -66,7 +79,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
       const base64 = event.target?.result as string;
       const base64Data = base64.split(',')[1];
       setAttachments(prev => [...prev, {
-        id: newId('image'),
+        id: createId('image'),
         type: 'image',
         name,
         base64: base64Data,
@@ -77,7 +90,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
   };
 
   const addPdf = async (file: File) => {
-    const id = newId('pdf');
+    const id = createId('pdf');
     setAttachments(prev => [...prev, {
       id,
       type: 'pdf',
@@ -95,42 +108,25 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
         return;
       }
 
-      // Small documents go into the prompt whole, which is strictly more
-      // accurate than top-k retrieval. Large ones are searched instead:
-      // stuffing them either truncates or pushes the question out of the
-      // model's context window.
-      //
-      // A document whose text was dropped on the way out of the PDF goes to
-      // the index path whatever its size, because an empty index with a
-      // recorded reason beats 3,000 characters of Latin scaffolding handed
-      // to the model as if it were the book.
-      const capability = assessExtraction({
-        fileName: result.fileName,
-        pageCount: result.pageCount,
-        totalChars: result.totalChars,
-        census: result.census,
-        glyphLoss: result.glyphLoss,
-      });
-      // Weighted, because the threshold is a token ceiling wearing a character
-      // count: a 20,000-character Chinese book is nothing like 5,000 tokens and
-      // stuffing it is the failure this branch exists to prevent.
-      const weightedChars = result.pages.reduce((sum, page) => sum + contextWeight(page.text), 0);
-      const useRag = capability?.blocking === true || weightedChars > RAG_THRESHOLD_CHARS;
-      const content = useRag ? '' : formatPagesForContext(result.pages);
-      const docId = useRag ? makeDocId(file) : undefined;
-
-      if (useRag && !capability?.blocking && !rag.embedModel) {
-        // No model yet: hold the document back and ask for the download.
-        // Nothing is attached, so declining leaves the composer untouched.
-        setAttachments(prev => prev.filter(att => att.id !== id));
-        setPendingRagDocs(prev => [...prev, {
+      // The routing policy — assess, stuff, index, or wait for the download —
+      // lives in `services/rag/documentRoute`; this hook only applies its answer.
+      const route = routeExtractedDocument(
+        {
           file,
           pages: result.pages,
           totalChars: result.totalChars,
           pageCount: result.pageCount,
           census: result.census,
           glyphLoss: result.glyphLoss,
-        }]);
+        },
+        { hasEmbedModel: Boolean(rag.embedModel) }
+      );
+
+      if (route.kind === 'defer') {
+        // No model yet: hold the document back and ask for the download.
+        // Nothing is attached, so declining leaves the composer untouched.
+        setAttachments(prev => prev.filter(att => att.id !== id));
+        setPendingRagDocs(prev => [...prev, toPendingDoc(route, result, file)]);
         setInstallDialogOpen(true);
         return;
       }
@@ -138,22 +134,13 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
       patchAttachment<PdfAttachment>(id, {
         extracting: false,
         error: undefined,
-        content,
+        content: route.kind === 'stuff' ? formatPagesForContext(result.pages) : '',
         pageCount: result.pageCount,
-        docId,
+        docId: route.kind === 'index' ? route.docId : undefined,
       });
 
-      if (docId) {
-        startIndex({
-          docId,
-          file,
-          pages: result.pages,
-          totalChars: result.totalChars,
-          pageCount: result.pageCount,
-          census: result.census,
-          glyphLoss: result.glyphLoss,
-          embedModel: EMBED_MODEL,
-        });
+      if (route.kind === 'index') {
+        startIndex(toPendingDoc(route, result, file));
         if (result.emptyPageCount > 0) {
           logger.warn('[useAttachments]', file.name, 'had', result.emptyPageCount, 'pages with no text layer');
         }
@@ -165,7 +152,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
   };
 
   const addTextFile = async (file: File) => {
-    const id = newId('textfile');
+    const id = createId('textfile');
     setAttachments(prev => [...prev, {
       id,
       type: 'textFile',
@@ -202,7 +189,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
     setAttachments(prev => {
       if (prev.some(att => att.type === 'tab' && att.tab.id === tab.id)) return prev;
       return [...prev, {
-        id: newId('tab'),
+        id: createId('tab'),
         type: 'tab',
         tab,
         timestamp: Date.now(),
@@ -238,29 +225,20 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
 
     const now = Date.now();
     const added: Attachment[] = pendingRagDocs.map(doc => ({
-      id: newId('pdf'),
+      id: createId('pdf'),
       type: 'pdf',
       name: doc.file.name,
       file: doc.file,
       extracting: false,
       content: '',
       pageCount: doc.pageCount,
-      docId: makeDocId(doc.file),
+      docId: doc.docId,
       timestamp: now,
     }));
     setAttachments(prev => [...prev, ...added]);
 
     for (const doc of pendingRagDocs) {
-      startIndex({
-        docId: makeDocId(doc.file),
-        file: doc.file,
-        pages: doc.pages,
-        totalChars: doc.totalChars,
-        pageCount: doc.pageCount,
-        census: doc.census,
-        glyphLoss: doc.glyphLoss,
-        embedModel: EMBED_MODEL,
-      });
+      startIndex(doc);
     }
 
     setPendingRagDocs([]);

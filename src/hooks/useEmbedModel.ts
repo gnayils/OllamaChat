@@ -11,8 +11,8 @@ import { EMBED_MODEL } from '../constants/rag';
 import {
   describeInstallFailure,
   installEmbedModel,
-  isCancellation,
 } from '../services/rag/embedModelProvision';
+import { isAbortError } from '../utils/errors';
 import { isEmbedModelInstalled } from '../utils/rag/embedModelSelector';
 import { logger } from '../utils/logger';
 import type { EmbedModelInstallState, ModelCapabilities, ModelInfo } from '../types';
@@ -51,8 +51,12 @@ export function useEmbedModel(
   const embedModel = installed || install.status === 'installed' ? EMBED_MODEL : undefined;
 
   // Cancels a download belonging to a server we are no longer talking to.
+  // Clearing the ref marks it superseded, so its late callbacks write nothing.
   useEffect(() => {
-    return () => abortRef.current?.abort();
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
   }, [hostUrl]);
 
   const cancelInstall = useCallback(() => {
@@ -65,6 +69,10 @@ export function useEmbedModel(
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    // The one ownership rule: only the install whose controller is still in the
+    // ref may move the state machine. A cancelled, superseded or unmounted
+    // download writes nothing.
+    const stillOwner = (): boolean => abortRef.current === controller;
     setInstallHost(hostUrl);
 
     setInstall({ status: 'installing', model: EMBED_MODEL, percent: 0 });
@@ -75,16 +83,21 @@ export function useEmbedModel(
       hostUrl,
       signal: controller.signal,
       onProgress: ({ percent, statusText }) => {
-        setInstall((prev) => ({ ...prev, status: 'installing', model: EMBED_MODEL, percent, statusText }));
+        if (!stillOwner()) return;
+        setInstall({ status: 'installing', model: EMBED_MODEL, percent, statusText });
       },
     })
       .then(async () => {
-        if (controller.signal.aborted) return;
+        if (!stillOwner()) return;
         setInstall({ status: 'installed', model: EMBED_MODEL, percent: 100 });
         await onInstalled?.();
       })
       .catch((error) => {
-        if (isCancellation(error)) {
+        if (!stillOwner()) {
+          logger.log('[useEmbedModel] Superseded install finished, ignoring its result');
+          return;
+        }
+        if (isAbortError(error)) {
           logger.log('[useEmbedModel] Install cancelled');
           setInstall(IDLE_INSTALL);
           return;
@@ -94,7 +107,7 @@ export function useEmbedModel(
         setInstall({ status: 'error', model: EMBED_MODEL, error: message });
       })
       .finally(() => {
-        if (abortRef.current === controller) {
+        if (stillOwner()) {
           abortRef.current = null;
         }
       });

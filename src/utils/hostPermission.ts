@@ -3,120 +3,58 @@
  * Handles dynamic permission requests for custom Ollama hosts
  */
 
-import { logger } from '../utils/logger';
+import { parseHost } from './hostUrl';
+import { logger } from './logger';
 
 /**
- * Request permission to access a specific host
- * @param hostUrl - The host URL to request permission for (e.g., "192.168.31.33:11434")
+ * The origin patterns a host needs permission for.
+ *
+ * Both schemes are requested even though the client currently talks plain HTTP:
+ * the host may later sit behind a TLS terminator, and a permission prompt that
+ * only covers one scheme fails in a way the user cannot act on.
+ */
+function hostOriginPatterns(hostUrl: string): string[] {
+  const host = parseHost(hostUrl);
+  if (!host) return [];
+  return [`http://${host.hostname}${host.port}/*`, `https://${host.hostname}${host.port}/*`];
+}
+
+/**
+ * Request permission to access a specific host.
+ * @param url - A host address or a page URL; only its hostname and port matter.
  * @returns Promise resolving to true if permission was granted
  */
-export async function requestHostPermission(hostUrl: string): Promise<boolean> {
-  // Remove protocol if present
-  const cleanUrl = hostUrl.replace(/^https?:\/\//, '');
-
-  // Extract hostname (with or without port)
-  const match = cleanUrl.match(/^([^:/]+)(:\d+)?/);
-  if (!match) {
-    logger.error('[HostPermission] Invalid host URL format:', hostUrl);
+export async function requestHostPermission(url: string): Promise<boolean> {
+  const patterns = hostOriginPatterns(url);
+  if (patterns.length === 0) {
+    logger.error('[HostPermission] Invalid host URL format:', url);
     return false;
   }
 
-  const hostname = match[1];
-  const port = match[2] || '';
-  
-  // Construct the origin pattern
-  // For IP addresses and hostnames, we need to request permission for both http and https
-  const patterns = [
-    `http://${hostname}${port}/*`,
-    `https://${hostname}${port}/*`
-  ];
-  
   logger.log('[HostPermission] Requesting permission for patterns:', patterns);
-  
+
   return new Promise((resolve) => {
-    chrome.permissions.request(
-      {
-        origins: patterns
-      },
-      (granted) => {
-        if (granted) {
-          logger.log('[HostPermission] Permission granted for:', hostname);
-          resolve(true);
-        } else {
-          logger.warn('[HostPermission] Permission denied for:', hostname);
-          resolve(false);
-        }
+    chrome.permissions.request({ origins: patterns }, (granted) => {
+      if (granted) {
+        logger.log('[HostPermission] Permission granted for:', url);
+      } else {
+        logger.warn('[HostPermission] Permission denied for:', url);
       }
-    );
+      resolve(granted);
+    });
   });
 }
 
 /**
- * Check if permission is already granted for a host
- * @param hostUrl - The host URL to check
+ * Check if permission is already granted for a host.
+ * @param url - A host address or a page URL; only its hostname and port matter.
  * @returns Promise resolving to true if permission exists
  */
-export async function hasHostPermission(hostUrl: string): Promise<boolean> {
-  // Extract hostname and port
-  const cleanUrl = hostUrl.replace(/^https?:\/\//, '');
-  const match = cleanUrl.match(/^([^:/]+)(:\d+)?/);
-  
-  if (!match) {
-    return false;
-  }
-  
-  const hostname = match[1];
-  const port = match[2] || '';
-  
-  const patterns = [
-    `http://${hostname}${port}/*`,
-    `https://${hostname}${port}/*`
-  ];
-  
-  return new Promise((resolve) => {
-    chrome.permissions.contains(
-      {
-        origins: patterns
-      },
-      (result) => {
-        resolve(result);
-      }
-    );
-  });
-}
+export async function hasHostPermission(url: string): Promise<boolean> {
+  const patterns = hostOriginPatterns(url);
+  if (patterns.length === 0) return false;
 
-/**
- * Remove permission for a specific host
- * @param hostUrl - The host URL to remove permission for
- * @returns Promise resolving to true if permission was removed
- */
-export async function removeHostPermission(hostUrl: string): Promise<boolean> {
-  const cleanUrl = hostUrl.replace(/^https?:\/\//, '');
-  const match = cleanUrl.match(/^([^:/]+)(:\d+)?/);
-  
-  if (!match) {
-    return false;
-  }
-  
-  const hostname = match[1];
-  const port = match[2] || '';
-  
-  const patterns = [
-    `http://${hostname}${port}/*`,
-    `https://${hostname}${port}/*`
-  ];
-  
   return new Promise((resolve) => {
-    chrome.permissions.remove(
-      {
-        origins: patterns
-      },
-      (removed) => {
-        if (removed) {
-          logger.log('[HostPermission] Permission removed for:', hostname);
-        }
-        resolve(removed);
-      }
-    );
+    chrome.permissions.contains({ origins: patterns }, resolve);
   });
 }

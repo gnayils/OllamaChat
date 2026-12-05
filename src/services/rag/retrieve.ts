@@ -17,6 +17,7 @@ import {
   RAG_TOP_K,
 } from '../../constants/rag';
 import { logger } from '../../utils/logger';
+import { errorMessage } from '../../utils/errors';
 import { contextWeight } from '../../utils/rag/cjk';
 import { clipToEmbedBudget } from '../../utils/rag/tokenCost';
 import { findQueryBlindSpot } from './capability';
@@ -38,15 +39,11 @@ import type {
 } from '../../types';
 
 /**
- * Anchor used to recognise an injected context message later. useChat filters on
- * this to keep retrieved context out of the persisted history, and the composer
- * uses it to strip a stale block if the user edits and resends.
+ * Anchor at the start of every injected excerpt block. Retrieved context is
+ * ephemeral — it lives in the turn's request and never in persisted history —
+ * so this marks the block for any reader of a prompt dump.
  */
 export const RETRIEVED_CONTEXT_MARKER = '[Retrieved Context]';
-
-export function isRetrievedContextMessage(content: string): boolean {
-  return content.startsWith(RETRIEVED_CONTEXT_MARKER);
-}
 
 /**
  * Character budget for injected excerpts, derived from the chat model's context
@@ -316,7 +313,7 @@ export async function retrieveContext(request: RetrieveRequest): Promise<Retriev
     }
     queryVector = normalize(await embedText(queryForEmbed, embedModel, hostUrl, signal));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     logger.error('[RAG] Query embedding failed:', message);
     return { ok: false, reason: 'embed-failed', message };
   }

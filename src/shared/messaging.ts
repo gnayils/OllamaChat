@@ -3,8 +3,10 @@
  * Type-safe discriminated unions for all extension message passing
  */
 
-import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult } from '../types';
+import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchEngine, SearchResult, TabInfo } from '../types';
+import { TIMEOUTS } from '../constants/timeouts';
 import { logger } from '../utils/logger';
+import { toError } from '../utils/errors';
 
 // ============================================================================
 // Request Messages (Popup/Content -> Background)
@@ -14,7 +16,7 @@ export interface WebSearchRequest {
   type: 'WEB_SEARCH';
   query: string;
   maxResults: number;
-  engine: string;
+  engine: SearchEngine;
 }
 
 export interface OllamaFetchModelsRequest {
@@ -66,12 +68,6 @@ export interface TabQueryRequest {
 export interface TabContentRequest {
   type: 'TAB_CONTENT';
   tabId: number;
-}
-
-export interface TabContentResponse {
-  content: string;
-  title: string;
-  url: string;
 }
 
 export type ExtensionRequest =
@@ -140,31 +136,30 @@ export type ExtensionStreamResponse =
 
 // ============================================================================
 // Response Payloads
+//
+// Success shapes only: the sender below rejects a response that carries an
+// `error` string, so a resolved promise never yields one.
 // ============================================================================
 
 export interface FetchModelsResponse {
-  models?: ModelInfo[];
-  error?: string;
+  models: ModelInfo[];
 }
 
 export interface CheckConnectionResponse {
-  isConnected?: boolean;
-  error?: string;
+  isConnected: boolean;
 }
 
 export interface GetCapabilitiesResponse {
-  capabilities?: ModelCapabilities;
-  error?: string;
+  capabilities: ModelCapabilities;
 }
 
 export interface WebSearchResponse {
-  results?: SearchResult[];
-  error?: string;
+  results: SearchResult[];
 }
 
-export interface ChatStreamAckResponse {
-  started?: boolean;
-  error?: string;
+/** Both fire-and-forget streams answer the start request with the same ack. */
+export interface StreamStartAck {
+  started: boolean;
 }
 
 /**
@@ -173,32 +168,51 @@ export interface ChatStreamAckResponse {
  * side converts once at ingest.
  */
 export interface EmbedPayloadResponse {
-  embeddings?: number[][];
-  error?: string;
-}
-
-export interface PullAckResponse {
-  started?: boolean;
-  error?: string;
-}
-
-export interface TabInfo {
-  id: number;
-  title: string;
-  url: string;
-  favIconUrl?: string;
-  content?: string; // Extracted page content for model context
+  embeddings: number[][];
 }
 
 export interface TabQueryResponse {
   tabs: TabInfo[];
 }
 
+export interface TabContentResponse {
+  content: string;
+  title: string;
+  url: string;
+}
+
+/**
+ * The one request-to-response contract. `sendExtensionMessage` is typed by this
+ * map and the router's handlers must return their entry, so the page and the
+ * worker cannot drift into two shapes for the same message.
+ */
+export interface ResponseByRequestType {
+  WEB_SEARCH: WebSearchResponse;
+  OLLAMA_FETCH_MODELS: FetchModelsResponse;
+  OLLAMA_CHECK_CONNECTION: CheckConnectionResponse;
+  OLLAMA_GET_MODEL_CAPABILITIES: GetCapabilitiesResponse;
+  OLLAMA_CHAT_STREAM: StreamStartAck;
+  OLLAMA_EMBED: EmbedPayloadResponse;
+  OLLAMA_PULL: StreamStartAck;
+  TAB_QUERY: TabQueryResponse;
+  TAB_CONTENT: TabContentResponse;
+}
+
+type AssertTrue<T extends true> = T;
+
+/**
+ * Compile-time guard: a request type added without a response entry fails this
+ * constraint, so the protocol cannot grow one-sided.
+ */
+export type EveryRequestHasAResponse = AssertTrue<
+  Exclude<ExtensionRequest['type'], keyof ResponseByRequestType> extends never ? true : false
+>;
+
 // ============================================================================
 // Type-safe Send Helpers
 // ============================================================================
 
-const MESSAGE_TIMEOUT = 30000;
+const MESSAGE_TIMEOUT = TIMEOUTS.API_DEFAULT;
 
 function isErrorResponse(response: unknown): response is { error: string } {
   return (
@@ -210,18 +224,20 @@ function isErrorResponse(response: unknown): response is { error: string } {
 }
 
 /**
- * Send a typed message to the background service worker
+ * Send a typed message to the background service worker and resolve with the
+ * success payload its request type maps to. A response carrying an `error`
+ * string is rejected here, so callers never see it.
  */
-export function sendExtensionMessage<TResponse>(
-  message: ExtensionRequest
-): Promise<TResponse> {
+export function sendExtensionMessage<T extends ExtensionRequest>(
+  message: T
+): Promise<ResponseByRequestType[T['type']]> {
   return new Promise((resolve, reject) => {
     const timeoutId = setTimeout(() => {
       reject(new Error('Extension message timed out'));
     }, MESSAGE_TIMEOUT);
 
     try {
-      chrome.runtime.sendMessage(message, (response: TResponse) => {
+      chrome.runtime.sendMessage(message, (response: ResponseByRequestType[T['type']]) => {
         clearTimeout(timeoutId);
 
         if (chrome.runtime.lastError) {
@@ -244,6 +260,16 @@ export function sendExtensionMessage<TResponse>(
 }
 
 /**
+ * Post a request whose answer arrives on the stream channel rather than as a
+ * response. Its ack is ignored by design — the job reports through its port —
+ * but typing the message keeps these sends on the same protocol as
+ * `sendExtensionMessage`.
+ */
+export function postExtensionMessage(message: ExtensionRequest): void {
+  chrome.runtime.sendMessage(message);
+}
+
+/**
  * Send a streaming response message to the popup/content script
  */
 export async function sendStreamMessage(
@@ -252,18 +278,9 @@ export async function sendStreamMessage(
   try {
     await chrome.runtime.sendMessage(message);
   } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
+    const error = toError(err);
     if (!error.message.includes('could not establish connection')) {
       logger.error('[Stream] Failed to send message:', error);
     }
   }
 }
-
-// ============================================================================
-// Message Router Types
-// ============================================================================
-
-export type MessageHandler = (
-  request: ExtensionRequest,
-  sender: chrome.runtime.MessageSender
-) => Promise<unknown> | unknown;

@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
-import { normalizeHostUrl } from '../api/utils';
+import { normalizeHostUrl, isLoopbackHost } from '../utils/hostUrl';
+import { DEFAULT_OLLAMA_HOST } from '../constants/ollama';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import { getHostHistory, addHostToHistory, getMostRecentHost } from '../utils/hostHistory';
 import type { ModelInfo } from '../types';
 import { logger } from '../utils/logger';
+import { errorMessage } from '../utils/errors';
 
 interface UseHostConnectionReturn {
   hostUrl: string;
@@ -18,25 +20,29 @@ interface UseHostConnectionReturn {
   connect: () => Promise<void>;
   /** Re-reads /api/tags without re-running the permission and connection checks. */
   refreshModels: () => Promise<void>;
-  clearConnectionError: () => void;
 }
 
-const DEFAULT_HOST = 'localhost:11434';
-
 export function useHostConnection(): UseHostConnectionReturn {
-  const [hostUrl, setHostUrl] = useState<string>(() => getMostRecentHost() ?? DEFAULT_HOST);
+  const [hostUrl, setHostUrl] = useState<string>(() => getMostRecentHost() ?? DEFAULT_OLLAMA_HOST);
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [hostHistory, setHostHistory] = useState<string[]>(() => getHostHistory());
 
+  // One transition for every way a host stops being usable: switching the
+  // address, a refused permission, an unreachable server and a thrown request.
+  // The selected model is derived elsewhere, so it only has to be cleared when
+  // the address changes.
+  const markDisconnected = (message: string | null) => {
+    setIsConnected(false);
+    setModels([]);
+    setConnectionError(message);
+  };
+
   const handleSetHostUrl = (url: string) => {
     setHostUrl(url);
-    // Reset connection state when host URL changes
-    setIsConnected(false);
-    setConnectionError(null);
-    setModels([]);
+    markDisconnected(null);
   };
 
   // Get full URL with protocol for API calls
@@ -55,21 +61,17 @@ export function useHostConnection(): UseHostConnectionReturn {
       // Normalize URL using utility function
       const finalUrl = normalizeHostUrl(hostUrl);
 
-      // Check if we need to request permission for this host
-      // Skip permission check for localhost and 127.0.0.1 (already in host_permissions)
-      const isLocalhost = finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1');
-      
-      if (!isLocalhost) {
+      // Check if we need to request permission for this host.
+      // Loopback hosts are already covered by the manifest's host_permissions.
+      if (!isLoopbackHost(finalUrl)) {
         const hasPermission = await hasHostPermission(finalUrl);
         
         if (!hasPermission) {
           logger.log('[useHostConnection] Requesting permission for:', finalUrl);
-          const granted = await requestHostPermission(hostUrl);
+          const granted = await requestHostPermission(finalUrl);
           
           if (!granted) {
-            setConnectionError('Permission denied. Please allow access to the Ollama server to continue.');
-            setIsConnected(false);
-            setModels([]);
+            markDisconnected('Permission denied. Please allow access to the Ollama server to continue.');
             return;
           }
           
@@ -77,12 +79,10 @@ export function useHostConnection(): UseHostConnectionReturn {
         }
       }
 
-      const isConnected = await checkOllamaConnection(finalUrl);
+      const reachable = await checkOllamaConnection(finalUrl);
       
-      if (!isConnected) {
-        setConnectionError('Failed to connect to Ollama. Please check the host address and ensure Ollama is running.');
-        setIsConnected(false);
-        setModels([]);
+      if (!reachable) {
+        markDisconnected('Failed to connect to Ollama. Please check the host address and ensure Ollama is running.');
         return;
       }
 
@@ -95,20 +95,11 @@ export function useHostConnection(): UseHostConnectionReturn {
       const modelsData = await fetchModels(finalUrl);
       setModels(modelsData);
     } catch (err) {
-      const errorMessage = err instanceof Error 
-        ? err.message 
-        : 'Failed to connect to Ollama';
-      setConnectionError(errorMessage);
-      setIsConnected(false);
-      setModels([]);
+      markDisconnected(errorMessage(err, 'Failed to connect to Ollama'));
       logger.error('Connection error:', err);
     } finally {
       setIsConnecting(false);
     }
-  };
-
-  const clearConnectionError = () => {
-    setConnectionError(null);
   };
 
   const refreshModels = useCallback(async () => {
@@ -131,6 +122,5 @@ export function useHostConnection(): UseHostConnectionReturn {
     hostHistory,
     connect,
     refreshModels,
-    clearConnectionError,
   };
 }

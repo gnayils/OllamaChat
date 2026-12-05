@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "build:debug": "tsc -b && vite build --mode development",
     "lint": "eslint .",
+    "test": "node scripts/run-tests.mjs",
+    "verify": "npm run lint && npm test && npm run build && npm run rag:selfcheck",
     "preview": "vite preview",
     "rag:selfcheck": "node scripts/rag-eval/selfcheck.js",
     "rag:eval": "node scripts/rag-eval/run.js"

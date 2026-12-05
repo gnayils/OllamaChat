@@ -3,6 +3,8 @@
  */
 
 export const SEARCH_CONFIG = {
+  MIN_RESULTS: 1,
+  MAX_RESULTS: 10,
   DEFAULT_MAX_RESULTS: 5,
   DEFAULT_ENGINE: 'bing' as const,
   DUCKDUCKGO_URL: 'https://html.duckduckgo.com/html/',

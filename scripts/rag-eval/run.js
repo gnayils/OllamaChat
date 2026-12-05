@@ -155,7 +155,7 @@ async function twoDocumentRun(modules, args, docPath, labels) {
   const model = constants.EMBED_MODEL;
   const embed = makeEmbed(embedClient.embedBatch, args.host, model);
 
-  const file = await extractPages(docPath, { ...modules.pdfText, ...modules.scriptCensus, ...modules.glyphLoss });
+  const file = await extractPages(docPath, modules.pdfPages);
   const verdict = capability.assessExtraction(file);
   if (verdict?.blocking) {
     console.log(`Two-document run refused: ${verdict.message}`);
@@ -375,7 +375,7 @@ async function main() {
       ? []
       : FIXTURE_LABELS;
 
-  const extraction = { ...modules.pdfText, ...modules.scriptCensus, ...modules.glyphLoss };
+  const extraction = modules.pdfPages;
   const file = await extractPages(docPath, extraction);
   const verdict = capability.assessExtraction(file);
 

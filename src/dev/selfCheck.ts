@@ -24,16 +24,16 @@ import {
   RAG_RELATIVE_WINDOW,
   RAG_SCHEMA_VERSION,
   RAG_TOP_K,
-} from '../../constants/rag';
-import { logger } from '../logger';
-import { assessExtraction, findQueryBlindSpot } from '../../services/rag/capability';
-import { isOversizeRejection } from '../../shared/embedContract';
-import { buildBlocks } from './blocks';
-import { contextWeight } from './cjk';
-import { joinTextItems } from './pdfText';
-import { accumulateGlyphLoss, emptyAccumulator, finalizeGlyphLoss } from './glyphLoss';
-import { clipToEmbedBudget, embedCharCeiling, estimateEmbedTokens } from './tokenCost';
-import { censusText, emptyCensus, queryScript } from './scriptCensus';
+} from '../constants/rag';
+import { logger } from '../utils/logger';
+import { assessExtraction, findQueryBlindSpot } from '../services/rag/capability';
+import { isOversizeRejection } from '../shared/embedContract';
+import { buildBlocks } from '../utils/rag/blocks';
+import { contextWeight } from '../utils/rag/cjk';
+import { joinTextItems } from '../utils/rag/pdfText';
+import { accumulateGlyphLoss, emptyAccumulator, finalizeGlyphLoss } from '../utils/rag/glyphLoss';
+import { clipToEmbedBudget, embedCharCeiling, estimateEmbedTokens } from '../utils/rag/tokenCost';
+import { censusText, emptyCensus, queryScript } from '../utils/rag/scriptCensus';
 import {
   DEFAULT_CHUNK_OPTIONS,
   childCeiling,
@@ -41,7 +41,7 @@ import {
   planDocument,
   splitChildText,
   splitSentences,
-} from './chunker';
+} from '../utils/rag/chunker';
 import {
   clearIndexes,
   cosineSimilarity,
@@ -51,9 +51,9 @@ import {
   partitionIndexes,
   putIndex,
   searchIndexes,
-} from './vectorStore';
-import { contextBudgetChars, formatRetrievedContext } from '../../services/rag/retrieve';
-import type { GlyphLossReport, IndexedChunk, PdfPage, RetrievalResult, VectorIndex } from '../../types';
+} from '../utils/rag/vectorStore';
+import { RETRIEVED_CONTEXT_MARKER, contextBudgetChars, formatRetrievedContext } from '../services/rag/retrieve';
+import type { GlyphLossReport, IndexedChunk, PdfPage, RetrievalResult, VectorIndex } from '../types';
 
 let failures = 0;
 
@@ -639,11 +639,11 @@ function checkBudget(): void {
     formatted.refs.length > 0 && formatted.refs.length < results.length,
     'the character budget must actually drop chunks'
   );
-  check(formatted.text.startsWith('[Retrieved Context]'), 'the injected block must start with its anchor marker');
+  check(formatted.text.startsWith(RETRIEVED_CONTEXT_MARKER), 'the injected block must start with its anchor marker');
 
   const noMatch = formatRetrievedContext([], 2500, { bestScore: 0.21 });
   check(noMatch.refs.length === 0, 'an empty result set must produce no refs');
-  check(noMatch.text.startsWith('[Retrieved Context]'), 'the no-match block must still start with its anchor marker');
+  check(noMatch.text.startsWith(RETRIEVED_CONTEXT_MARKER), 'the no-match block must still start with its anchor marker');
   check(noMatch.text.includes('0.21'), 'the no-match block must report the best score');
   check(noMatch.text.includes(String(RAG_MIN_SCORE)), 'the no-match block must name the score threshold');
 

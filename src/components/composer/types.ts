@@ -1,5 +1,5 @@
-import type { TabInfo } from '../../shared/messaging';
-import type { EmbedModelInstallState, GlyphLossReport, PdfPage, ScriptCensus } from '../../types';
+import type { EmbedModelInstallState, TabInfo } from '../../types';
+import type { IndexRequest } from '../../hooks/useRagIndex';
 
 interface BaseAttachment {
   id: string;
@@ -43,17 +43,11 @@ export interface TextFileAttachment extends BaseAttachment {
 export type Attachment = TabAttachment | ImageAttachment | PdfAttachment | TextFileAttachment;
 
 /**
- * A large document held back until the embedding model exists. It is not shown
- * as a chip while the user is deciding, so declining leaves nothing behind.
+ * A large document held back until the embedding model exists. It is exactly an
+ * index request — the model it waits for is supplied by the queue — so the
+ * composer and the indexer cannot disagree about what a document carries.
  */
-export interface PendingRagDoc {
-  file: File;
-  pages: PdfPage[];
-  totalChars: number;
-  pageCount: number;
-  census: ScriptCensus;
-  glyphLoss: GlyphLossReport;
-}
+export type PendingRagDoc = IndexRequest;
 
 /** Local-RAG plumbing owned by App and consumed by the composer. */
 export interface RagComposerProps {

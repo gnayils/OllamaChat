@@ -27,6 +27,14 @@
   --accent: #171717;
   --accent-hover: #2d2d2d;
 
+  /* Link */
+  --link-text: #2563eb;
+  --link-text-hover: #1e40af;
+
+  /* Destructive action */
+  --surface-destructive: #ef4444;
+  --surface-destructive-hover: #dc2626;
+
   /* Status */
   --status-error-text: #dc2626;
   --status-error-surface: #fef2f2;
@@ -69,6 +77,13 @@
 
     --accent: #444746;
     --accent-hover: #5f6368;
+
+    /* The palette's blue-600/blue-800 are unreadable on this surface. */
+    --link-text: #60a5fa;
+    --link-text-hover: #93c5fd;
+
+    --surface-destructive: #ef4444;
+    --surface-destructive-hover: #dc2626;
 
     --status-error-text: #f87171;
     --status-error-surface: rgba(220, 38, 38, 0.15);

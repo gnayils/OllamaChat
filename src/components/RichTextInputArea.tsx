@@ -1,19 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { TabInfo } from '../shared/messaging';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
+import { TEXT_FILE_ACCEPT } from '../utils/textFileProcessor';
 import { logger } from '../utils/logger';
-import type { PdfAttachmentPayload } from '../types';
+import type { ComposerSubmission, TabInfo } from '../types';
 import EmbedModelInstallDialog from './EmbedModelInstallDialog';
 import AttachmentChips from './composer/AttachmentChips';
 import AttachmentMenu from './composer/AttachmentMenu';
 import { useAttachmentMenu } from './composer/useAttachmentMenu';
 import { useAttachments } from './composer/useAttachments';
+import { buildComposerSubmission } from './composer/submission';
 import type { RagComposerProps } from './composer/types';
 
-export type { RagComposerProps } from './composer/types';
-
 interface RichTextInputAreaProps {
-  onSendMessage: (message: string, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => void;
+  onSendMessage: (submission: ComposerSubmission) => void;
   onStopMessage: () => void;
   isLoading: boolean;
   supportsImages: boolean;
@@ -22,7 +21,8 @@ interface RichTextInputAreaProps {
   rag: RagComposerProps;
 }
 
-const TEXT_FILE_ACCEPT = '.txt,.log,.sh,.bash,.xml,.json,.yaml,.yml,.md,.markdown,.csv,.html,.htm,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.rb,.go,.rs,.swift,.kt,.scala';
+/** Grows with the draft until this height, then scrolls. */
+const MAX_TEXTAREA_HEIGHT = 200;
 
 const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   onSendMessage,
@@ -59,9 +59,9 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       const scrollHeight = textareaRef.current.scrollHeight;
-      const newHeight = Math.min(scrollHeight, 200);
+      const newHeight = Math.min(scrollHeight, MAX_TEXTAREA_HEIGHT);
       textareaRef.current.style.height = `${newHeight}px`;
-      textareaRef.current.style.overflowY = scrollHeight > 200 ? 'auto' : 'hidden';
+      textareaRef.current.style.overflowY = scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
     }
   }, [inputValue]);
 
@@ -81,14 +81,13 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
 
   const handleTabSelect = async (tab: TabInfo) => {
     try {
-      // Request host permission for this tab's URL before adding it
+      // The permission layer only asks about the tab's host, so it takes the
+      // page URL as-is instead of the composer rebuilding an origin.
       if (tab.url) {
-        const url = new URL(tab.url);
-        const hostUrl = `${url.protocol}//${url.hostname}${url.port ? ':' + url.port : ''}`;
-        const hasPermission = await hasHostPermission(hostUrl);
+        const hasPermission = await hasHostPermission(tab.url);
         if (!hasPermission) {
           // Request permission - this must be during a user gesture
-          const granted = await requestHostPermission(hostUrl);
+          const granted = await requestHostPermission(tab.url);
           if (!granted) {
             logger.log(`[RichTextInputArea] Permission denied by user for ${tab.url}`);
             menu.close();
@@ -126,37 +125,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
   };
 
   const handleSend = () => {
-    const trimmedValue = inputValue.trim();
-    const hasContent = trimmedValue || images.length > 0 || tabs.length > 0 || pdfs.length > 0 || textFiles.length > 0;
-    if (!hasContent || isLoading || !hasModel) return;
+    if (isLoading || !hasModel) return;
 
-    // Indexed documents travel with an empty `content` and a `docId`; the text
-    // lives in the vector store and is retrieved per question.
-    const pdfPayloads: PdfAttachmentPayload[] = pdfs
-      .filter(pdf => !pdf.extracting && !pdf.error && pdf.content !== undefined && pdf.pageCount !== undefined)
-      .map(pdf => ({
-        name: pdf.name,
-        content: pdf.content!,
-        pageCount: pdf.pageCount!,
-        docId: pdf.docId,
-      }));
+    const submission = buildComposerSubmission({ text: inputValue, images, tabs, pdfs, textFiles });
+    if (!submission) return;
 
-    const textFilePayloads = textFiles
-      .filter(f => !f.extracting && !f.error && f.content !== undefined && f.size !== undefined)
-      .map(f => ({
-        name: f.name,
-        content: f.content!,
-        size: f.size!,
-      }));
-
-    // Reconstruct content with @{id} format for backend compatibility
-    let finalContent = trimmedValue;
-    if (tabs.length > 0) {
-      const tabReferences = tabs.map(tab => `@{${tab.id}}`).join(' ');
-      finalContent = trimmedValue ? `${trimmedValue} ${tabReferences}` : tabReferences;
-    }
-
-    onSendMessage(finalContent, images.map(img => img.base64), pdfPayloads, textFilePayloads);
+    onSendMessage(submission);
     setInputValue('');
     clearAfterSend();
   };
@@ -169,9 +143,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
     }
   };
 
-  const acceptAttribute = supportsImages
-    ? `image/*,.pdf,application/pdf,${TEXT_FILE_ACCEPT}`
-    : `.pdf,application/pdf,${TEXT_FILE_ACCEPT}`;
+  const acceptAttribute = supportsImages ? `image/*,${TEXT_FILE_ACCEPT}` : TEXT_FILE_ACCEPT;
 
   return (
     <div className="w-full glass border-t border-border-primary px-4 py-4">
@@ -236,7 +208,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 paddingLeft: '8px',
                 paddingRight: '56px',
                 minHeight: '24px',
-                maxHeight: '200px',
+                maxHeight: `${MAX_TEXTAREA_HEIGHT}px`,
               }}
             />
 

@@ -10,7 +10,6 @@ export type {
   ChatResponse,
   ModelInfo,
   ModelsResponse,
-  ShowModelRequest,
   ShowModelResponse,
   Tool,
   ToolCall,
@@ -32,6 +31,8 @@ export type {
   ReferencedPDF,
   ReferencedTextFile,
   Message,
+  ComposerSubmission,
+  SendMessageRequest,
 } from './messages';
 
 // Search Types
@@ -41,10 +42,14 @@ export type {
   SearchEngine,
 } from './search';
 
+// Tab Types
+export type { TabInfo } from './tabs';
+
 // RAG Types
 export type {
   PdfPage,
   PdfPageExtractResult,
+  FileIdentity,
   ScriptCensus,
   ScriptTag,
   GlyphLossReport,
@@ -67,6 +72,7 @@ export type {
   RagIndexStatus,
   RagAttachmentState,
   PdfAttachmentPayload,
+  TextFileAttachmentPayload,
   RetrievedChunkRef,
   EmbedModelInstallStatus,
   EmbedModelInstallState,

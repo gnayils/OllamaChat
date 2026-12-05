@@ -53,10 +53,6 @@ export interface ModelsResponse {
   models: ModelInfo[];
 }
 
-export interface ShowModelRequest {
-  name: string;
-}
-
 export interface ShowModelResponse {
   license: string;
   modelfile: string;

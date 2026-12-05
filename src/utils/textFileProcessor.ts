@@ -3,6 +3,8 @@
  * Reads and processes text-based files for LLM context injection
  */
 
+import { STUFFING_CHAR_LIMIT } from '../constants/rag';
+import { normalizeExtractedText } from './text';
 import { logger } from './logger';
 
 // Supported text file extensions
@@ -52,6 +54,12 @@ const TEXT_MIME_TYPES = [
   'application/x-shellscript'
 ];
 
+/**
+ * The `accept` attribute for file pickers. Derived from SUPPORTED_EXTENSIONS so
+ * the picker and the validator cannot disagree about what is attachable.
+ */
+export const TEXT_FILE_ACCEPT = `.pdf,application/pdf,${SUPPORTED_EXTENSIONS.join(',')}`;
+
 export interface TextFileExtractResult {
   fileName: string;
   fileSize: number;
@@ -80,10 +88,10 @@ export async function extractTextFileContent(file: File): Promise<TextFileExtrac
     const text = await file.text();
     
     // Clean and format the extracted text
-    const cleanedText = cleanAndFormatText(text);
+    const cleanedText = normalizeExtractedText(text);
     
     // Limit to prevent token overflow (same as PDF limit)
-    const limitedText = cleanedText.substring(0, 100000);
+    const limitedText = cleanedText.substring(0, STUFFING_CHAR_LIMIT);
     
     return {
       fileName: file.name,
@@ -119,81 +127,11 @@ export async function extractTextFileContent(file: File): Promise<TextFileExtrac
  * @returns True if the file appears to be a text file
  */
 export function isValidTextFile(file: File): boolean {
-  // Check MIME type first
-  if (file.type && TEXT_MIME_TYPES.some(type => file.type.startsWith(type.split('/')[0]))) {
+  if (file.type && TEXT_MIME_TYPES.includes(file.type)) {
     return true;
   }
-  
-  // Fallback to extension check
-  const extension = getFileExtension(file.name).toLowerCase();
-  return SUPPORTED_EXTENSIONS.includes(extension);
-}
 
-/**
- * Get appropriate icon name based on file extension
- * @param fileName - Name of the file
- * @returns Icon identifier for the file type
- */
-export function getTextFileType(fileName: string): string {
-  const extension = getFileExtension(fileName).toLowerCase();
-  
-  // Map extensions to file type categories
-  const typeMap: Record<string, string> = {
-    '.txt': 'text',
-    '.log': 'log',
-    '.sh': 'script',
-    '.bash': 'script',
-    '.xml': 'code',
-    '.json': 'code',
-    '.yaml': 'code',
-    '.yml': 'code',
-    '.md': 'markdown',
-    '.markdown': 'markdown',
-    '.csv': 'data',
-    '.html': 'code',
-    '.htm': 'code',
-    '.css': 'code',
-    '.js': 'code',
-    '.jsx': 'code',
-    '.ts': 'code',
-    '.tsx': 'code',
-    '.py': 'code',
-    '.java': 'code',
-    '.c': 'code',
-    '.cpp': 'code',
-    '.h': 'code',
-    '.hpp': 'code',
-    '.rb': 'code',
-    '.go': 'code',
-    '.rs': 'code',
-    '.swift': 'code',
-    '.kt': 'code',
-    '.scala': 'code'
-  };
-  
-  return typeMap[extension] || 'text';
-}
-
-/**
- * Clean and format extracted text for LLM consumption
- * @param text - Raw extracted text
- * @returns Cleaned and formatted text
- */
-function cleanAndFormatText(text: string): string {
-  // Remove excessive whitespace and normalize line breaks
-  let cleaned = text
-    .replace(/\r\n/g, '\n')           // Normalize line endings
-    .replace(/\n{3,}/g, '\n\n')       // Replace 3+ newlines with 2
-    .replace(/[ \t]+/g, ' ')          // Replace multiple spaces/tabs with single space
-    .trim();
-  
-  // Remove lines that are only whitespace
-  cleaned = cleaned
-    .split('\n')
-    .filter(line => line.trim().length > 0)
-    .join('\n');
-  
-  return cleaned;
+  return SUPPORTED_EXTENSIONS.includes(getFileExtension(file.name).toLowerCase());
 }
 
 /**
@@ -207,22 +145,4 @@ function getFileExtension(fileName: string): string {
     return '';
   }
   return fileName.substring(lastDotIndex);
-}
-
-/**
- * Format file size in human-readable format
- * @param bytes - File size in bytes
- * @returns Formatted size string (e.g., "2.3 KB")
- */
-export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  
-  const units = ['B', 'KB', 'MB', 'GB'];
-  const unitIndex = Math.floor(Math.log(bytes) / Math.log(1024));
-  const unitValue = bytes / Math.pow(1024, unitIndex);
-  
-  // Round to 1 decimal place
-  const roundedValue = Math.round(unitValue * 10) / 10;
-  
-  return `${roundedValue} ${units[unitIndex]}`;
 }

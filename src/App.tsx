@@ -2,15 +2,15 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import Header from './components/Header';
 import MessageList from './components/MessageList';
+import NoticeBanner from './components/NoticeBanner';
 import RichTextInputArea from './components/RichTextInputArea';
 import { useHostConnection } from './hooks/useHostConnection';
 import { useChat } from './hooks/useChat';
 import { useEmbedModel } from './hooks/useEmbedModel';
-import { getModelCapabilities } from './services/ollama';
-import { DEFAULT_MODEL_CAPABILITIES } from './constants/ollama';
+import { useModelSelection } from './hooks/useModelSelection';
 import { logger } from './utils/logger';
 import './styles/globals.css';
-import type { ModelCapabilities, PdfAttachmentPayload } from './types';
+import type { ComposerSubmission } from './types';
 
 function App() {
   const {
@@ -24,17 +24,25 @@ function App() {
     hostHistory,
     connect,
     refreshModels,
-    clearConnectionError,
   } = useHostConnection();
   
   // Memoize chat host URL to prevent unnecessary re-renders
   const chatHostUrl = useMemo(() => isConnected ? fullHostUrl : undefined, [isConnected, fullHostUrl]);
-  const [selectedModel, setSelectedModel] = useState<string>('');
-  const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
-  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
-  const [allModelCapabilities, setAllModelCapabilities] = useState<Record<string, ModelCapabilities>>({});
-  const cachedCapabilities = allModelCapabilities[selectedModel];
-  const modelCapabilities = cachedCapabilities ?? DEFAULT_MODEL_CAPABILITIES;
+
+  // Capability cache, selected model, and capability-gated toggles all live in
+  // one hook: they answer the same question (what can this model do?) and must
+  // not diverge.
+  const {
+    selectedModel,
+    setSelectedModel,
+    thinkingEnabled,
+    setThinkingEnabled,
+    webSearchEnabled,
+    setWebSearchEnabled,
+    capabilities: modelCapabilities,
+    capabilitiesByModel: allModelCapabilities,
+  } = useModelSelection(models, isConnected, fullHostUrl);
+
   const composerRef = useRef<HTMLDivElement>(null);
   const [composerHeight, setComposerHeight] = useState(132);
 
@@ -52,97 +60,29 @@ function App() {
     contextLength: modelCapabilities.contextLength,
   });
 
-  // Eager load all model capabilities when models are loaded
-  useEffect(() => {
-    if (models.length === 0 || !isConnected || !fullHostUrl) return;
-    
-    let cancelled = false;
-    
-    const loadCapabilities = async () => {
-      const updates: Record<string, ModelCapabilities> = {};
-      
-      await Promise.all(
-        models.map(async (model) => {
-          if (!allModelCapabilities[model.name]) {
-            try {
-              const capabilities = await getModelCapabilities(model.name, fullHostUrl);
-              updates[model.name] = capabilities;
-            } catch (error) {
-              logger.error(`Failed to fetch capabilities for ${model.name}:`, error);
-            }
-          }
-        })
-      );
-      
-      if (!cancelled && Object.keys(updates).length > 0) {
-        setAllModelCapabilities(prev => ({...prev, ...updates}));
-      }
-    };
-    
-    loadCapabilities();
-    
-    return () => { cancelled = true; };
-  }, [models, isConnected, fullHostUrl, allModelCapabilities]);
-
-  // Auto-select first model with text capability when models are loaded
-  if (models.length > 0 && !selectedModel) {
-    const textCapableModel = models.find((model) => {
-      const capabilities = allModelCapabilities[model.name];
-      // Only select if capabilities are loaded AND model has text capability
-      return capabilities?.capabilities?.includes('completion');
-    });
-    if (textCapableModel) {
-      setSelectedModel(textCapableModel.name);
-    }
-  }
-
-  // Reset toggles the selected model cannot support; render-time adjustment
-  // because capabilities can arrive after the model was already selected.
-  const [appliedCapabilities, setAppliedCapabilities] = useState(cachedCapabilities);
-  if (cachedCapabilities !== appliedCapabilities) {
-    setAppliedCapabilities(cachedCapabilities);
-    if (cachedCapabilities && !cachedCapabilities.supportsTools) {
-      setWebSearchEnabled(false);
-    }
-    if (cachedCapabilities && !cachedCapabilities.supportsThinking) {
-      setThinkingEnabled(false);
-    }
-  }
-
-  const handleSendMessage = (content: string, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => {
+  const handleSendMessage = (submission: ComposerSubmission) => {
     if (!selectedModel) {
       logger.error('No model selected');
       return;
     }
     // Don't send images if model doesn't support vision
-    if (images && images.length > 0 && !modelCapabilities.supportsImages) {
+    if (submission.images && submission.images.length > 0 && !modelCapabilities.supportsImages) {
       logger.error('Selected model does not support image processing');
       return;
     }
-    sendMessage(content, selectedModel, thinkingEnabled, webSearchEnabled, images, pdfs, textFiles);
-  };
-
-  const handleModelChange = (model: string) => {
-    setSelectedModel(model);
-  };
-
-  const handleThinkingToggle = (enabled: boolean) => {
-    setThinkingEnabled(enabled);
-  };
-
-  const handleWebSearchToggle = (enabled: boolean) => {
-    setWebSearchEnabled(enabled);
+    sendMessage({
+      ...submission,
+      model: selectedModel,
+      enableThinking: thinkingEnabled,
+      enableWebSearch: webSearchEnabled,
+    });
   };
 
   const handleHostUrlChange = (url: string) => {
+    // Changing the address already resets the connection state in the hook; the
+    // selected model belongs to the previous host, so it is cleared here.
     setHostUrl(url);
-    clearConnectionError();
-    // Reset selected model when host URL changes
     setSelectedModel('');
-  };
-
-  const handleConnect = () => {
-    connect();
   };
 
   const handleNewChat = useCallback(() => {
@@ -170,24 +110,29 @@ function App() {
       style={{ '--composer-height': `${composerHeight}px` } as CSSProperties}
     >
       <Header
-        models={models}
-        selectedModel={selectedModel}
-        onModelChange={handleModelChange}
-        isLoading={false}
-        thinkingEnabled={thinkingEnabled}
-        onThinkingToggle={handleThinkingToggle}
-        webSearchEnabled={webSearchEnabled}
-        onWebSearchToggle={handleWebSearchToggle}
-        supportsTools={modelCapabilities.supportsTools}
-        supportsThinking={modelCapabilities.supportsThinking}
-        hasModels={models.length > 0}
-        hostUrl={hostUrl}
-        hostHistory={hostHistory}
-        modelCapabilitiesCache={allModelCapabilities}
-        onHostUrlChange={handleHostUrlChange}
-        isConnected={isConnected}
-        isConnecting={isConnecting}
-        onConnect={handleConnect}
+        modelPicker={{
+          models,
+          selectedModel,
+          onModelChange: setSelectedModel,
+          modelCapabilitiesCache: allModelCapabilities,
+        }}
+        connection={{
+          hostUrl,
+          hostHistory,
+          onHostUrlChange: handleHostUrlChange,
+          isConnected,
+          isConnecting,
+          onConnect: connect,
+        }}
+        modes={{
+          thinkingEnabled,
+          onThinkingToggle: setThinkingEnabled,
+          webSearchEnabled,
+          onWebSearchToggle: setWebSearchEnabled,
+          supportsTools: modelCapabilities.supportsTools,
+          supportsThinking: modelCapabilities.supportsThinking,
+          hasModels: models.length > 0,
+        }}
         hasMessages={messages.length > 0}
         onNewChat={handleNewChat}
       />
@@ -196,46 +141,17 @@ function App() {
         {/* Stacked so simultaneous notices do not overlap on the same line. */}
         <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 flex flex-col">
           {connectionError && (
-            <div className="backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
-              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p className="text-sm">{connectionError}</p>
-              </div>
-            </div>
+            <NoticeBanner tone="warning">{connectionError}</NoticeBanner>
           )}
 
           {embedModelInstall.status === 'error' && (
-            <div className="backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
-              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p className="text-sm">Embedding model install failed: {embedModelInstall.error}</p>
-                <button
-                  type="button"
-                  onClick={dismissEmbedModelError}
-                  className="flex-shrink-0 hover:opacity-70 transition-opacity"
-                  title="Dismiss"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-            </div>
+            <NoticeBanner tone="warning" onDismiss={dismissEmbedModelError}>
+              Embedding model install failed: {embedModelInstall.error}
+            </NoticeBanner>
           )}
 
           {chatError && (
-            <div className="backdrop-blur-md border-b border-status-error-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-error-surface) 40%, var(--surface-glass))' }}>
-              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-error-text">
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p className="text-sm">Chat error: {chatError}</p>
-              </div>
-            </div>
+            <NoticeBanner tone="error">Chat error: {chatError}</NoticeBanner>
           )}
         </div>
 

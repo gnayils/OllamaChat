@@ -9,35 +9,29 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { assessExtraction } from '../services/rag/capability';
 import { ingestDocument } from '../services/rag/ingest';
 import {
   registerBlockedIndex,
   removeIndex,
 } from '../utils/rag/vectorStore';
 import { logger } from '../utils/logger';
-import type { GlyphLossReport, PdfPage, RagAttachmentState, ScriptCensus } from '../types';
+import type { DocumentCapability, GlyphLossReport, PdfPage, RagAttachmentState, ScriptCensus } from '../types';
 
 export interface IndexRequest {
   docId: string;
+  /** The extraction assessment made when the document was routed. */
+  capability: DocumentCapability | null;
   file: File;
   pages: PdfPage[];
-  totalChars: number;
   pageCount: number;
   census: ScriptCensus;
   glyphLoss: GlyphLossReport;
-  /**
-   * Model to embed with. Set when re-indexing after a model switch, where
-   * `embedModelRef` still holds the previous value for this tick.
-   */
-  embedModel?: string;
 }
 
 export interface UseRagIndexReturn {
   statuses: Record<string, RagAttachmentState>;
   startIndex: (request: IndexRequest) => void;
   cancelIndex: (docId: string) => void;
-  clearStatus: (docId: string) => void;
 }
 
 export function useRagIndex(
@@ -83,16 +77,17 @@ export function useRagIndex(
 
   const runIndex = useCallback(
     async (request: IndexRequest, model: string) => {
-      const { docId, file, pages, totalChars, pageCount, census, glyphLoss } = request;
+      const { docId, file, pages, pageCount, census, glyphLoss } = request;
       const controller = new AbortController();
       controllersRef.current.set(docId, controller);
 
       patchStatus(docId, { status: 'chunking', completed: 0, total: 0, error: undefined });
 
       const outcome = await ingestDocument({
+        docId,
+        capability: request.capability,
         file,
         pages,
-        totalChars,
         pageCount,
         census,
         glyphLoss,
@@ -139,8 +134,7 @@ export function useRagIndex(
 
     try {
       while (queueRef.current.length > 0) {
-        const next = queueRef.current[0];
-        const model = next.embedModel ?? embedModelRef.current;
+        const model = embedModelRef.current;
         if (!model) return;
         const request = queueRef.current.shift()!;
         await runIndex(request, model);
@@ -175,19 +169,13 @@ export function useRagIndex(
         return;
       }
 
-      const capability = assessExtraction({
-        fileName: request.file.name,
-        pageCount: request.pageCount,
-        totalChars: request.totalChars,
-        census: request.census,
-        glyphLoss: request.glyphLoss,
-      });
+      const capability = request.capability;
 
       if (capability?.blocking) {
         // Registered with no chunks rather than dropped: retrieval has to be able
         // to name the reason later. And no embedding model is needed to say this,
         // so asking to download one would promise progress that is a lie.
-        const model = request.embedModel ?? embedModelRef.current ?? '';
+        const model = embedModelRef.current ?? '';
         registerBlockedIndex({
           docId: request.docId,
           name: request.file.name,
@@ -222,7 +210,7 @@ export function useRagIndex(
           total: 0,
           chunkCount: 0,
           docId: request.docId,
-          embedModel: request.embedModel ?? embedModelRef.current ?? '',
+          embedModel: embedModelRef.current ?? '',
         },
       }));
 
@@ -233,13 +221,5 @@ export function useRagIndex(
     [statuses, drain]
   );
 
-  const clearStatus = useCallback((docId: string) => {
-    setStatuses((prev) => {
-      const next = { ...prev };
-      delete next[docId];
-      return next;
-    });
-  }, []);
-
-  return { statuses, startIndex, cancelIndex, clearStatus };
+  return { statuses, startIndex, cancelIndex };
 }

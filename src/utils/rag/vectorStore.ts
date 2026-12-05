@@ -29,7 +29,7 @@ import type {
   RetrievalResult,
   ScriptCensus,
   VectorIndex,
-} from '../../types/rag';
+} from '../../types';
 
 const indexes = new Map<string, VectorIndex>();
 
@@ -105,10 +105,6 @@ export function removeIndex(docId: string): boolean {
 
 export function clearIndexes(): void {
   indexes.clear();
-}
-
-export function listIndexes(): VectorIndex[] {
-  return [...indexes.values()];
 }
 
 export function totalChunks(): number {

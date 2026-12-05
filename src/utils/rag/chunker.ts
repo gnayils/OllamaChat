@@ -27,7 +27,7 @@ import { logger } from '../logger';
 import { buildBlocks } from './blocks';
 import { isCjkCodePoint, cjkShare } from './cjk';
 import { embedCharCeiling } from './tokenCost';
-import type { ChunkOptions, DocumentPlan, ParentBlock, PdfPage, TextBlock } from '../../types';
+import type { ChunkOptions, DocumentPlan, FileIdentity, ParentBlock, PdfPage, TextBlock } from '../../types';
 
 export const DEFAULT_CHUNK_OPTIONS: ChunkOptions = {
   childMaxCharsLatin: CHILD_MAX_CHARS_LATIN,
@@ -52,7 +52,7 @@ const CJK_TERMINATORS = new Set(['。', '！', '？', '；']);
  * Deterministic document identity. Same file attached twice resolves to the same
  * id, so the vector store can short-circuit a re-embed.
  */
-export function makeDocId(file: { name: string; size: number; lastModified: number }): string {
+export function makeDocId(file: FileIdentity): string {
   return `${file.name}::${file.size}::${file.lastModified}`;
 }
 
