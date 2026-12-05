@@ -114,6 +114,43 @@ const layerBoundaries = [
   },
 ]
 
+/**
+ * Two properties the layering alone does not state: React belongs to the
+ * interactive layers, and api/ is plain HTTP that could run outside an
+ * extension. Both are conventions today; these rules make them fail lint.
+ */
+const frameworkFreeLayers = {
+  files: ['src/{types,constants,utils,api,shared,services,background}/**/*.{ts,tsx}'],
+  rules: {
+    'no-restricted-syntax': ['error', {
+      selector: 'ImportDeclaration[source.value=/^react($|\\/)/]',
+      message: 'React belongs to hooks/ and components/: lower layers stay framework-free.',
+    }],
+  },
+}
+
+const chromeFreeLayers = {
+  files: ['src/api/**/*.{ts,tsx}'],
+  rules: {
+    'no-restricted-globals': ['error', {
+      name: 'chrome',
+      message: 'api/ is pure HTTP: chrome.* belongs to background/, shared/, services/ or hooks/.',
+    }],
+  },
+}
+
+/** console.* is allowed only in the logger, so verbosity stays one switch. */
+const loggerOnlyConsole = [
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: { 'no-console': 'error' },
+  },
+  {
+    files: ['src/utils/logger.ts'],
+    rules: { 'no-console': 'off' },
+  },
+]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -130,4 +167,7 @@ export default defineConfig([
     },
   },
   ...layerBoundaries,
+  frameworkFreeLayers,
+  chromeFreeLayers,
+  ...loggerOnlyConsole,
 ])
