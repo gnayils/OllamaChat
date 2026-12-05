@@ -16,7 +16,7 @@
 import { RAG_MAX_TOTAL_CHUNKS } from '../../constants/rag';
 import { logger } from '../../utils/logger';
 import { errorMessage, isAbortError } from '../../utils/errors';
-import { makeDocId, planDocument } from '../../utils/rag/chunker';
+import { planDocument } from '../../utils/rag/chunker';
 import {
   createIndex,
   getIndex,
@@ -26,10 +26,10 @@ import {
   removeIndex,
   totalChunks,
 } from '../../utils/rag/vectorStore';
-import { assessExtraction } from './capability';
 import { embedChildren, type EmbeddedChild } from './embedding';
 import { embedTexts } from './embedClient';
 import type {
+  DocumentCapability,
   GlyphLossReport,
   IndexedChunk,
   IngestOutcome,
@@ -39,9 +39,12 @@ import type {
 } from '../../types';
 
 export interface IngestRequest {
+  /** Derived once by the document router; the index is stored under this id. */
+  docId: string;
+  /** The router's extraction assessment; never re-derived here. */
+  capability: DocumentCapability | null;
   file: { name: string; size: number; lastModified: number };
   pages: PdfPage[];
-  totalChars: number;
   pageCount: number;
   census: ScriptCensus;
   glyphLoss: GlyphLossReport;
@@ -56,9 +59,8 @@ export interface IngestRequest {
  * existing index rather than re-embedding it.
  */
 export async function ingestDocument(request: IngestRequest): Promise<IngestOutcome> {
-  const { file, pages, totalChars, pageCount, census, glyphLoss, embedModel, hostUrl, signal, onProgress } =
+  const { docId, capability, file, pages, pageCount, census, glyphLoss, embedModel, hostUrl, signal, onProgress } =
     request;
-  const docId = makeDocId(file);
 
   const existing = getIndex(docId);
   if (existing && existing.embedModel === embedModel && !existing.capability?.blocking) {
@@ -74,14 +76,6 @@ export async function ingestDocument(request: IngestRequest): Promise<IngestOutc
   if (existing) {
     removeIndex(docId);
   }
-
-  const capability = assessExtraction({
-    fileName: file.name,
-    pageCount,
-    totalChars,
-    census,
-    glyphLoss,
-  });
 
   if (capability?.blocking) {
     // Registered rather than dropped: an unanswered question about this file has

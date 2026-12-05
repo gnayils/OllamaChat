@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { TabInfo } from '../../types';
 import { extractPdfPages, formatPagesForContext, isValidPdf } from '../../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile } from '../../utils/textFileProcessor';
-import { assessExtraction } from '../../services/rag/capability';
 import { routeExtractedDocument } from '../../services/rag/documentRoute';
 import { useRagIndex } from '../../hooks/useRagIndex';
 import { EMBED_MODEL } from '../../constants/rag';
@@ -94,18 +93,17 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
         return;
       }
 
-      // The routing policy — stuff, index, or wait for the download — lives in
-      // `services/rag/documentRoute`; this hook only applies its answer.
-      const capability = assessExtraction({
-        fileName: result.fileName,
-        pageCount: result.pageCount,
-        totalChars: result.totalChars,
-        census: result.census,
-        glyphLoss: result.glyphLoss,
-      });
+      // The routing policy — assess, stuff, index, or wait for the download —
+      // lives in `services/rag/documentRoute`; this hook only applies its answer.
       const route = routeExtractedDocument(
-        { file, pages: result.pages },
-        capability,
+        {
+          file,
+          pages: result.pages,
+          totalChars: result.totalChars,
+          pageCount: result.pageCount,
+          census: result.census,
+          glyphLoss: result.glyphLoss,
+        },
         { hasEmbedModel: Boolean(rag.embedModel) }
       );
 
@@ -115,9 +113,9 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
         setAttachments(prev => prev.filter(att => att.id !== id));
         setPendingRagDocs(prev => [...prev, {
           docId: route.docId,
+          capability: route.capability,
           file,
           pages: result.pages,
-          totalChars: result.totalChars,
           pageCount: result.pageCount,
           census: result.census,
           glyphLoss: result.glyphLoss,
@@ -137,9 +135,9 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
       if (route.kind === 'index') {
         startIndex({
           docId: route.docId,
+          capability: route.capability,
           file,
           pages: result.pages,
-          totalChars: result.totalChars,
           pageCount: result.pageCount,
           census: result.census,
           glyphLoss: result.glyphLoss,
@@ -244,9 +242,9 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
     for (const doc of pendingRagDocs) {
       startIndex({
         docId: doc.docId,
+        capability: doc.capability,
         file: doc.file,
         pages: doc.pages,
-        totalChars: doc.totalChars,
         pageCount: doc.pageCount,
         census: doc.census,
         glyphLoss: doc.glyphLoss,

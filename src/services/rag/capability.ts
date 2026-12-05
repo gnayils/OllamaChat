@@ -10,8 +10,9 @@
  *
  * Two independent checks:
  *
- * - `assessExtraction` runs once per document at ingest and looks at how much
- *   drawn text was dropped.
+ * - `assessExtraction` runs once per document, when it is routed to stuff /
+ *   index / defer, and looks at how much drawn text was dropped. The result
+ *   travels with the route into the index request.
  * - `findQueryBlindSpot` runs per question and asks whether the writing system
  *   of the question exists in the index at all.
  */

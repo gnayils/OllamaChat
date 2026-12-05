@@ -1,4 +1,11 @@
-import type { EmbedModelInstallState, GlyphLossReport, PdfPage, ScriptCensus, TabInfo } from '../../types';
+import type {
+  DocumentCapability,
+  EmbedModelInstallState,
+  GlyphLossReport,
+  PdfPage,
+  ScriptCensus,
+  TabInfo,
+} from '../../types';
 
 interface BaseAttachment {
   id: string;
@@ -47,9 +54,10 @@ export type Attachment = TabAttachment | ImageAttachment | PdfAttachment | TextF
  */
 export interface PendingRagDoc {
   docId: string;
+  /** The route's extraction assessment, carried so indexing does not re-derive it. */
+  capability: DocumentCapability | null;
   file: File;
   pages: PdfPage[];
-  totalChars: number;
   pageCount: number;
   census: ScriptCensus;
   glyphLoss: GlyphLossReport;
