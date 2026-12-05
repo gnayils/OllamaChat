@@ -3,7 +3,7 @@
  */
 
 import type { ToolCall } from './api';
-import type { RetrievedChunkRef } from './rag';
+import type { PdfAttachmentPayload, RetrievedChunkRef, TextFileAttachmentPayload } from './rag';
 
 export interface ThinkingBlock {
   round: number;
@@ -62,6 +62,30 @@ export interface Message {
   /** Display-only record of the chunks retrieved for this turn; the text itself is never persisted. */
   retrievedContext?: RetrievedChunkRef[];
 }
+
+/**
+ * One user turn as the page hands it to `useChat`: what to say, for which
+ * model, and which turn options apply. A parameter object because the
+ * positional form had seven arguments whose order call sites had to remember.
+ */
+export interface SendMessageRequest {
+  content: string;
+  model: string;
+  enableThinking: boolean;
+  enableWebSearch: boolean;
+  images?: string[];
+  pdfs?: PdfAttachmentPayload[];
+  textFiles?: TextFileAttachmentPayload[];
+}
+
+/**
+ * What the composer knows when the user presses send. The App adds the model
+ * and toggles, which are owned by the header rather than the composer.
+ */
+export type ComposerSubmission = Omit<
+  SendMessageRequest,
+  'model' | 'enableThinking' | 'enableWebSearch'
+>;
 
 // Re-export ToolCall from api types
 export type { ToolCall } from './api';

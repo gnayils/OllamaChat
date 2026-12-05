@@ -6,6 +6,7 @@ import type {
   ReferencedPDF,
   ReferencedTextFile,
   PdfAttachmentPayload,
+  TextFileAttachmentPayload,
 } from '../types';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';
 import { formatFileSize } from '../utils/format';
@@ -35,7 +36,7 @@ export interface AttachmentProcessingResult {
 export async function processUserContext(
   content: string,
   pdfs?: PdfAttachmentPayload[],
-  textFiles?: Array<{ name: string; content: string; size: number }>
+  textFiles?: TextFileAttachmentPayload[]
 ): Promise<AttachmentProcessingResult> {
   let processedContent = content.trim();
   const systemMessages: ChatMessage[] = [];

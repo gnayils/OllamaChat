@@ -3,7 +3,7 @@ import type { TabInfo } from '../shared/messaging';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import { TEXT_FILE_ACCEPT } from '../utils/textFileProcessor';
 import { logger } from '../utils/logger';
-import type { PdfAttachmentPayload } from '../types';
+import type { ComposerSubmission, PdfAttachmentPayload } from '../types';
 import EmbedModelInstallDialog from './EmbedModelInstallDialog';
 import AttachmentChips from './composer/AttachmentChips';
 import AttachmentMenu from './composer/AttachmentMenu';
@@ -14,7 +14,7 @@ import type { RagComposerProps } from './composer/types';
 export type { RagComposerProps } from './composer/types';
 
 interface RichTextInputAreaProps {
-  onSendMessage: (message: string, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => void;
+  onSendMessage: (submission: ComposerSubmission) => void;
   onStopMessage: () => void;
   isLoading: boolean;
   supportsImages: boolean;
@@ -155,7 +155,12 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
       finalContent = trimmedValue ? `${trimmedValue} ${tabReferences}` : tabReferences;
     }
 
-    onSendMessage(finalContent, images.map(img => img.base64), pdfPayloads, textFilePayloads);
+    onSendMessage({
+      content: finalContent,
+      images: images.map(img => img.base64),
+      pdfs: pdfPayloads,
+      textFiles: textFilePayloads,
+    });
     setInputValue('');
     clearAfterSend();
   };

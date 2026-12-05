@@ -10,7 +10,7 @@ import { getModelCapabilities } from './services/ollama';
 import { DEFAULT_MODEL_CAPABILITIES } from './constants/ollama';
 import { logger } from './utils/logger';
 import './styles/globals.css';
-import type { ModelCapabilities, PdfAttachmentPayload } from './types';
+import type { ComposerSubmission, ModelCapabilities } from './types';
 
 function App() {
   const {
@@ -109,17 +109,22 @@ function App() {
     }
   }
 
-  const handleSendMessage = (content: string, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => {
+  const handleSendMessage = (submission: ComposerSubmission) => {
     if (!selectedModel) {
       logger.error('No model selected');
       return;
     }
     // Don't send images if model doesn't support vision
-    if (images && images.length > 0 && !modelCapabilities.supportsImages) {
+    if (submission.images && submission.images.length > 0 && !modelCapabilities.supportsImages) {
       logger.error('Selected model does not support image processing');
       return;
     }
-    sendMessage(content, selectedModel, thinkingEnabled, webSearchEnabled, images, pdfs, textFiles);
+    sendMessage({
+      ...submission,
+      model: selectedModel,
+      enableThinking: thinkingEnabled,
+      enableWebSearch: webSearchEnabled,
+    });
   };
 
   const handleModelChange = (model: string) => {

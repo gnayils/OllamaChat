@@ -59,8 +59,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 3 | Host address SSOT | one default host, one origin-pattern builder | 871d32c |
 | 4 | Typed message router | exhaustive handler map, zero `as Extract` casts, tab extraction extracted | 0082441 |
 | 5 | One NDJSON reader | chat + pull share `readNdjson`; one chat failure path; timeout reaches `fetch` | 31ac5a6 |
-| 6 | Stream transport | `AsyncQueue` replaces the 100 ms poll; lossy dedupe removed; `npm test` baseline | in progress |
-| 7 | Outgoing message contract | parameter object replaces 7-positional `sendMessage` | pending |
+| 6 | Stream transport | `AsyncQueue` replaces the 100 ms poll; lossy dedupe removed; `npm test` baseline | d7c0002 |
+| 7 | Outgoing message contract | `SendMessageRequest` replaces 7 positional arguments; one text-file payload type | in progress |
 | 8 | Structured attachment context | string-prefix re-parsing removed | pending |
 | 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | pending |
 | 10 | Model capability ownership | capability cache moved out of `App` | pending |
@@ -88,6 +88,15 @@ convention. See `decisions/0001-layering-and-verification.md`.
   what `useChat` checks for.
 - `npm test` runs `node:test` bundles produced by esbuild; the first baselines
   cover `AsyncQueue` and `readNdjson`.
+
+### Batch 7 behavior notes
+
+- A turn is one `SendMessageRequest` object from the composer to `useChat`; the
+  composer produces `ComposerSubmission` and the App adds the model and toggles
+  it owns. No behavior change on the wire.
+- `TextFileAttachmentPayload` is the single name for the `{name, content, size}`
+  tuple that used to be re-declared inline in four files. `ReferencedTextFile`
+  stays separate: it is the display record, not the input contract.
 
 ## Known product decisions pending user confirmation
 

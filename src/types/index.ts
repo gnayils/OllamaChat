@@ -32,6 +32,8 @@ export type {
   ReferencedPDF,
   ReferencedTextFile,
   Message,
+  ComposerSubmission,
+  SendMessageRequest,
 } from './messages';
 
 // Search Types
@@ -67,6 +69,7 @@ export type {
   RagIndexStatus,
   RagAttachmentState,
   PdfAttachmentPayload,
+  TextFileAttachmentPayload,
   RetrievedChunkRef,
   EmbedModelInstallStatus,
   EmbedModelInstallState,

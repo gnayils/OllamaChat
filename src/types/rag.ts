@@ -309,6 +309,13 @@ export interface PdfAttachmentPayload {
   docId?: string;
 }
 
+/** A stuffed text file handed from the composer to useChat. */
+export interface TextFileAttachmentPayload {
+  name: string;
+  content: string;
+  size: number;
+}
+
 /** Display-only record of what was retrieved for one user turn. */
 export interface RetrievedChunkRef {
   docId: string;

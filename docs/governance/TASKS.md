@@ -21,12 +21,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One place decides chat retry/error reporting | `handleChatStream`; timeout actually reaches `fetch` (this batch) |
 | done | Async queue replaces the 100 ms poll in `chatStream` | `utils/asyncQueue.ts`, `tests/asyncQueue.test.ts` |
 | done | `npm test` runner + first baselines | `scripts/run-tests.mjs`, `tsconfig.test.json`, `tests/` |
+| done | Parameter object for `sendMessage` | `SendMessageRequest` / `ComposerSubmission` in `types/messages.ts` |
+| done | One text-file attachment payload type | `TextFileAttachmentPayload` replaces four inline tuples |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Parameter object for `sendMessage` | `OutgoingMessage` |
 | next | Structured attachment context | no `content.includes('[Referenced Tab]')` |
 | next | `strict: true` | tsconfig.app.json |
 | next | Import-boundary lint rules | see `eslint.config.js` |

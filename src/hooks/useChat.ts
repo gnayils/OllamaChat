@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
-import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, PdfAttachmentPayload, RetrievedChunkRef } from '../types';
+import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, SendMessageRequest, RetrievedChunkRef } from '../types';
 import { executeToolCalls } from '../services/toolExecutor';
 import { MAX_TOOL_ROUNDS } from '../constants/chat';
 import { webSearchToolDefinition } from '../services/webSearch';
@@ -20,7 +20,7 @@ interface UseChatReturn {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => Promise<void>;
+  sendMessage: (request: SendMessageRequest) => Promise<void>;
   clearMessages: () => void;
   stopGeneration: () => void;
 }
@@ -194,7 +194,8 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
   const abortControllerRef = useRef<AbortController | null>(null);
   const isCancelledRef = useRef<boolean>(false);
 
-  const sendMessage = useCallback(async (content: string, model: string, enableThinking: boolean, enableWebSearch?: boolean, images?: string[], pdfs?: PdfAttachmentPayload[], textFiles?: Array<{ name: string; content: string; size: number }>) => {
+  const sendMessage = useCallback(async (request: SendMessageRequest) => {
+    const { content, model, enableThinking, enableWebSearch, images, pdfs, textFiles } = request;
     isCancelledRef.current = false;
 
     // Allow sending if there's content OR if there are attachments (images, PDFs, text files)
