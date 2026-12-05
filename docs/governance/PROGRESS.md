@@ -82,6 +82,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 23 | One request deadline | `api/utils.withDeadline`; four hand-rolled controllers deleted | a72c07c |
 | 24 | Tunable SSOT | search default lives only in `SEARCH_CONFIG`; textarea ceiling named once | 5aa30b5 |
 | 25 | Stream job lifecycle | `background/streamJobs`; the router's controller map is gone | dc1143f |
+| 26 | One failed-response adapter | `api/utils.toApiError`; `safeFetch` stops discarding Ollama's reason | 42ffb96 |
 
 ### Batch 5 behavior notes
 
@@ -361,6 +362,26 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/streamJobs.test.ts` (6 cases) covers the acknowledgement, cancellation,
   release after completion, single failure report, synchronous throws and two
   concurrent jobs.
+
+### Batch 26 behavior notes
+
+- `api/utils.toApiError` is the one adapter from a non-2xx response to an
+  `ApiError`; it was private to `ollama/client.ts` while chat, pull and embed
+  used it and `safeFetch` threw a bare `HTTP 500: ...` instead. `safeFetch` now
+  takes the operation label and goes through the same adapter, so
+  `fetchModels`, `getModelCapabilities` and both search engines keep Ollama's /
+  the server's reason text.
+- User-visible change, in the same direction as batch 5: a failed model refresh
+  now reads `Failed to fetch models: <reason>` instead of
+  `HTTP 500: Internal Server Error`. Search failures read `<engine> search: ...`
+  inside the router's existing `Web search failed: ...` wrapper.
+- Deleted: `NetworkError`, which no caller constructed or inspected. A network
+  failure now reaches the caller as the browser's own `TypeError`
+  (`Failed to fetch`) instead of being rewritten to `Network request failed`;
+  `toError`/`errorMessage` handle it unchanged.
+- `tests/apiErrors.test.ts` (8 cases) pins the JSON-detail, short-text, empty,
+  oversized and unreadable bodies plus `safeFetch`'s reject/pass-through/network
+  paths.
 
 ## Known product decisions pending user confirmation
 

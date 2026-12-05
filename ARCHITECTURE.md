@@ -38,7 +38,7 @@ src/
 │   ├── ollama/client.ts    fetchModels, checkConnection, streamChat, show, embed, pull
 │   ├── search/             bing.ts, duckduckgo.ts (HTML parsing)
 │   ├── ndjson.ts           the one NDJSON stream reader
-│   └── utils.ts            ApiError/NetworkError, safeFetch, buildApiUrl, withDeadline
+│   └── utils.ts            ApiError, toApiError/safeFetch, buildApiUrl, withDeadline
 ├── background/           Service worker: routing, stream jobs (start/cancel/release), DNR setup
 ├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
 ├── services/             Page-side abstractions over the messaging layer
