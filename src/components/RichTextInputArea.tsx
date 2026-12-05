@@ -210,7 +210,7 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
                 paddingLeft: '8px',
                 paddingRight: '56px',
                 minHeight: '24px',
-                maxHeight: '200px',
+                maxHeight: `${MAX_TEXTAREA_HEIGHT}px`,
               }}
             />
 
