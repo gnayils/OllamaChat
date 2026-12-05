@@ -13,16 +13,23 @@
    previous one is deleted and its callers migrated. Compatibility shims survive
    only with a named caller or contract (e.g. `/api/embeddings` legacy embed,
    which supports older Ollama servers).
-2. **Layer direction** (enforced by ESLint):
-   `types ← constants ← utils ← api ← services ← hooks ← components`,
-   `shared` depends only on `types`/`utils`, `background` may depend on
-   `api`/`shared`/`utils`. `api/` and `utils/` may not import `services`,
-   `hooks`, `components`, or use `chrome.*`. `components` may not import `api/`.
+2. **Layer direction** (enforced by ESLint `no-restricted-imports`, one block
+   per layer in `eslint.config.js`):
+   `types ← constants ← utils ← api/shared ← services ← hooks ← components`.
+   `background/` may depend on `api`/`shared`/`utils`/`constants`/`types` but
+   never on `hooks`/`components`. `dev/` is a development-only harness (the RAG
+   self-check entry point) with no dependants; it is not a layer and nothing may
+   import it except `src/main.tsx` behind a debug flag. `src/App.tsx` and
+   `src/main.tsx` are entry points and are exempt. The rules were probe-tested in
+   both directions: an illegal `types → utils` import fails lint, a legal
+   `background → types` import passes.
 3. **The message protocol is the only page↔worker seam.** `shared/messaging.ts`
    owns request/response shapes; the router must dispatch them through an
    exhaustive, typed handler map (no per-handler casts).
-4. **Verification is executable, not editorial.** `tsc -b`, ESLint, `npm test`,
-   `npm run build`, and `npm run rag:selfcheck` are the gate. `npm test` runs
+4. **Verification is executable, not editorial.** `tsc -b` (strict), ESLint,
+   `npm test`, `npm run build`, and `npm run rag:selfcheck` are the gate. The
+   same five commands run in `.github/workflows/ci.yml` on every push to `main`
+   and every pull request, so the gate is not optional locally. `npm test` runs
    pure-logic baselines with `node:test` after an esbuild pass, so no new
    dependency was added.
 5. **Behavior is preserved by baseline, not by assumption.** Where a batch
@@ -43,6 +50,9 @@
 ## Consequences
 
 - Deleting an export requires a repo-wide grep; that is the point.
-- Adding a layer violation fails CI instead of review.
+- Adding a layer violation fails lint locally and CI, instead of being caught
+  in review (or not at all).
+- `strict` is on in every tsconfig; the codebase already satisfied it, so the
+  cost was zero and the property is now non-negotiable.
 - The popover unification is deliberately left to a later batch because it needs
   browser verification, not just a type check.

@@ -5,6 +5,115 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+/**
+ * Layers, bottom to top: types ← constants ← utils ← api/shared ← services ←
+ * hooks ← components. A layer may only import itself and the layers to its
+ * left; the worker (`background/`) may import the API layer, and `dev/` is a
+ * development-only harness with no dependants. These rules make the dependency
+ * direction machine-checked instead of a convention in a document.
+ */
+const layerBoundaries = [
+  {
+    files: ['src/types/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/constants/**', '**/utils/**', '**/api/**', '**/shared/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
+          message: 'types/ holds data shapes only: no dependency on runtime layers.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/constants/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/utils/**', '**/api/**', '**/shared/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
+          message: 'constants/ may depend only on types/ and other constants.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/utils/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/api/**', '**/shared/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
+          message: 'utils/ is the bottom runtime layer: it may depend only on types/, constants/ and utils.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/api/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/shared/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
+          message: 'api/ is fetch and parsing only: it may depend on types/, constants/ and utils.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/shared/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/api/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
+          message: 'shared/ is the page↔worker protocol: it may depend on types/, constants/ and utils.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/services/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/api/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
+          message: 'services/ is the page-side domain layer: HTTP belongs to api/ and the worker.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/hooks/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/api/**', '**/components/**', '**/background/**', '**/dev/**'],
+          message: 'hooks/ own state over services: they may not reach into api/, components/ or the worker.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/components/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/api/**', '**/background/**', '**/dev/**'],
+          message: 'components/ render state: network calls go through hooks/ and services/.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/background/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/hooks/**', '**/components/**', '**/dev/**'],
+          message: 'the service worker may not depend on page-side React code.',
+        }],
+      }],
+    },
+  },
+]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -20,4 +129,5 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  ...layerBoundaries,
 ])

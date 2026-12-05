@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sendExtensionMessage } from '../../shared/messaging';
-import type { TabInfo } from '../../shared/messaging';
+import type { TabInfo } from '../../types';
 import { logger } from '../../utils/logger';
 
 export function useAttachmentMenu(

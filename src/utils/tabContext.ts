@@ -3,8 +3,7 @@
  * Functions for formatting, parsing, and injecting tab references into chat messages
  */
 
-import type { TabInfo } from '../shared/messaging';
-import type { ReferencedTab } from '../types';
+import type { ReferencedTab, TabInfo } from '../types';
 
 /**
  * Pattern to match tab references in format @{tabId}

@@ -7,7 +7,8 @@
  */
 
 import { NON_WEB_PROTOCOLS, TAB_CONTENT_MAX_CHARS } from '../constants/tabs';
-import type { TabContentResponse, TabInfo } from '../shared/messaging';
+import type { TabInfo } from '../types';
+import type { TabContentResponse } from '../shared/messaging';
 
 export async function listTabs(filter?: string): Promise<TabInfo[]> {
   const tabs = await chrome.tabs.query({});

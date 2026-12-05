@@ -37,7 +37,8 @@ src/
 ├── api/                  Pure HTTP. No chrome.* imports; usable anywhere.
 │   ├── ollama/client.ts    fetchModels, checkConnection, streamChat, show, embed, pull
 │   ├── search/             bing.ts, duckduckgo.ts (HTML parsing)
-│   └── utils.ts            buildApiUrl, validateHostUrl
+│   ├── ndjson.ts           the one NDJSON stream reader
+│   └── utils.ts            ApiError/NetworkError, safeFetch, buildApiUrl
 ├── background/           Service worker: message routing, stream fan-out, DNR setup
 ├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
 ├── services/             Page-side abstractions over the messaging layer
@@ -52,11 +53,14 @@ src/
 │   ├── message/          MarkdownContent, ReferencedAttachments, MessageSection,
 │   │                     ThinkingSection, ToolProgressSection
 │   └── *.tsx             App-level components compose the above
-├── utils/                Pure helpers (host permissions, PDF/text extraction, …)
+├── utils/                Pure helpers (host URL/permissions, PDF/text extraction, …)
 │   └── rag/              chunker, cjk, vectorStore (in-memory), blocks, pdfText,
-│                         scriptCensus, glyphLoss, tokenCost, selfCheck
+│                         scriptCensus, glyphLoss, tokenCost
+├── dev/                  Dev-only harness (RAG self-check); nothing imports it
+│                         except main.tsx behind a debug flag
 ├── constants/            One definition per constant (endpoints, RAG budgets, DNR)
-└── types/                api.ts, messages.ts, search.ts, rag.ts (+ index re-exports)
+└── types/                api.ts, messages.ts, search.ts, rag.ts, tabs.ts
+                          (+ index re-exports)
 ```
 
 ## Key Flows
@@ -83,6 +87,22 @@ token budgets (CJK-weighted), not raw character counts.
 Fetched eagerly per model into a cache in `App`; the selected model's
 capabilities are derived from that cache, and unsupported toggles reset on
 capability change. No duplicated capability state.
+
+## Verification
+
+Every change must keep this gate green; CI (`.github/workflows/ci.yml`) runs the
+same five commands on every push to `main` and every pull request:
+
+```
+npx tsc -b          # includes tests; strict everywhere
+npm run lint        # eslint . incl. layer boundaries (eslint.config.js)
+npm test            # node:test baselines (tests/*.test.ts)
+npm run build       # page + worker + manifest + KaTeX/PDF assets
+npm run rag:selfcheck
+```
+
+Layer direction is machine-checked, not just documented — see
+`docs/governance/decisions/0001-layering-and-verification.md`.
 
 ## Principles
 

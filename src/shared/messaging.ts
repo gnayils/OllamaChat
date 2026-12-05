@@ -3,7 +3,7 @@
  * Type-safe discriminated unions for all extension message passing
  */
 
-import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult } from '../types';
+import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult, TabInfo } from '../types';
 import { TIMEOUTS } from '../constants/timeouts';
 import { logger } from '../utils/logger';
 
@@ -181,14 +181,6 @@ export interface EmbedPayloadResponse {
 export interface PullAckResponse {
   started?: boolean;
   error?: string;
-}
-
-export interface TabInfo {
-  id: number;
-  title: string;
-  url: string;
-  favIconUrl?: string;
-  content?: string; // Extracted page content for model context
 }
 
 export interface TabQueryResponse {

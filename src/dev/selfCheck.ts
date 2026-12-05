@@ -24,16 +24,16 @@ import {
   RAG_RELATIVE_WINDOW,
   RAG_SCHEMA_VERSION,
   RAG_TOP_K,
-} from '../../constants/rag';
-import { logger } from '../logger';
-import { assessExtraction, findQueryBlindSpot } from '../../services/rag/capability';
-import { isOversizeRejection } from '../../shared/embedContract';
-import { buildBlocks } from './blocks';
-import { contextWeight } from './cjk';
-import { joinTextItems } from './pdfText';
-import { accumulateGlyphLoss, emptyAccumulator, finalizeGlyphLoss } from './glyphLoss';
-import { clipToEmbedBudget, embedCharCeiling, estimateEmbedTokens } from './tokenCost';
-import { censusText, emptyCensus, queryScript } from './scriptCensus';
+} from '../constants/rag';
+import { logger } from '../utils/logger';
+import { assessExtraction, findQueryBlindSpot } from '../services/rag/capability';
+import { isOversizeRejection } from '../shared/embedContract';
+import { buildBlocks } from '../utils/rag/blocks';
+import { contextWeight } from '../utils/rag/cjk';
+import { joinTextItems } from '../utils/rag/pdfText';
+import { accumulateGlyphLoss, emptyAccumulator, finalizeGlyphLoss } from '../utils/rag/glyphLoss';
+import { clipToEmbedBudget, embedCharCeiling, estimateEmbedTokens } from '../utils/rag/tokenCost';
+import { censusText, emptyCensus, queryScript } from '../utils/rag/scriptCensus';
 import {
   DEFAULT_CHUNK_OPTIONS,
   childCeiling,
@@ -41,7 +41,7 @@ import {
   planDocument,
   splitChildText,
   splitSentences,
-} from './chunker';
+} from '../utils/rag/chunker';
 import {
   clearIndexes,
   cosineSimilarity,
@@ -51,9 +51,9 @@ import {
   partitionIndexes,
   putIndex,
   searchIndexes,
-} from './vectorStore';
-import { contextBudgetChars, formatRetrievedContext } from '../../services/rag/retrieve';
-import type { GlyphLossReport, IndexedChunk, PdfPage, RetrievalResult, VectorIndex } from '../../types';
+} from '../utils/rag/vectorStore';
+import { contextBudgetChars, formatRetrievedContext } from '../services/rag/retrieve';
+import type { GlyphLossReport, IndexedChunk, PdfPage, RetrievalResult, VectorIndex } from '../types';
 
 let failures = 0;
 

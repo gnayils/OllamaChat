@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { TabInfo } from '../shared/messaging';
 import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import { TEXT_FILE_ACCEPT } from '../utils/textFileProcessor';
 import { logger } from '../utils/logger';
-import type { ComposerSubmission, PdfAttachmentPayload } from '../types';
+import type { ComposerSubmission, PdfAttachmentPayload, TabInfo } from '../types';
 import EmbedModelInstallDialog from './EmbedModelInstallDialog';
 import AttachmentChips from './composer/AttachmentChips';
 import AttachmentMenu from './composer/AttachmentMenu';

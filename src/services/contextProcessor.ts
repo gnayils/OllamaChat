@@ -1,10 +1,10 @@
 import { sendExtensionMessage } from '../shared/messaging';
-import type { TabInfo } from '../shared/messaging';
 import type {
   ReferencedTab,
   ReferencedPDF,
   ReferencedTextFile,
   PdfAttachmentPayload,
+  TabInfo,
   TextFileAttachmentPayload,
 } from '../types';
 import { processTabReferences, hasTabReferences } from '../utils/tabContext';

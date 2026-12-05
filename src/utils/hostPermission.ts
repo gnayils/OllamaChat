@@ -3,30 +3,8 @@
  * Handles dynamic permission requests for custom Ollama hosts
  */
 
+import { parseHost } from './hostUrl';
 import { logger } from './logger';
-
-interface HostParts {
-  hostname: string;
-  /** Includes the leading colon, or an empty string when the default port is used. */
-  port: string;
-}
-
-/**
- * Parse a host the user typed ("192.168.1.10:11434", "http://nas:11434") into the
- * pieces a permission pattern needs. Returns null for anything unparsable, so
- * callers do not have to guess at a regex result.
- */
-function parseHost(hostUrl: string): HostParts | null {
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(hostUrl) ? hostUrl : `http://${hostUrl}`;
-
-  try {
-    const url = new URL(withScheme);
-    if (!url.hostname) return null;
-    return { hostname: url.hostname, port: url.port ? `:${url.port}` : '' };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The origin patterns a host needs permission for.
@@ -39,17 +17,6 @@ function hostOriginPatterns(hostUrl: string): string[] {
   const host = parseHost(hostUrl);
   if (!host) return [];
   return [`http://${host.hostname}${host.port}/*`, `https://${host.hostname}${host.port}/*`];
-}
-
-/**
- * Loopback hosts are already covered by `host_permissions`, so no prompt is
- * needed for them.
- */
-export function isLoopbackHost(hostUrl: string): boolean {
-  const host = parseHost(hostUrl);
-  if (!host) return false;
-  // URL.hostname keeps the brackets around IPv6 literals.
-  return host.hostname === 'localhost' || host.hostname === '127.0.0.1' || host.hostname === '[::1]';
 }
 
 /**

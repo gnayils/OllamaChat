@@ -43,6 +43,9 @@ export type {
   SearchEngine,
 } from './search';
 
+// Tab Types
+export type { TabInfo } from './tabs';
+
 // RAG Types
 export type {
   PdfPage,

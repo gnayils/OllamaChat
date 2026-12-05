@@ -29,7 +29,7 @@ const MODULE_PATHS = {
   embedding: '/src/services/rag/embedding.ts',
   embedContract: '/src/shared/embedContract.ts',
   retrieve: '/src/services/rag/retrieve.ts',
-  selfCheck: '/src/utils/rag/selfCheck.ts',
+  selfCheck: '/src/dev/selfCheck.ts',
 };
 
 export async function loadProduction() {

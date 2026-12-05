@@ -1,5 +1,4 @@
-import type { TabInfo } from '../../shared/messaging';
-import type { EmbedModelInstallState, GlyphLossReport, PdfPage, ScriptCensus } from '../../types';
+import type { EmbedModelInstallState, GlyphLossReport, PdfPage, ScriptCensus, TabInfo } from '../../types';
 
 interface BaseAttachment {
   id: string;

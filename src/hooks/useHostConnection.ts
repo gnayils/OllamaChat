@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
-import { normalizeHostUrl } from '../api/utils';
+import { normalizeHostUrl, isLoopbackHost } from '../utils/hostUrl';
 import { DEFAULT_OLLAMA_HOST } from '../constants/ollama';
-import { requestHostPermission, hasHostPermission, isLoopbackHost } from '../utils/hostPermission';
+import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
 import { getHostHistory, addHostToHistory, getMostRecentHost } from '../utils/hostHistory';
 import type { ModelInfo } from '../types';
 import { logger } from '../utils/logger';

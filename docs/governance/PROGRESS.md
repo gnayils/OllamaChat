@@ -10,8 +10,8 @@ without changing user-visible behavior or the Ollama contract.
 Every batch must keep all of the following green before it is committed:
 
 ```
-npx tsc -b          # types (strict from batch 7 onward)
-npx eslint src      # lint + architectural import boundaries
+npx tsc -b          # types, strict since batch 9
+npm run lint        # eslint . incl. architectural import boundaries
 npm test            # behavior baselines (node:test via esbuild)
 npm run build       # production bundle
 npm run rag:selfcheck
@@ -19,6 +19,9 @@ npm run rag:selfcheck
 
 `npm run build` also exercises `scripts/copy-cmaps.mjs` and the web-extension
 manifest, so it is the closest thing to a packaging smoke test.
+
+`.github/workflows/ci.yml` runs the same five commands on every push to `main`
+and every pull request, so the baseline cannot silently rot.
 
 ## Architecture map (as built, after this branch)
 
@@ -45,7 +48,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | RAG index statuses | `hooks/useRagIndex` | queue of one-at-a-time ingest jobs |
 | vector indexes | `utils/rag/vectorStore` | module-level Map, page-side only |
 | embed-model install | `hooks/useEmbedModel` | server identity invalidates progress |
-| model capability cache | `hooks/useModelCapabilities` (was App state) | eager fetch per model |
+| model capability cache | `App` today | eager fetch per model; batch 10 moves it into `hooks/useModelCapabilities` |
 | chat messages / stream | `hooks/useChat` | ephemeral turn context never persisted |
 | host + model list | `hooks/useHostConnection` | history in localStorage |
 
@@ -61,8 +64,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 5 | One NDJSON reader | chat + pull share `readNdjson`; one chat failure path; timeout reaches `fetch` | 31ac5a6 |
 | 6 | Stream transport | `AsyncQueue` replaces the 100 ms poll; lossy dedupe removed; `npm test` baseline | d7c0002 |
 | 7 | Outgoing message contract | `SendMessageRequest` replaces 7 positional arguments; one text-file payload type | 9debf55 |
-| 8 | Structured attachment context | `AttachmentSystemMessage` replaces string-prefix classification | in progress |
-| 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | pending |
+| 8 | Structured attachment context | `AttachmentSystemMessage` replaces string-prefix classification | 07e249d |
+| 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | 3d438bd |
 | 10 | Model capability ownership | capability cache moved out of `App` | pending |
 
 ### Batch 5 behavior notes
@@ -110,6 +113,27 @@ convention. See `decisions/0001-layering-and-verification.md`.
   is preserved across both.
 - The `@{id}` tab-reference parser now has contract tests
   (`tests/tabContext.test.ts`).
+
+### Batch 9 behavior notes
+
+- No runtime behavior changed. This batch makes the architecture enforceable:
+  - `strict: true` in all three tsconfigs. The code already passed strict with
+    zero errors, so this only locks the property in.
+  - `TabInfo` moved from `shared/messaging.ts` to `types/tabs.ts`. The protocol
+    module is no longer the accidental home of a domain shape, and `utils/` can
+    type tab helpers without importing `shared/`.
+  - `parseHost`/`normalizeHostUrl`/`isLoopbackHost` moved from
+    `hostPermission.ts`/`api/utils.ts`/`useHostConnection.ts` into
+    `utils/hostUrl.ts`; the three files imported the same logic from different
+    layers before, which inverted dependencies (`hooks → api`).
+  - `selfCheck.ts` moved from `utils/rag/` to `dev/`. It is a dev-only harness,
+    not library code; living under `utils/` made it import `services/` and
+    `utils/rag/` look like it owned the RAG eval path. Both entry points
+    (`src/main.tsx` debug flag, `scripts/rag-eval/load-production.js`) are updated.
+- ESLint now enforces the layer matrix in `eslint.config.js`
+  (`no-restricted-imports` per layer). Probe files confirmed that an illegal
+  `types → utils` import fails while a legal `background → types` import passes.
+- `npm test` remains 15 passing baselines; the CI workflow runs the same gate.
 
 ## Known product decisions pending user confirmation
 

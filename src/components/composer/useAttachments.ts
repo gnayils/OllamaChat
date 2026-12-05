@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { TabInfo } from '../../shared/messaging';
+import type { TabInfo } from '../../types';
 import { extractPdfPages, formatPagesForContext, isValidPdf } from '../../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile } from '../../utils/textFileProcessor';
 import { makeDocId } from '../../utils/rag/chunker';

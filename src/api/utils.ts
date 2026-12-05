@@ -2,6 +2,8 @@
  * URL Building and Validation Utilities
  */
 
+import { normalizeHostUrl } from '../utils/hostUrl';
+
 /**
  * Custom error class for API errors with status code
  */
@@ -65,20 +67,4 @@ export function buildApiUrl(hostUrl: string, endpoint: string): string {
   const normalizedHost = normalizeHostUrl(hostUrl);
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   return `${normalizedHost}${cleanEndpoint}`;
-}
-
-/**
- * Normalize host URL to ensure it has protocol
- */
-export function normalizeHostUrl(hostUrl: string): string {
-  let normalized = hostUrl.trim();
-  
-  // Remove trailing slashes
-  normalized = normalized.replace(/\/+$/, '');
-  
-  // Remove existing protocol
-  normalized = normalized.replace(/^https?:\/\//, '');
-  
-  // Always use HTTP for local connections
-  return `http://${normalized}`;
 }

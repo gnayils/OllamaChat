@@ -26,14 +26,17 @@ migrated — never when a parallel abstraction merely exists.
 | done | Structured attachment context | `AttachmentSystemMessage`; no `content.includes(...)` in `useChat` |
 | done | Attachment prompt wordings live only in `contextProcessor` | `tabContext` now parses, never writes prompts |
 | done | Contract tests for `@{id}` tab references | `tests/tabContext.test.ts` |
+| done | `strict: true` in all tsconfigs | code already passed; locked in via tsconfig (this batch) |
+| done | Layer boundaries enforced by lint | `eslint.config.js`; probe-tested both directions (this batch) |
+| done | CI workflow running the local baseline | `.github/workflows/ci.yml` (this batch) |
+| done | `TabInfo` out of the protocol module | `types/tabs.ts` (this batch) |
+| done | One host-URL module | `utils/hostUrl.ts`; removes the `hooks → api` import (this batch) |
+| done | Dev harness out of library code | `selfCheck.ts` → `src/dev/` (this batch) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | `strict: true` | tsconfig.app.json |
-| next | Import-boundary lint rules | see `eslint.config.js` |
-| next | CI workflow | `.github/workflows/ci.yml` |
 | next | Model capability cache out of `App` | `hooks/useModelCapabilities` |
 
 ## Later
@@ -52,4 +55,4 @@ migrated — never when a parallel abstraction merely exists.
 | blocked | HTTPS host support | `normalizeHostUrl` rewrites to `http://`; changing it alters a product constraint |
 | blocked | Merge `RAG_THRESHOLD_CHARS` and `STUFFING_CHAR_LIMIT` | small-document path has a stated compatibility requirement |
 | parked | Persist chat history across reloads | product scope, not refactoring |
-| parked | Split `utils/rag/selfCheck.ts` (843 lines) | it is a test harness by design; moving it needs a decision on invocation |
+| parked | Split `src/dev/selfCheck.ts` (843 lines) | dev harness by design; splitting it needs a decision on invocation, not more refactoring |
