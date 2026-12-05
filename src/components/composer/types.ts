@@ -44,10 +44,10 @@ export type Attachment = TabAttachment | ImageAttachment | PdfAttachment | TextF
 
 /**
  * A large document held back until the embedding model exists. It is exactly an
- * index request minus the model — the model is what it is waiting for — so the
- * queue and the indexer cannot disagree about what a document carries.
+ * index request — the model it waits for is supplied by the queue — so the
+ * composer and the indexer cannot disagree about what a document carries.
  */
-export type PendingRagDoc = Omit<IndexRequest, 'embedModel'>;
+export type PendingRagDoc = IndexRequest;
 
 /** Local-RAG plumbing owned by App and consumed by the composer. */
 export interface RagComposerProps {
