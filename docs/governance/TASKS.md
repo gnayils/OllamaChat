@@ -68,12 +68,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One way to link a caller's abort | `utils/abort.linkAbort`; `withDeadline` and both jobs share it; 4 cases (5644397) |
 | done | One stream message union for pulls | `embedClient` uses `ExtensionStreamResponse`; local shape deleted (02cf839) |
 | done | Delete dead exports, second pass | five unused exports and `TIMEOUTS.EMBED_QUERY` deleted (0bb9dd4) |
+| done | One PDF page walk for production and the eval harness | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the harness keep only their transports; 5 cases (48c9624) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One PDF page walk for production and the eval harness | `scripts/rag-eval/extract.js` hand-copies the page loop of `utils/pdfProcessor.extractPdfPages` (join, census, glyph-loss, empty-page skip); only the document transport differs, so the loop should take the loaded document |
+| next | One verification gate for local runs, CI and releases | the gate list exists in ARCHITECTURE, `ci.yml` and `package.json`; `release.yml` runs none of it — one `npm run verify` should be the only copy, called by both workflows |
 
 ## Later
 

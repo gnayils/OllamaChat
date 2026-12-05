@@ -64,6 +64,7 @@ src/
 │   └── *.tsx             App-level components compose the above (Header is layout only)
 ├── utils/                Pure helpers (host URL/permissions, error reading, PDF/text extraction, …)
 │   └── rag/              chunker, cjk, vectorStore (in-memory), blocks, pdfText,
+│                         pdfPages (page walk shared with the eval harness),
 │                         scriptCensus, glyphLoss, tokenCost
 ├── dev/                  Dev-only harness (RAG self-check); nothing imports it
 │                         except main.tsx behind a debug flag

@@ -101,6 +101,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 42 | One abort link | `utils/abort.linkAbort`; `withDeadline` and both worker jobs share it; 4 cases | 5644397 |
 | 43 | One stream union for pulls | `embedClient` consumes `ExtensionStreamResponse`; local `PullStreamMessage` deleted | 02cf839 |
 | 44 | Dead exports, second pass | `DEFAULT_OLLAMA_BASE_URL`, `MessageHandler`, `embedOne`, `listIndexes`, `ShowModelRequest`, `TIMEOUTS.EMBED_QUERY` deleted | 0bb9dd4 |
+| 45 | One PDF page walk | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the eval harness both call it; 5 cases | 48c9624 |
 
 ### Batch 5 behavior notes
 
@@ -690,6 +691,26 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `TIMEOUTS.EMBED_QUERY` went with `embedOne`: it was the only reader, so the
   "both embed timeouts" comment now describes the one remaining timeout.
 - No runtime behavior change; 122 tests, lint, build and self-check green.
+
+### Batch 45 behavior notes
+
+- `scripts/rag-eval/extract.js` hand-copied the page loop of
+  `utils/pdfProcessor.extractPdfPages`: join items, skip empty pages, census,
+  glyph-loss probe, `cleanup()`. Both loops fed different callers, so they could
+  drift silently — and a drifting harness measures something other than what
+  ships. The loop is now `utils/rag/pdfPages.readPdfPages(pdf, fileName, ops)`,
+  which takes the loaded document and pdf.js's operator map rather than
+  importing pdfjs. `extractPdfPages` keeps only the extension's transport and
+  error mapping; the harness keeps only its Node transport.
+- `load-production.js` no longer exports `pdfText`, `scriptCensus` or
+  `glyphLoss` — nothing in the harness read them directly once the loop became
+  production's.
+- `tests/pdfPages.test.ts` (5 cases) pins page numbering, census and empty-page
+  counting, cross-page glyph-loss accumulation, a failing operator list, the
+  no-show-ops skip and per-page cleanup. Probe-tested by dropping the
+  `showOps.size > 0` guard (126 pass / 1 fail).
+- Behavior preserved: `npm run rag:eval -- --pdf scripts/rag-eval/out/fixture.pdf`
+  still reports 10 pages / 5569 chars / 0 empty / glyph-loss 0.000.
 
 ## Known product decisions pending user confirmation
 
