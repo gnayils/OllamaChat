@@ -43,6 +43,7 @@ src/
 ├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
 ├── services/             Page-side abstractions over the messaging layer
 │   ├── portStream.ts       worker-stream transport: keepalive, watchdog, abort
+│   ├── chatTurn.ts         one user turn: stream, run tools, repeat
 │   ├── ollama.ts           chatStream over portStream; request/response helpers
 │   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts
 │   └── rag/                ingest, embedding, embedClient, retrieve, capability,
@@ -73,7 +74,7 @@ src/
 `useChat` → `services/ollama.chatStream` → `OLLAMA_CHAT_STREAM` → worker →
 `api/ollama.streamChat`. Chunks return as `OLLAMA_STREAM_CHUNK` messages matched
 by `requestId`; a long-lived port with keepalive pings keeps the worker alive
-during model loads. Tool rounds loop in `useChat` (search tools executed via
+during model loads. Tool rounds loop in `services/chatTurn` (tools executed via
 `toolExecutor` → `WEB_SEARCH`).
 
 ### Attachments and local RAG

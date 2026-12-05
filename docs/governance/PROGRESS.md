@@ -72,6 +72,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 13 | One worker-stream transport | `portStream`; the pull 100 ms poll is gone | d6cd235 |
 | 14 | One anchored popover | header menus share `useAnchoredPopover` + tested placement math | c5a75f6 |
 | 15 | Header split | 424 → 64-line layout; three control components | c282f5b |
+| 16 | One chat turn loop | `services/chatTurn`; `useChat` keeps only React state | 9acf712 |
 
 ### Batch 5 behavior notes
 
@@ -207,6 +208,23 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Both dropdowns already shared `useAnchoredPopover`, so splitting did not
   touch placement. Markup and user-visible behavior are unchanged; the build
   was checked for the header's utility classes.
+
+### Batch 16 behavior notes
+
+- `services/chatTurn.runChatTurn` owns one user turn: stream the reply, run
+  the tools the model requested, stream again, and stop after
+  `MAX_TOOL_ROUNDS` executions. `useChat` keeps messages, loading, error and
+  abort; its only link to the loop is an `onUpdate` callback.
+- Behavior is unchanged. Deletion inside the move: an unused
+  `assistantMessageId` parameter, an `isDone` flag that only fed a log line,
+  end-of-iteration resets that were re-assigned at the top of the next
+  iteration, and a cancellation check with no await between it and the one
+  before it.
+- The loop now takes injectable `stream` and `executeTools` dependencies,
+  defaulting to the real services. `tests/chatTurn.test.ts` (7 cases) drives
+  content/thinking assembly, the next request's history after a tool call,
+  per-call tool failures, cancellation before and during a round, the round
+  budget and stream error propagation without a DOM or a server.
 
 ## Known product decisions pending user confirmation
 
