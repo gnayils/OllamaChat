@@ -11,7 +11,16 @@ import { defineConfig, globalIgnores } from 'eslint/config'
  * left; the worker (`background/`) may import the API layer, and `dev/` is a
  * development-only harness with no dependants. These rules make the dependency
  * direction machine-checked instead of a convention in a document.
+ *
+ * `types/index.ts` is also the one import surface for data shapes: a deep import
+ * into a type module would give the same shape two paths, so every layer config
+ * appends `typesBarrelOnly` below.
  */
+const typesBarrelOnly = {
+  group: ['**/types/**'],
+  message: 'Import type shapes through the types/ barrel (`.../types`), not a module inside it.',
+}
+
 const layerBoundaries = [
   {
     files: ['src/types/**/*.{ts,tsx}'],
@@ -31,7 +40,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/utils/**', '**/api/**', '**/shared/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
           message: 'constants/ may depend only on types/ and other constants.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
@@ -42,7 +51,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/api/**', '**/shared/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
           message: 'utils/ is the bottom runtime layer: it may depend only on types/, constants/ and utils.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
@@ -53,7 +62,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/shared/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
           message: 'api/ is fetch and parsing only: it may depend on types/, constants/ and utils.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
@@ -64,7 +73,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/api/**', '**/services/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
           message: 'shared/ is the page↔worker protocol: it may depend on types/, constants/ and utils.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
@@ -75,7 +84,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/api/**', '**/hooks/**', '**/components/**', '**/background/**', '**/dev/**'],
           message: 'services/ is the page-side domain layer: HTTP belongs to api/ and the worker.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
@@ -86,7 +95,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/api/**', '**/components/**', '**/background/**', '**/dev/**'],
           message: 'hooks/ own state over services: they may not reach into api/, components/ or the worker.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
@@ -97,7 +106,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/api/**', '**/background/**', '**/dev/**'],
           message: 'components/ render state: network calls go through hooks/ and services/.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
@@ -108,7 +117,7 @@ const layerBoundaries = [
         patterns: [{
           group: ['**/hooks/**', '**/components/**', '**/dev/**'],
           message: 'the service worker may not depend on page-side React code.',
-        }],
+        }, typesBarrelOnly],
       }],
     },
   },
