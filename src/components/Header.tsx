@@ -1,7 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { ModelInfo, ModelCapabilities } from '../types';
 import { ThinkingIcon, WebSearchIcon, NewChatIcon } from '../assets/icons';
+import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 
 interface HeaderProps {
   models: ModelInfo[];
@@ -53,112 +54,24 @@ const Header: React.FC<HeaderProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dropdownButtonRef = useRef<HTMLButtonElement>(null);
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
+  const dropdownPosition = useAnchoredPopover({
+    isOpen,
+    onClose: () => setIsOpen(false),
+    anchorRef: dropdownButtonRef,
+    popoverRef: dropdownRef,
+    align: 'right',
+  });
 
   const [isHostDropdownOpen, setIsHostDropdownOpen] = useState(false);
   const hostInputRef = useRef<HTMLInputElement>(null);
   const hostDropdownRef = useRef<HTMLDivElement>(null);
-  const [hostDropdownPosition, setHostDropdownPosition] = useState({ top: 0, left: 0 });
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Calculate dropdown position after it opens
-  useEffect(() => {
-    if (!isOpen || !dropdownButtonRef.current) return;
-
-    requestAnimationFrame(() => {
-      if (!dropdownButtonRef.current || !dropdownRef.current) return;
-
-      const buttonRect = dropdownButtonRef.current.getBoundingClientRect();
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-      
-      // Get dropdown dimensions
-      const dropdownRect = dropdownRef.current.getBoundingClientRect();
-      const dropdownHeight = dropdownRect.height || 300;
-      const dropdownWidth = dropdownRect.width || 200;
-      
-      // Calculate position
-      let top = buttonRect.bottom + 4;
-      let left = buttonRect.right - dropdownWidth;
-      
-      // Ensure it stays within viewport
-      if (top + dropdownHeight > viewportHeight - 8) {
-        top = Math.max(8, viewportHeight - dropdownHeight - 8);
-      }
-      
-      if (left < 8) {
-        left = 8;
-      }
-      if (left + dropdownWidth > viewportWidth - 8) {
-        left = viewportWidth - dropdownWidth - 8;
-      }
-      
-      setDropdownPosition({ top, left });
-    });
-  }, [isOpen]);
-
-  // Close host history dropdown when clicking outside of the input or the menu
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (
-        hostDropdownRef.current && !hostDropdownRef.current.contains(target) &&
-        hostInputRef.current && !hostInputRef.current.contains(target)
-      ) {
-        setIsHostDropdownOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Calculate host history dropdown position after it opens
-  useEffect(() => {
-    if (!isHostDropdownOpen || !hostInputRef.current) return;
-
-    requestAnimationFrame(() => {
-      if (!hostInputRef.current || !hostDropdownRef.current) return;
-
-      const inputRect = hostInputRef.current.getBoundingClientRect();
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-
-      // Get dropdown dimensions
-      const dropdownRect = hostDropdownRef.current.getBoundingClientRect();
-      const dropdownHeight = dropdownRect.height || 300;
-      const dropdownWidth = dropdownRect.width || 200;
-
-      // Calculate position
-      let top = inputRect.bottom + 4;
-      let left = inputRect.left;
-
-      // Ensure it stays within viewport
-      if (top + dropdownHeight > viewportHeight - 8) {
-        top = Math.max(8, viewportHeight - dropdownHeight - 8);
-      }
-
-      if (left < 8) {
-        left = 8;
-      }
-      if (left + dropdownWidth > viewportWidth - 8) {
-        left = viewportWidth - dropdownWidth - 8;
-      }
-
-      setHostDropdownPosition({ top, left });
-    });
-  }, [isHostDropdownOpen]);
+  const hostDropdownPosition = useAnchoredPopover({
+    isOpen: isHostDropdownOpen,
+    onClose: () => setIsHostDropdownOpen(false),
+    anchorRef: hostInputRef,
+    popoverRef: hostDropdownRef,
+    align: 'left',
+  });
 
   const handleSelect = (model: string) => {
     onModelChange(model);
