@@ -3,6 +3,7 @@
  * adapter, safe fetch, URL building and the request deadline.
  */
 
+import { linkAbort } from '../utils/abort';
 import { normalizeHostUrl } from '../utils/hostUrl';
 
 /**
@@ -101,15 +102,12 @@ export async function withDeadline<T>(
 ): Promise<T> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  const propagateAbort = () => controller.abort();
-
-  if (callerSignal?.aborted) controller.abort();
-  callerSignal?.addEventListener('abort', propagateAbort, { once: true });
+  const unlink = linkAbort(controller, callerSignal);
 
   try {
     return await work(controller.signal);
   } finally {
     clearTimeout(timeoutId);
-    callerSignal?.removeEventListener('abort', propagateAbort);
+    unlink();
   }
 }

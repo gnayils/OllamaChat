@@ -10,6 +10,7 @@ import { sendStreamMessage } from '../shared/messaging';
 import type { ExtensionStreamResponse } from '../shared/messaging';
 import type { ChatRequest, ChatResponse } from '../types';
 import { logger } from '../utils/logger';
+import { linkAbort } from '../utils/abort';
 import { errorMessage, isAbortError, toError } from '../utils/errors';
 
 /**
@@ -55,15 +56,13 @@ export async function handleChatStream(
     for (let attempt = 1; attempt <= RETRY_CONFIG.MAX_ATTEMPTS; attempt++) {
       const controller = new AbortController();
       // A port that closed before this attempt must not start a request.
-      if (signal?.aborted) controller.abort();
+      const unlink = linkAbort(controller, signal);
       let timedOut = false;
       const timeoutId = setTimeout(() => {
         logger.log(`[Ollama Service] Chat request timeout after ${TIMEOUTS.CHAT_REQUEST / 1000}s`);
         timedOut = true;
         controller.abort();
       }, TIMEOUTS.CHAT_REQUEST);
-      const propagateAbort = (): void => controller.abort();
-      signal?.addEventListener('abort', propagateAbort, { once: true });
 
       let deliveredChunks = 0;
 
@@ -109,7 +108,7 @@ export async function handleChatStream(
         if (deliveredChunks > 0 || timedOut) break;
       } finally {
         clearTimeout(timeoutId);
-        signal?.removeEventListener('abort', propagateAbort);
+        unlink();
       }
 
       if (attempt < RETRY_CONFIG.MAX_ATTEMPTS) {
@@ -147,6 +146,7 @@ export async function handleModelPull(
   logger.log('[Ollama Service] handleModelPull starting for', model, 'requestId:', requestId);
 
   const controller = new AbortController();
+  const unlink = linkAbort(controller, signal);
   let timedOut = false;
   let inactivityTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -162,15 +162,6 @@ export async function handleModelPull(
       controller.abort();
     }, TIMEOUTS.PULL_INACTIVITY);
   };
-
-  const propagateAbort = (): void => controller.abort();
-  if (signal) {
-    if (signal.aborted) {
-      controller.abort();
-    } else {
-      signal.addEventListener('abort', propagateAbort, { once: true });
-    }
-  }
 
   // Serialize delivery. chrome.runtime.sendMessage ordering is not guaranteed
   // under load, and a reordered progress line would make the bar jump backwards.
@@ -223,7 +214,7 @@ export async function handleModelPull(
       clearTimeout(inactivityTimer);
     }
     clearInterval(keepaliveInterval);
-    signal?.removeEventListener('abort', propagateAbort);
+    unlink();
   }
 
   // The terminal message follows the progress backlog, never overtakes it.
