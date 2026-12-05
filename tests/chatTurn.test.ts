@@ -42,7 +42,6 @@ function params(overrides: Partial<ChatTurnParams> = {}): ChatTurnParams {
     conversationHistory: [{ role: 'user', content: 'hi' }],
     enableThinking: false,
     tools: undefined,
-    isCancelled: () => false,
     ...overrides,
   };
 }
@@ -180,15 +179,19 @@ test('reports a failed tool both to the model and in the progress block', async 
 });
 
 test('does not run tools when the turn is cancelled after the model asks for one', async () => {
-  let checks = 0;
+  const controller = new AbortController();
   const { deps, executions } = fakeDeps([[
     chunk({ content: 'Searching', tool_calls: [toolCall('web_search')] }, true),
   ]]);
   const seen = collect();
 
   await runChatTurn(
-    params({ tools: [webSearchTool], isCancelled: () => ++checks > 1 }),
-    seen.onUpdate,
+    params({ tools: [webSearchTool], signal: controller.signal }),
+    (content, thinking, progress) => {
+      seen.onUpdate(content, thinking, progress);
+      // Stop arrives while the round is finishing, before tools would run.
+      controller.abort();
+    },
     deps
   );
 
@@ -198,14 +201,21 @@ test('does not run tools when the turn is cancelled after the model asks for one
 });
 
 test('stops emitting updates when cancelled mid-stream', async () => {
-  let checks = 0;
+  const controller = new AbortController();
   const { deps } = fakeDeps([[
     chunk({ content: 'one' }),
     chunk({ content: 'two' }),
   ]]);
   const seen = collect();
 
-  await runChatTurn(params({ isCancelled: () => ++checks > 1 }), seen.onUpdate, deps);
+  await runChatTurn(
+    params({ signal: controller.signal }),
+    (content, thinking, progress) => {
+      seen.onUpdate(content, thinking, progress);
+      controller.abort();
+    },
+    deps
+  );
 
   assert.equal(seen.updates.length, 1);
   assert.equal(seen.updates[0].content, 'one');

@@ -27,8 +27,8 @@ export interface ChatTurnParams {
   enableThinking: boolean;
   tools: Tool[] | undefined;
   hostUrl?: string;
+  /** Aborts the stream and stops the loop at its next cancellation check. */
   signal?: AbortSignal;
-  isCancelled: () => boolean;
 }
 
 export interface ChatTurnResult {
@@ -66,7 +66,10 @@ export async function runChatTurn(
   onUpdate: ChatTurnUpdate,
   deps: ChatTurnDeps = defaultDeps
 ): Promise<ChatTurnResult> {
-  const { model, conversationHistory: initialHistory, enableThinking, tools, hostUrl, signal, isCancelled } = params;
+  const { model, conversationHistory: initialHistory, enableThinking, tools, hostUrl, signal } = params;
+  // Cancellation has one representation: the turn's signal. Stop and New Chat
+  // abort it, and the stream under this loop reads the same one.
+  const isCancelled = (): boolean => signal?.aborted === true;
 
   const conversationHistory = [...initialHistory];
   let thinkingBlocks: ThinkingBlock[] = [];

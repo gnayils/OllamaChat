@@ -118,7 +118,6 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
           tools,
           hostUrl,
           signal: controller.signal,
-          isCancelled: () => controller.signal.aborted,
         },
         (content, thinkingBlocks, toolProgressBlocks) => {
           applyAssistantState(assistantMessageId, content, thinkingBlocks, toolProgressBlocks);
