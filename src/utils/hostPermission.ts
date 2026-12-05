@@ -21,13 +21,13 @@ function hostOriginPatterns(hostUrl: string): string[] {
 
 /**
  * Request permission to access a specific host.
- * @param hostUrl - The host URL to request permission for (e.g., "192.168.31.33:11434")
+ * @param url - A host address or a page URL; only its hostname and port matter.
  * @returns Promise resolving to true if permission was granted
  */
-export async function requestHostPermission(hostUrl: string): Promise<boolean> {
-  const patterns = hostOriginPatterns(hostUrl);
+export async function requestHostPermission(url: string): Promise<boolean> {
+  const patterns = hostOriginPatterns(url);
   if (patterns.length === 0) {
-    logger.error('[HostPermission] Invalid host URL format:', hostUrl);
+    logger.error('[HostPermission] Invalid host URL format:', url);
     return false;
   }
 
@@ -36,9 +36,9 @@ export async function requestHostPermission(hostUrl: string): Promise<boolean> {
   return new Promise((resolve) => {
     chrome.permissions.request({ origins: patterns }, (granted) => {
       if (granted) {
-        logger.log('[HostPermission] Permission granted for:', hostUrl);
+        logger.log('[HostPermission] Permission granted for:', url);
       } else {
-        logger.warn('[HostPermission] Permission denied for:', hostUrl);
+        logger.warn('[HostPermission] Permission denied for:', url);
       }
       resolve(granted);
     });
@@ -47,11 +47,11 @@ export async function requestHostPermission(hostUrl: string): Promise<boolean> {
 
 /**
  * Check if permission is already granted for a host.
- * @param hostUrl - The host URL to check
+ * @param url - A host address or a page URL; only its hostname and port matter.
  * @returns Promise resolving to true if permission exists
  */
-export async function hasHostPermission(hostUrl: string): Promise<boolean> {
-  const patterns = hostOriginPatterns(hostUrl);
+export async function hasHostPermission(url: string): Promise<boolean> {
+  const patterns = hostOriginPatterns(url);
   if (patterns.length === 0) return false;
 
   return new Promise((resolve) => {

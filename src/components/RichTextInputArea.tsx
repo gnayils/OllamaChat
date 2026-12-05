@@ -80,14 +80,13 @@ const RichTextInputArea: React.FC<RichTextInputAreaProps> = ({
 
   const handleTabSelect = async (tab: TabInfo) => {
     try {
-      // Request host permission for this tab's URL before adding it
+      // The permission layer only asks about the tab's host, so it takes the
+      // page URL as-is instead of the composer rebuilding an origin.
       if (tab.url) {
-        const url = new URL(tab.url);
-        const hostUrl = `${url.protocol}//${url.hostname}${url.port ? ':' + url.port : ''}`;
-        const hasPermission = await hasHostPermission(hostUrl);
+        const hasPermission = await hasHostPermission(tab.url);
         if (!hasPermission) {
           // Request permission - this must be during a user gesture
-          const granted = await requestHostPermission(hostUrl);
+          const granted = await requestHostPermission(tab.url);
           if (!granted) {
             logger.log(`[RichTextInputArea] Permission denied by user for ${tab.url}`);
             menu.close();
