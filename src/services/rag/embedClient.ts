@@ -6,7 +6,7 @@
  * apply), and this module fans progress back into the React app.
  */
 
-import { sendExtensionMessage } from '../../shared/messaging';
+import { postExtensionMessage, sendExtensionMessage } from '../../shared/messaging';
 import { TIMEOUTS } from '../../constants/timeouts';
 import { logger } from '../../utils/logger';
 import { createId } from '../../utils/id';
@@ -100,7 +100,7 @@ export async function pullModelWithProgress(
       `No progress from the Ollama server for ${TIMEOUTS.PULL_INACTIVITY / 1000}s while pulling ${model}.`
     ),
     start: () => {
-      chrome.runtime.sendMessage({ type: 'OLLAMA_PULL', model, hostUrl, requestId });
+      postExtensionMessage({ type: 'OLLAMA_PULL', model, hostUrl, requestId });
     },
   });
 

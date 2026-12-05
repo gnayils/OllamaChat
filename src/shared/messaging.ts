@@ -260,6 +260,16 @@ export function sendExtensionMessage<T extends ExtensionRequest>(
 }
 
 /**
+ * Post a request whose answer arrives on the stream channel rather than as a
+ * response. Its ack is ignored by design — the job reports through its port —
+ * but typing the message keeps these sends on the same protocol as
+ * `sendExtensionMessage`.
+ */
+export function postExtensionMessage(message: ExtensionRequest): void {
+  chrome.runtime.sendMessage(message);
+}
+
+/**
  * Send a streaming response message to the popup/content script
  */
 export async function sendStreamMessage(

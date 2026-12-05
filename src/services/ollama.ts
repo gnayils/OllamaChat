@@ -1,4 +1,4 @@
-import { sendExtensionMessage } from '../shared/messaging';
+import { postExtensionMessage, sendExtensionMessage } from '../shared/messaging';
 import type { ExtensionStreamResponse } from '../shared/messaging';
 import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo } from '../types';
 import { DEFAULT_MODEL_CAPABILITIES } from '../constants/ollama';
@@ -44,7 +44,7 @@ export async function* chatStream(
       'Connection to Ollama server appears to be inactive. The model loading may have failed or the connection was closed.'
     ),
     start: () => {
-      chrome.runtime.sendMessage({
+      postExtensionMessage({
         type: 'OLLAMA_CHAT_STREAM',
         request,
         hostUrl,
