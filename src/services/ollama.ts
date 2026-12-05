@@ -2,6 +2,8 @@ import { sendExtensionMessage } from '../shared/messaging';
 import type { ExtensionStreamResponse } from '../shared/messaging';
 import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo } from '../types';
 import { DEFAULT_MODEL_CAPABILITIES } from '../constants/ollama';
+import { TIMEOUTS } from '../constants/timeouts';
+import { AsyncQueue } from '../utils/asyncQueue';
 import { logger } from '../utils/logger';
 
 /**
@@ -16,135 +18,104 @@ export async function fetchModels(hostUrl?: string): Promise<ModelInfo[]> {
 }
 
 /**
- * Send chat message to Ollama with streaming support
+ * Send chat message to Ollama with streaming support.
+ *
+ * The service worker pushes chunks over runtime messages; the queue turns them
+ * into the async iterable the caller consumes. Message order is preserved by
+ * the worker, so chunks are yielded exactly as Ollama produced them.
  */
 export async function* chatStream(
   request: ChatRequest,
   hostUrl?: string,
   signal?: AbortSignal
 ): AsyncGenerator<ChatResponse, void, unknown> {
+  if (signal?.aborted) {
+    throw new DOMException('Chat stream aborted', 'AbortError');
+  }
+
   const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  
   logger.log('[Ollama] Starting chat stream with requestId:', requestId);
   logger.log('[Ollama] Request model:', request.model);
-  logger.log('[Ollama] Host URL:', hostUrl || 'default');
-  
-  // Create a queue to buffer incoming chunks
-  const chunkQueue: Array<ChatResponse | { done: true }> = [];
-  const yieldedChunks = new Set<string>(); // Track yielded chunk IDs to avoid duplicates
-  let error: Error | null = null;
-  let isComplete = false;
-  let lastActivityTime = Date.now();
 
-  // Set up listener for streaming responses
-  const messageListener = (message: ExtensionStreamResponse) => {
+  const chunks = new AsyncQueue<ChatResponse>();
+  let inactivityTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // A dropped worker looks exactly like a slow model: nothing arrives. The
+  // watchdog turns that silence into an error instead of a hang.
+  const resetInactivityTimer = (): void => {
+    if (inactivityTimer !== undefined) {
+      clearTimeout(inactivityTimer);
+    }
+    inactivityTimer = setTimeout(() => {
+      chunks.fail(
+        new Error('Connection to Ollama server appears to be inactive. The model loading may have failed or the connection was closed.')
+      );
+    }, TIMEOUTS.STREAM_INACTIVITY);
+  };
+
+  const messageListener = (message: ExtensionStreamResponse): void => {
     if (message.requestId !== requestId) return;
 
-    if (message.type === 'OLLAMA_STREAM_CHUNK') {
-      chunkQueue.push(message.response);
-      lastActivityTime = Date.now();
-      if (message.response.done) {
-        isComplete = true;
-      }
-    } else if (message.type === 'OLLAMA_STREAM_ERROR') {
-      logger.error('[Ollama] Received OLLAMA_STREAM_ERROR:', message.error);
-      error = new Error(message.error);
-      lastActivityTime = Date.now();
-      // Don't set isComplete here - let the loop throw the error on next iteration
-    } else if (message.type === 'OLLAMA_STREAM_COMPLETE') {
-      isComplete = true;
-      lastActivityTime = Date.now();
+    switch (message.type) {
+      case 'OLLAMA_STREAM_CHUNK':
+        resetInactivityTimer();
+        chunks.push(message.response);
+        if (message.response.done) {
+          chunks.close();
+        }
+        break;
+      case 'OLLAMA_STREAM_COMPLETE':
+        chunks.close();
+        break;
+      case 'OLLAMA_STREAM_ERROR':
+        logger.error('[Ollama] Received OLLAMA_STREAM_ERROR:', message.error);
+        chunks.fail(new Error(message.error));
+        break;
+      default:
+        // Pull messages carry their own request ids.
+        break;
     }
   };
 
-  chrome.runtime.onMessage.addListener(messageListener);
+  const abortListener = (): void => {
+    chunks.fail(new DOMException('Chat stream aborted', 'AbortError'));
+  };
 
-  // Establish a long-lived port connection to keep service worker alive
+  chrome.runtime.onMessage.addListener(messageListener);
+  signal?.addEventListener('abort', abortListener, { once: true });
+
+  // The long-lived port keeps the worker awake for the whole model load, and
+  // its disconnect is the background's cancel signal.
   const port = chrome.runtime.connect({ name: `ollama-stream-${requestId}` });
-  
-  // Set up keepalive interval to prevent port from being garbage collected during long model loading
   const portKeepaliveInterval = setInterval(() => {
     try {
       port.postMessage({ type: 'keepalive' });
     } catch {
-      // Port might be disconnected, ignore errors
+      // The port is gone; teardown happens in finally.
     }
-  }, 10000); // Send keepalive every 10 seconds
-  
-  // Start the stream via background worker (fire-and-forget, no callback needed)
-  chrome.runtime.sendMessage({
-    type: 'OLLAMA_CHAT_STREAM',
-    request,
-    hostUrl,
-    requestId,
-  });
+  }, TIMEOUTS.KEEPALIVE_INTERVAL);
 
   try {
-    // Poll for chunks until complete
-    while (!isComplete) {
-      // Check for abort signal
-      if (signal?.aborted) {
-        logger.log('[Ollama] Stream aborted by user');
-        throw new DOMException('Chat stream aborted', 'AbortError');
-      }
+    chrome.runtime.sendMessage({
+      type: 'OLLAMA_CHAT_STREAM',
+      request,
+      hostUrl,
+      requestId,
+    });
 
-      // Check for error first before waiting for chunks
-      if (error !== null) {
-        const err = error as Error;
-        logger.log('[Ollama] Throwing error from polling loop:', err.message);
-        throw err;
-      }
+    resetInactivityTimer();
 
-      // Check for inactivity timeout (3 minutes without any activity)
-      const inactivityTimeout = 180000; // 3 minutes
-      const timeSinceLastActivity = Date.now() - lastActivityTime;
-      if (timeSinceLastActivity > inactivityTimeout) {
-        logger.warn('[Ollama] Inactivity timeout detected after', timeSinceLastActivity, 'ms');
-        throw new Error('Connection to Ollama server appears to be inactive. The model loading may have failed or the connection was closed.');
-      }
-      
-      if (chunkQueue.length > 0) {
-        const chunk = chunkQueue.shift()!;
-        // Skip done marker
-        if ('done' in chunk && chunk.done) {
-          break;
-        }
-        const chatChunk = chunk as ChatResponse;
-        // Skip if already yielded
-        const chunkId = `${chatChunk.model}-${chatChunk.created_at}-${chatChunk.message?.content?.length || 0}`;
-        if (yieldedChunks.has(chunkId)) {
-          continue;
-        }
-        yieldedChunks.add(chunkId);
-        yield chatChunk;
-      } else {
-        // Wait a bit before checking again
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    }
-
-    // Yield any remaining chunks
-    for (const chunk of chunkQueue) {
-      // Skip done marker
-      if ('done' in chunk && chunk.done) {
-        continue;
-      }
-      const chatChunk = chunk as ChatResponse;
-      const chunkId = `${chatChunk.model}-${chatChunk.created_at}-${chatChunk.message?.content?.length || 0}`;
-      if (!yieldedChunks.has(chunkId)) {
-        yieldedChunks.add(chunkId);
-        yield chatChunk;
-      }
-    }
-    
-    // If an error was received after the loop exited, throw it now
-    if (error) {
-      throw error;
+    for await (const chunk of chunks) {
+      if (chunk.done) break;
+      yield chunk;
     }
   } finally {
-    // Clean up listener, port, and keepalive interval
-    chrome.runtime.onMessage.removeListener(messageListener);
+    if (inactivityTimer !== undefined) {
+      clearTimeout(inactivityTimer);
+    }
     clearInterval(portKeepaliveInterval);
+    signal?.removeEventListener('abort', abortListener);
+    chrome.runtime.onMessage.removeListener(messageListener);
     port.disconnect();
   }
 }

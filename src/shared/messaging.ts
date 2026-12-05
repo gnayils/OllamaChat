@@ -4,6 +4,7 @@
  */
 
 import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult } from '../types';
+import { TIMEOUTS } from '../constants/timeouts';
 import { logger } from '../utils/logger';
 
 // ============================================================================
@@ -198,7 +199,7 @@ export interface TabQueryResponse {
 // Type-safe Send Helpers
 // ============================================================================
 
-const MESSAGE_TIMEOUT = 30000;
+const MESSAGE_TIMEOUT = TIMEOUTS.API_DEFAULT;
 
 function isErrorResponse(response: unknown): response is { error: string } {
   return (

@@ -6,6 +6,7 @@ export const TIMEOUTS = {
   CONNECTION_CHECK: 5000, // 5 seconds for connection check
   API_DEFAULT: 30000, // 30 seconds for standard API calls
   CHAT_REQUEST: 300000, // 5 minutes for chat (allows model loading time for large models)
+  STREAM_INACTIVITY: 180000, // page-side: give up when no chunk arrives for 3 minutes
   KEEPALIVE_INTERVAL: 15000, // 15 seconds keepalive ping
   RETRY_DELAY: 100, // 100ms delay before retry
   // Both embed timeouts must stay under the 30s MESSAGE_TIMEOUT in shared/messaging.ts

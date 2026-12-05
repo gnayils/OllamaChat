@@ -19,17 +19,17 @@ migrated — never when a parallel abstraction merely exists.
 | done | Tab DOM extraction out of `messageRouter` | `background/tabs.ts` (0082441) |
 | done | One NDJSON streaming reader | `api/ndjson.ts`; chat + pull use it (this batch) |
 | done | One place decides chat retry/error reporting | `handleChatStream`; timeout actually reaches `fetch` (this batch) |
+| done | Async queue replaces the 100 ms poll in `chatStream` | `utils/asyncQueue.ts`, `tests/asyncQueue.test.ts` |
+| done | `npm test` runner + first baselines | `scripts/run-tests.mjs`, `tsconfig.test.json`, `tests/` |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Async queue replaces 100 ms polling in `chatStream` | `utils/asyncQueue.ts`, unit-tested |
 | next | Parameter object for `sendMessage` | `OutgoingMessage` |
 | next | Structured attachment context | no `content.includes('[Referenced Tab]')` |
 | next | `strict: true` | tsconfig.app.json |
 | next | Import-boundary lint rules | see `eslint.config.js` |
-| next | `npm test` runner + first baselines | `scripts/run-tests.mjs` |
 | next | CI workflow | `.github/workflows/ci.yml` |
 | next | Model capability cache out of `App` | `hooks/useModelCapabilities` |
 

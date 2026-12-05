@@ -58,8 +58,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 2 | Canonical text/format helpers | one cleaner, one size formatter, one accept list | 5578c16 |
 | 3 | Host address SSOT | one default host, one origin-pattern builder | 871d32c |
 | 4 | Typed message router | exhaustive handler map, zero `as Extract` casts, tab extraction extracted | 0082441 |
-| 5 | One NDJSON reader | chat + pull share `readNdjson`; one chat failure path; timeout reaches `fetch` | in progress |
-| 6 | Stream transport | polling queue replaced by an async queue; dedupe hack removed | pending |
+| 5 | One NDJSON reader | chat + pull share `readNdjson`; one chat failure path; timeout reaches `fetch` | 31ac5a6 |
+| 6 | Stream transport | `AsyncQueue` replaces the 100 ms poll; lossy dedupe removed; `npm test` baseline | in progress |
 | 7 | Outgoing message contract | parameter object replaces 7-positional `sendMessage` | pending |
 | 8 | Structured attachment context | string-prefix re-parsing removed | pending |
 | 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | pending |
@@ -76,6 +76,18 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - A non-2xx chat response keeps Ollama's `{"error": "..."}` text instead of
   `404 404 Not Found`.
 
+### Batch 6 behavior notes
+
+- `chatStream` yields chunks in arrival order through `AsyncQueue`; the
+  `model-created_at-content.length` dedupe key is gone. That key collapsed every
+  thinking-only chunk (empty `content`) with a repeated timestamp, so thinking
+  text could be dropped.
+- The page-side inactivity guard is now a watchdog that fires after
+  `TIMEOUTS.STREAM_INACTIVITY` of silence, instead of a condition polled every
+  100 ms. Abort still surfaces as a `DOMException` named `AbortError`, which is
+  what `useChat` checks for.
+- `npm test` runs `node:test` bundles produced by esbuild; the first baselines
+  cover `AsyncQueue` and `readNdjson`.
 
 ## Known product decisions pending user confirmation
 
