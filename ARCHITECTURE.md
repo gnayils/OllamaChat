@@ -53,7 +53,8 @@ src/
 │                         useAnchoredPopover (popover lifecycle)
 ├── components/
 │   ├── composer/         useAttachments (single attachment store), useAttachmentMenu,
-│   │                     AttachmentChips, AttachmentMenu, types
+│   │                     submission (draft → message contract), AttachmentChips,
+│   │                     AttachmentMenu, types
 │   ├── header/           ModelPicker, HostConnectionControl, ModeToggles
 │   ├── message/          MarkdownContent, ReferencedAttachments, MessageSection,
 │   │                     ThinkingSection, ToolProgressSection

@@ -75,6 +75,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 16 | One chat turn loop | `services/chatTurn`; `useChat` keeps only React state | 9acf712 |
 | 17 | Per-host capability cache | `utils/modelCapabilityCache`; no cross-host stale entries | ac8057d |
 | 18 | One error reading | `utils/errors`; `isCancellation` deleted, ~20 call sites migrated | 6b52c13 |
+| 19 | Composer submission contract | `composer/submission` + `formatTabReferences`; textarea no longer spells `@{id}` or filters payloads | 849c3ec |
 
 ### Batch 5 behavior notes
 
@@ -257,6 +258,23 @@ convention. See `decisions/0001-layering-and-verification.md`.
   rejection.
 - `tests/errors.test.ts` (5 cases) covers fallbacks, empty messages, abort
   detection across constructors and `toError` identity.
+
+### Batch 19 behavior notes
+
+- `components/composer/submission.buildComposerSubmission` owns the rules that
+  used to live inline in `RichTextInputArea.handleSend`: what counts as a
+  sendable draft, which attachments are complete enough to travel, and how the
+  message content is assembled. It is a pure function, so
+  `tests/composerSubmission.test.ts` (6 cases) runs without a DOM.
+- The `@{id}` syntax now has one producer: `formatTabReferences` in
+  `utils/tabContext`, next to the parser that recognises it. The textarea passes
+  selected tabs instead of writing the token.
+- Preserved on purpose: any attached item still makes the draft sendable even
+  while it is still extracting; only completed PDFs/text files reach the
+  payload; an indexed PDF keeps `content: ''` plus its `docId`; tab references
+  are appended after the text in selection order.
+- `RichTextInputArea.handleSend` is now four lines; the component keeps only
+  focus, resize, paste and file-input concerns.
 
 ## Known product decisions pending user confirmation
 

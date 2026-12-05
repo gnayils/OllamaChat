@@ -41,12 +41,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One chat turn loop outside React | `services/chatTurn.runChatTurn`; 7 contract cases with fake stream/tools (9acf712) |
 | done | Capability cache keyed by host | `utils/modelCapabilityCache`; late responses cannot cross hosts (ac8057d) |
 | done | One way to read a thrown value | `utils/errors`; `isCancellation` deleted, ~20 sites migrated (6b52c13) |
+| done | Composer submission contract | `components/composer/submission`; one producer for `@{id}`; 6 cases (849c3ec) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Move composer submission assembly out of the textarea component | tab-reference syntax and attachment filtering live in JSX today |
+| next | Audit `useAttachments` (294 lines) for responsibilities that belong to the submission contract | after batch 19 the hook still owns file reading, RAG gating and dialog state |
 
 ## Later
 
