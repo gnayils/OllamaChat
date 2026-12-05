@@ -16,13 +16,11 @@ import { logger } from '../utils/logger';
  * 
  * @param request - Chat request payload
  * @param hostUrl - Ollama host URL
- * @param tabId - Tab ID (if sending to specific tab)
  * @param requestId - Unique request identifier
  */
 export async function handleChatStream(
   request: ChatRequest,
   hostUrl: string | undefined,
-  _tabId: number | undefined,
   requestId: string,
   signal?: AbortSignal
 ): Promise<void> {
