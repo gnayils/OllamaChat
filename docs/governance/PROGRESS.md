@@ -100,6 +100,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 41 | One cancellation representation | `ChatTurnParams.isCancelled` deleted; the turn's signal drives both the stream and the loop checks | 783f74c |
 | 42 | One abort link | `utils/abort.linkAbort`; `withDeadline` and both worker jobs share it; 4 cases | 5644397 |
 | 43 | One stream union for pulls | `embedClient` consumes `ExtensionStreamResponse`; local `PullStreamMessage` deleted | 02cf839 |
+| 44 | Dead exports, second pass | `DEFAULT_OLLAMA_BASE_URL`, `MessageHandler`, `embedOne`, `listIndexes`, `ShowModelRequest`, `TIMEOUTS.EMBED_QUERY` deleted | 0bb9dd4 |
 
 ### Batch 5 behavior notes
 
@@ -676,6 +677,19 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - The progress switch is now discriminated: a misspelled field fails tsc
   (probe: `message.statuss` → TS2551 on `OllamaPullProgressMessage`) where the
   local shape would have produced `undefined` silently.
+
+### Batch 44 behavior notes
+
+- Second dead-export sweep: every exported name in `src/` was counted outside
+  its own file and the barrel. Five had zero callers and were deleted:
+  `DEFAULT_OLLAMA_BASE_URL` (a second default-host representation next to
+  `normalizeHostUrl`), `MessageHandler` (superseded by the router's typed
+  `Handler<K>`), `embedOne` (page-side `embedText` owns single embedding),
+  `listIndexes` (exposed store internals no reader used) and
+  `ShowModelRequest` (never built a `/api/show` body).
+- `TIMEOUTS.EMBED_QUERY` went with `embedOne`: it was the only reader, so the
+  "both embed timeouts" comment now describes the one remaining timeout.
+- No runtime behavior change; 122 tests, lint, build and self-check green.
 
 ## Known product decisions pending user confirmation
 

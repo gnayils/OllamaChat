@@ -67,12 +67,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One cancellation representation per turn | `ChatTurnParams.isCancelled` deleted; the signal is the only source (783f74c) |
 | done | One way to link a caller's abort | `utils/abort.linkAbort`; `withDeadline` and both jobs share it; 4 cases (5644397) |
 | done | One stream message union for pulls | `embedClient` uses `ExtensionStreamResponse`; local shape deleted (02cf839) |
+| done | Delete dead exports, second pass | five unused exports and `TIMEOUTS.EMBED_QUERY` deleted (0bb9dd4) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Delete dead exports, second pass | `DEFAULT_OLLAMA_BASE_URL`, `MessageHandler`, `embedOne`, `listIndexes`, `ShowModelRequest` have no callers; `embedOne`/`listIndexes` duplicate page-side or internal paths |
+| next | One PDF page walk for production and the eval harness | `scripts/rag-eval/extract.js` hand-copies the page loop of `utils/pdfProcessor.extractPdfPages` (join, census, glyph-loss, empty-page skip); only the document transport differs, so the loop should take the loaded document |
 
 ## Later
 
