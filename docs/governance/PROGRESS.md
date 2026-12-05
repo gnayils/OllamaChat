@@ -81,6 +81,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 22 | Enforceable properties | lint rejects React below hooks/, `chrome.*` in api/, `console.*` outside the logger | 7c22f47 |
 | 23 | One request deadline | `api/utils.withDeadline`; four hand-rolled controllers deleted | a72c07c |
 | 24 | Tunable SSOT | search default lives only in `SEARCH_CONFIG`; textarea ceiling named once | 5aa30b5 |
+| 25 | Stream job lifecycle | `background/streamJobs`; the router's controller map is gone | dc1143f |
 
 ### Batch 5 behavior notes
 
@@ -342,6 +343,24 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `RichTextInputArea` named its 200px grow-then-scroll ceiling once.
 - `constants/chat` referred to `executeChatRounds`, a function that no longer
   exists after batch 16; the comment now points at `runChatTurn`.
+- Follow-up in `ce81adb`: the textarea's `style.maxHeight` was a third copy of
+  the 200px ceiling; it now reads `MAX_TEXTAREA_HEIGHT` too.
+
+### Batch 25 behavior notes
+
+- `background/streamJobs.StreamJobs` owns the lifecycle both streaming requests
+  had inlined: one controller per `requestId`, the job started on a microtask so
+  the acknowledgement is answered first, a failure reported exactly once
+  through the caller's reporter, and the map entry released on completion or
+  cancellation. `messageRouter` lost its module-level `streamControllers` map
+  and both `start`/`cancel` scaffolding blocks.
+- Behavior preserved: chat and pull still acknowledge before streaming, still
+  report `OLLAMA_STREAM_ERROR` / `OLLAMA_PULL_ERROR` with the same text, and a
+  port disconnect still aborts only that request. A cancel after completion is
+  a no-op instead of aborting a signal nobody reads.
+- `tests/streamJobs.test.ts` (6 cases) covers the acknowledgement, cancellation,
+  release after completion, single failure report, synchronous throws and two
+  concurrent jobs.
 
 ## Known product decisions pending user confirmation
 

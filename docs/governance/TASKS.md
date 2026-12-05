@@ -47,12 +47,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | Enforce framework-free lower layers, chrome-free api, logger-only console | three lint rules, probe-tested (7c22f47) |
 | done | One request deadline in `api/` | `withDeadline`; four hand-rolled controllers deleted; 4 cases (a72c07c) |
 | done | One home for the search default and the textarea ceiling | `SEARCH_CONFIG` only; stale `runChatTurn` reference fixed (5aa30b5) |
+| done | One lifecycle for fire-and-forget stream jobs | `background/streamJobs.StreamJobs`; router controller map deleted; 6 cases (dc1143f) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One fire-and-forget stream job helper in `messageRouter` | chat and pull repeat the controller/catch/finally scaffolding |
+| next | One failure description for Ollama responses | `fetchModels`/`getModelCapabilities` use `safeFetch` and lose the body's `{"error": ...}`; embed/pull/chat keep it via `toApiError` |
 
 ## Later
 

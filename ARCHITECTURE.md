@@ -39,7 +39,7 @@ src/
 │   ├── search/             bing.ts, duckduckgo.ts (HTML parsing)
 │   ├── ndjson.ts           the one NDJSON stream reader
 │   └── utils.ts            ApiError/NetworkError, safeFetch, buildApiUrl, withDeadline
-├── background/           Service worker: message routing, stream fan-out, DNR setup
+├── background/           Service worker: routing, stream jobs (start/cancel/release), DNR setup
 ├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
 ├── services/             Page-side abstractions over the messaging layer
 │   ├── portStream.ts       worker-stream transport: keepalive, watchdog, abort
