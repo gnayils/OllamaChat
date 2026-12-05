@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import type { TabInfo } from '../../types';
 import { extractPdfPages, formatPagesForContext, isValidPdf } from '../../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile } from '../../utils/textFileProcessor';
-import { makeDocId } from '../../utils/rag/chunker';
-import { contextWeight } from '../../utils/rag/cjk';
 import { assessExtraction } from '../../services/rag/capability';
+import { routeExtractedDocument } from '../../services/rag/documentRoute';
 import { useRagIndex } from '../../hooks/useRagIndex';
-import { EMBED_MODEL, RAG_THRESHOLD_CHARS } from '../../constants/rag';
+import { EMBED_MODEL } from '../../constants/rag';
 import { logger } from '../../utils/logger';
 import type { RagAttachmentState } from '../../types';
 import type {
@@ -95,15 +94,8 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
         return;
       }
 
-      // Small documents go into the prompt whole, which is strictly more
-      // accurate than top-k retrieval. Large ones are searched instead:
-      // stuffing them either truncates or pushes the question out of the
-      // model's context window.
-      //
-      // A document whose text was dropped on the way out of the PDF goes to
-      // the index path whatever its size, because an empty index with a
-      // recorded reason beats 3,000 characters of Latin scaffolding handed
-      // to the model as if it were the book.
+      // The routing policy — stuff, index, or wait for the download — lives in
+      // `services/rag/documentRoute`; this hook only applies its answer.
       const capability = assessExtraction({
         fileName: result.fileName,
         pageCount: result.pageCount,
@@ -111,19 +103,18 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
         census: result.census,
         glyphLoss: result.glyphLoss,
       });
-      // Weighted, because the threshold is a token ceiling wearing a character
-      // count: a 20,000-character Chinese book is nothing like 5,000 tokens and
-      // stuffing it is the failure this branch exists to prevent.
-      const weightedChars = result.pages.reduce((sum, page) => sum + contextWeight(page.text), 0);
-      const useRag = capability?.blocking === true || weightedChars > RAG_THRESHOLD_CHARS;
-      const content = useRag ? '' : formatPagesForContext(result.pages);
-      const docId = useRag ? makeDocId(file) : undefined;
+      const route = routeExtractedDocument(
+        { file, pages: result.pages },
+        capability,
+        { hasEmbedModel: Boolean(rag.embedModel) }
+      );
 
-      if (useRag && !capability?.blocking && !rag.embedModel) {
+      if (route.kind === 'defer') {
         // No model yet: hold the document back and ask for the download.
         // Nothing is attached, so declining leaves the composer untouched.
         setAttachments(prev => prev.filter(att => att.id !== id));
         setPendingRagDocs(prev => [...prev, {
+          docId: route.docId,
           file,
           pages: result.pages,
           totalChars: result.totalChars,
@@ -138,14 +129,14 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
       patchAttachment<PdfAttachment>(id, {
         extracting: false,
         error: undefined,
-        content,
+        content: route.kind === 'stuff' ? formatPagesForContext(result.pages) : '',
         pageCount: result.pageCount,
-        docId,
+        docId: route.kind === 'index' ? route.docId : undefined,
       });
 
-      if (docId) {
+      if (route.kind === 'index') {
         startIndex({
-          docId,
+          docId: route.docId,
           file,
           pages: result.pages,
           totalChars: result.totalChars,
@@ -245,14 +236,14 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
       extracting: false,
       content: '',
       pageCount: doc.pageCount,
-      docId: makeDocId(doc.file),
+      docId: doc.docId,
       timestamp: now,
     }));
     setAttachments(prev => [...prev, ...added]);
 
     for (const doc of pendingRagDocs) {
       startIndex({
-        docId: makeDocId(doc.file),
+        docId: doc.docId,
         file: doc.file,
         pages: doc.pages,
         totalChars: doc.totalChars,

@@ -46,6 +46,7 @@ export type Attachment = TabAttachment | ImageAttachment | PdfAttachment | TextF
  * as a chip while the user is deciding, so declining leaves nothing behind.
  */
 export interface PendingRagDoc {
+  docId: string;
   file: File;
   pages: PdfPage[];
   totalChars: number;
