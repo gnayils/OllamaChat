@@ -76,12 +76,12 @@ migrated — never when a parallel abstraction merely exists.
 | done | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted (963c049) |
 | done | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; `fail_on_unmatched_files: true`; contract test (738d4c6) |
 | done | Remove the unused sender plumbing | `Handler`/`dispatch` take the request only; no route read Chrome's sender (5edd49f) |
+| done | Third dead-export pass | audit: no dead runtime exports, orphan files or import cycles; two redundant re-exports deleted (7e1b002) |
 
 ## High value / next
 
-| Status | Task | Notes |
-| --- | --- | --- |
-| next | Third dead-export pass | rescan exports for anything with no importer; the second pass predates the search/transport cleanups |
+No unblocked task remains: the batch 53 audit closed the last one. Everything
+left below is parked or needs a product decision.
 
 ## Later
 

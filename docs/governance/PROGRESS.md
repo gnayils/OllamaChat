@@ -106,6 +106,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 50 | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted | 963c049 |
 | 51 | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; contract test; probe-tested | 738d4c6 |
 | 52 | No unused sender plumbing | `Handler`/`dispatch` take the request only; sender validation documented at the listener boundary | 5edd49f |
+| 53 | Dead-export audit, two re-export paths deleted | no dead runtime exports, orphan files or import cycles; `ToolCall`/`RagComposerProps` re-exports removed | 7e1b002 |
 
 ### Batch 5 behavior notes
 
@@ -824,6 +825,22 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - No behavior change: a type-level deletion, green under `tsc` and 135 tests.
 - The PROGRESS verification baseline now names `npm run verify` instead of
   repeating the five commands, matching the single gate from batch 46.
+
+### Batch 53 behavior notes
+
+- Third dead-export pass, done as an audit with three checks: an import-graph
+  walk from both entry points (`main.tsx`, `background/index.ts`), a scan of
+  every `export` declaration against all of `src/`, `tests/` and `scripts/`, and
+  a Tarjan SCC pass over the import graph. Result: no unreachable files, no
+  import cycles and no dead runtime exports.
+- Two redundant re-export paths were found and deleted: `types/messages.ts`
+  re-exported `ToolCall` already exported by `types/api.ts`, and
+  `RichTextInputArea` re-exported `RagComposerProps` already exported by
+  `composer/types.ts`. Neither path had an importer.
+- About sixty exports are used only inside their own module (return/parameter
+  interfaces, small helpers). They were deliberately kept: they name the
+  module's signatures instead of hiding them behind `ReturnType<>`, and
+  unexporting was judged cosmetic churn rather than deletion of complexity.
 
 ## Known product decisions pending user confirmation
 
