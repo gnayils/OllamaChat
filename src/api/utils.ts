@@ -2,8 +2,6 @@
  * URL Building and Validation Utilities
  */
 
-import { DEFAULT_OLLAMA_BASE_URL } from '../constants/ollama';
-
 /**
  * Custom error class for API errors with status code
  */
@@ -83,19 +81,4 @@ export function normalizeHostUrl(hostUrl: string): string {
   
   // Always use HTTP for local connections
   return `http://${normalized}`;
-}
-
-/**
- * Validate host URL format
- */
-export function validateHostUrl(hostUrl: string): boolean {
-  const pattern = /^(localhost|[\d.]+|\[?[a-fA-F0-9:]+\]?)(:\d+)?$/;
-  return pattern.test(hostUrl.trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''));
-}
-
-/**
- * Get default Ollama URL
- */
-export function getDefaultOllamaUrl(): string {
-  return DEFAULT_OLLAMA_BASE_URL;
 }

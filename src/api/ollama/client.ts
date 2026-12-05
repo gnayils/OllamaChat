@@ -9,7 +9,6 @@ import { ApiError, buildApiUrl, safeFetch } from '../utils';
 import { logger } from '../../utils/logger';
 import type {
   ChatRequest,
-  ChatResponse,
   EmbedRequest,
   EmbedResponse,
   LegacyEmbedRequest,
@@ -434,58 +433,4 @@ export async function streamChat(
   }
 
   return response;
-}
-
-/**
- * Process streaming response and yield parsed chunks
- */
-export async function* parseStreamChunks(
-  response: Response
-): AsyncGenerator<ChatResponse, void, unknown> {
-  const reader = response.body!.getReader();
-  const decoder = new TextDecoder();
-
-  try {
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-
-      if (done) {
-        // Process any remaining buffer
-        if (buffer.trim()) {
-          try {
-            const parsed = JSON.parse(buffer);
-            yield parsed;
-          } catch (e) {
-            logger.error('[Ollama API] Error parsing final buffer:', e);
-          }
-        }
-        break;
-      }
-
-      buffer += decoder.decode(value, { stream: true });
-
-      // Process complete lines
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (line.trim()) {
-          try {
-            const parsed = JSON.parse(line);
-            yield parsed;
-            
-            if (parsed.done) {
-              return;
-            }
-          } catch (e) {
-            logger.error('[Ollama API] Error parsing JSON:', e, line);
-          }
-        }
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
 }

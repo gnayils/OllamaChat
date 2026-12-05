@@ -1,0 +1,48 @@
+# ADR 0001 — Layer direction, single implementations, and verification
+
+- Status: accepted
+- Date: 2026-12-05
+- Context: the extension grew feature-first; several concepts ended up with more
+  than one implementation (text cleaning, NDJSON reading, popover placement,
+  default host, message dispatch typing). Nothing prevented the next change from
+  adding another.
+
+## Decision
+
+1. **One implementation per concept.** A new helper is only introduced after the
+   previous one is deleted and its callers migrated. Compatibility shims survive
+   only with a named caller or contract (e.g. `/api/embeddings` legacy embed,
+   which supports older Ollama servers).
+2. **Layer direction** (enforced by ESLint):
+   `types ← constants ← utils ← api ← services ← hooks ← components`,
+   `shared` depends only on `types`/`utils`, `background` may depend on
+   `api`/`shared`/`utils`. `api/` and `utils/` may not import `services`,
+   `hooks`, `components`, or use `chrome.*`. `components` may not import `api/`.
+3. **The message protocol is the only page↔worker seam.** `shared/messaging.ts`
+   owns request/response shapes; the router must dispatch them through an
+   exhaustive, typed handler map (no per-handler casts).
+4. **Verification is executable, not editorial.** `tsc -b`, ESLint, `npm test`,
+   `npm run build`, and `npm run rag:selfcheck` are the gate. `npm test` runs
+   pure-logic baselines with `node:test` after an esbuild pass, so no new
+   dependency was added.
+5. **Behavior is preserved by baseline, not by assumption.** Where a batch
+   changes control flow (stream transport), the new unit is tested in isolation
+   before the old path is deleted.
+
+## Rejected alternatives
+
+- **Add a test framework (vitest/jest).** Rejected for now: it would pull a large
+  dependency tree into a Chrome-extension build for pure-function tests. esbuild
+  is already a devDependency and Node's test runner is built in.
+- **Keep barrels for "clean imports".** Rejected: three of four barrels had zero
+  importers, and barrels hide the real dependency direction.
+- **Introduce a DI container / event bus to decouple modules.** Rejected:
+  modules already communicate through a typed protocol; a bus would add
+  indirection without removing a dependency.
+
+## Consequences
+
+- Deleting an export requires a repo-wide grep; that is the point.
+- Adding a layer violation fails CI instead of review.
+- The popover unification is deliberately left to a later batch because it needs
+  browser verification, not just a type check.

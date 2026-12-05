@@ -130,51 +130,6 @@ export function isValidTextFile(file: File): boolean {
 }
 
 /**
- * Get appropriate icon name based on file extension
- * @param fileName - Name of the file
- * @returns Icon identifier for the file type
- */
-export function getTextFileType(fileName: string): string {
-  const extension = getFileExtension(fileName).toLowerCase();
-  
-  // Map extensions to file type categories
-  const typeMap: Record<string, string> = {
-    '.txt': 'text',
-    '.log': 'log',
-    '.sh': 'script',
-    '.bash': 'script',
-    '.xml': 'code',
-    '.json': 'code',
-    '.yaml': 'code',
-    '.yml': 'code',
-    '.md': 'markdown',
-    '.markdown': 'markdown',
-    '.csv': 'data',
-    '.html': 'code',
-    '.htm': 'code',
-    '.css': 'code',
-    '.js': 'code',
-    '.jsx': 'code',
-    '.ts': 'code',
-    '.tsx': 'code',
-    '.py': 'code',
-    '.java': 'code',
-    '.c': 'code',
-    '.cpp': 'code',
-    '.h': 'code',
-    '.hpp': 'code',
-    '.rb': 'code',
-    '.go': 'code',
-    '.rs': 'code',
-    '.swift': 'code',
-    '.kt': 'code',
-    '.scala': 'code'
-  };
-  
-  return typeMap[extension] || 'text';
-}
-
-/**
  * Clean and format extracted text for LLM consumption
  * @param text - Raw extracted text
  * @returns Cleaned and formatted text

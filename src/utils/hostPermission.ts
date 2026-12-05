@@ -84,39 +84,3 @@ export async function hasHostPermission(hostUrl: string): Promise<boolean> {
     );
   });
 }
-
-/**
- * Remove permission for a specific host
- * @param hostUrl - The host URL to remove permission for
- * @returns Promise resolving to true if permission was removed
- */
-export async function removeHostPermission(hostUrl: string): Promise<boolean> {
-  const cleanUrl = hostUrl.replace(/^https?:\/\//, '');
-  const match = cleanUrl.match(/^([^:/]+)(:\d+)?/);
-  
-  if (!match) {
-    return false;
-  }
-  
-  const hostname = match[1];
-  const port = match[2] || '';
-  
-  const patterns = [
-    `http://${hostname}${port}/*`,
-    `https://${hostname}${port}/*`
-  ];
-  
-  return new Promise((resolve) => {
-    chrome.permissions.remove(
-      {
-        origins: patterns
-      },
-      (removed) => {
-        if (removed) {
-          logger.log('[HostPermission] Permission removed for:', hostname);
-        }
-        resolve(removed);
-      }
-    );
-  });
-}

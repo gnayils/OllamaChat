@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef } from 'react';
 import { chatStream } from '../services/ollama';
 import type { Message, Tool, ToolCall, ToolProgressEntry, ToolProgressBlock, ThinkingBlock, ChatMessage, PdfAttachmentPayload, RetrievedChunkRef } from '../types';
-import { executeToolCalls, shouldContinueToolCalling, getMaxToolRounds } from '../services/toolExecutor';
+import { executeToolCalls } from '../services/toolExecutor';
+import { MAX_TOOL_ROUNDS } from '../constants/chat';
 import { webSearchToolDefinition } from '../services/webSearch';
 import { processUserContext } from '../services/contextProcessor';
 import { contextBudgetChars, formatRetrievedContext, retrieveContext } from '../services/rag/retrieve';
@@ -55,7 +56,7 @@ async function executeChatRounds(
   let toolProgressBlocks: ToolProgressBlock[] = [];
   let thinkingBlocks: ThinkingBlock[] = [];
 
-  while (toolRound <= getMaxToolRounds()) {
+  while (toolRound <= MAX_TOOL_ROUNDS) {
     let toolCalls: ToolCall[] | undefined;
     let isDone = false;
     let currentThinking = '';
@@ -117,7 +118,7 @@ async function executeChatRounds(
       break;
     }
 
-    if (!shouldContinueToolCalling(toolRound)) {
+    if (toolRound >= MAX_TOOL_ROUNDS) {
       break;
     }
 
