@@ -102,6 +102,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 43 | One stream union for pulls | `embedClient` consumes `ExtensionStreamResponse`; local `PullStreamMessage` deleted | 02cf839 |
 | 44 | Dead exports, second pass | `DEFAULT_OLLAMA_BASE_URL`, `MessageHandler`, `embedOne`, `listIndexes`, `ShowModelRequest`, `TIMEOUTS.EMBED_QUERY` deleted | 0bb9dd4 |
 | 45 | One PDF page walk | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the eval harness both call it; 5 cases | 48c9624 |
+| 46 | One verification gate | `npm run verify` is the only gate list; CI and release call it; 3 contract cases | d610166 |
 
 ### Batch 5 behavior notes
 
@@ -711,6 +712,22 @@ convention. See `decisions/0001-layering-and-verification.md`.
   `showOps.size > 0` guard (126 pass / 1 fail).
 - Behavior preserved: `npm run rag:eval -- --pdf scripts/rag-eval/out/fixture.pdf`
   still reports 10 pages / 5569 chars / 0 empty / glyph-loss 0.000.
+
+### Batch 46 behavior notes
+
+- The gate list existed in three places: ARCHITECTURE.md, `ci.yml` and the
+  commands developers ran by hand. The release workflow ran none of it, so a
+  tag could package an unverified bundle. `package.json` now owns a single
+  `verify` script (`lint → test → build → rag:selfcheck`); CI runs it, the
+  release runs it before packaging, and ARCHITECTURE.md documents it.
+- `tests/verifyGate.test.ts` (3 cases) fails when `verify` stops running a gate
+  command, when a workflow restates the commands instead of calling `verify`,
+  or when the release packages before verifying. Probe-tested by dropping
+  `npm run lint` from `verify` (129 pass / 1 fail).
+- `run-tests.mjs` passes `PROJECT_ROOT` to the test process: bundles execute
+  from `node_modules`, which a worktree shares through a symlink, so resolving
+  the project root from a test's own location found the main checkout.
+- Behavior preserved: `npm run verify` runs all four commands green.
 
 ## Known product decisions pending user confirmation
 

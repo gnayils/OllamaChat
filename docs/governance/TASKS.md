@@ -69,12 +69,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One stream message union for pulls | `embedClient` uses `ExtensionStreamResponse`; local shape deleted (02cf839) |
 | done | Delete dead exports, second pass | five unused exports and `TIMEOUTS.EMBED_QUERY` deleted (0bb9dd4) |
 | done | One PDF page walk for production and the eval harness | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the harness keep only their transports; 5 cases (48c9624) |
+| done | One verification gate for local runs, CI and releases | `npm run verify` in package.json; both workflows call it; 3 contract cases (d610166) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One verification gate for local runs, CI and releases | the gate list exists in ARCHITECTURE, `ci.yml` and `package.json`; `release.yml` runs none of it — one `npm run verify` should be the only copy, called by both workflows |
+| next | Finish the semantic color-token migration | 58 raw Tailwind palette classes remain in `AttachmentChip`, `RagIndexChip`, `ReferencedAttachments` and the two markdown links; the design system in `globals.css` predates them |
 
 ## Later
 
