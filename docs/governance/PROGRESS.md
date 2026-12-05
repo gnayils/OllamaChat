@@ -68,6 +68,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | f7a2208 |
 | 10 | Model capability ownership | capability cache + selection moved out of `App` | 2c775e8 |
 | 11 | One notice banner | three `App` banner copies → `NoticeBanner` | 099a885 |
+| 12 | Retrieval contracts | 16 cases for `formatRetrievedContext` / `partitionIndexes` | 1ba3925 |
+| 13 | One worker-stream transport | `portStream`; the pull 100 ms poll is gone | d6cd235 |
 
 ### Batch 5 behavior notes
 
@@ -158,6 +160,28 @@ convention. See `decisions/0001-layering-and-verification.md`.
   identical apart from tone and the optional dismiss button, so the component
   is now the only place that owns the icon, spacing and color tokens. Rendered
   output is unchanged; the build still emits all four status classes.
+
+### Batch 12 behavior notes
+
+- No production code changed. `formatRetrievedContext` and `partitionIndexes`
+  had self-check coverage only inside the 800-line dev harness; the same rules
+  (reading order, CJK-weighted budget, whole-chunk skip, schema→model→dimension
+  precedence, per-document rejection) now run in `npm test` (16 cases).
+
+### Batch 13 behavior notes
+
+- `services/portStream.ts` owns the page-side half of every worker stream:
+  request-id filtering, a long-lived keepalive port, abort, inactivity
+  watchdog and teardown. `chatStream` and `pullModelWithProgress` now only map
+  message types; each lost roughly 60 lines of protocol code.
+- The pull path no longer polls every 100 ms. Progress is delivered through
+  `AsyncQueue`, and abort is handled by a listener instead of being checked
+  between polls, so cancellation is immediate.
+- One deliberate difference: when the worker sends `OLLAMA_PULL_ERROR`, the
+  pull now fails immediately instead of draining already-queued progress
+  first. The worker sends the error last, so nothing user-visible is lost.
+- `tests/portStream.test.ts` (8 cases) uses a `chrome.runtime` stub to lock
+  filtering, abort, watchdog reset/expiry and cleanup on early exit.
 
 ## Known product decisions pending user confirmation
 

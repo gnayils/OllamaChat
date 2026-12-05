@@ -42,7 +42,8 @@ src/
 ├── background/           Service worker: message routing, stream fan-out, DNR setup
 ├── shared/               Typed messaging protocol + embed contract (page ↔ worker)
 ├── services/             Page-side abstractions over the messaging layer
-│   ├── ollama.ts           chatStream async generator (queue + keepalive port)
+│   ├── portStream.ts       worker-stream transport: keepalive, watchdog, abort
+│   ├── ollama.ts           chatStream over portStream; request/response helpers
 │   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts
 │   └── rag/                ingest, embedding, embedClient, retrieve, capability,
 │                           embedModelProvision

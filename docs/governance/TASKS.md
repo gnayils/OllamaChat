@@ -26,27 +26,28 @@ migrated — never when a parallel abstraction merely exists.
 | done | Structured attachment context | `AttachmentSystemMessage`; no `content.includes(...)` in `useChat` |
 | done | Attachment prompt wordings live only in `contextProcessor` | `tabContext` now parses, never writes prompts |
 | done | Contract tests for `@{id}` tab references | `tests/tabContext.test.ts` |
-| done | `strict: true` in all tsconfigs | code already passed; locked in via tsconfig (this batch) |
-| done | Layer boundaries enforced by lint | `eslint.config.js`; probe-tested both directions (this batch) |
-| done | CI workflow running the local baseline | `.github/workflows/ci.yml` (this batch) |
-| done | `TabInfo` out of the protocol module | `types/tabs.ts` (this batch) |
-| done | One host-URL module | `utils/hostUrl.ts`; removes the `hooks → api` import (this batch) |
-| done | Dev harness out of library code | `selfCheck.ts` → `src/dev/` (this batch) |
+| done | `strict: true` in all tsconfigs | code already passed; locked in via tsconfig (f7a2208) |
+| done | Layer boundaries enforced by lint | `eslint.config.js`; probe-tested both directions (f7a2208) |
+| done | CI workflow running the local baseline | `.github/workflows/ci.yml` (f7a2208) |
+| done | `TabInfo` out of the protocol module | `types/tabs.ts` (f7a2208) |
+| done | One host-URL module | `utils/hostUrl.ts`; removes the `hooks → api` import (f7a2208) |
+| done | Dev harness out of library code | `selfCheck.ts` → `src/dev/` (f7a2208) |
 | done | Capability cache + model selection out of `App` | `hooks/useModelSelection`; `pickDefaultModel` tested (2c775e8) |
 | done | One notice banner | `components/NoticeBanner`; three `App` copies deleted (099a885) |
+| done | Contract tests for `formatRetrievedContext` and `partitionIndexes` | `tests/ragContext.test.ts`, 16 cases (1ba3925) |
+| done | One worker-stream transport | `services/portStream.ts`; chat + pull use it, 100 ms poll gone (d6cd235) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Contract tests for `formatRetrievedContext` and `partitionIndexes` | pure functions, cheap to lock |
+| next | Split `Header` into `ModelPicker`, `HostConnectionControl`, `ModeToggles` | 19 props today |
 
 ## Later
 
 | Status | Task | Notes |
 | --- | --- | --- |
 | next | Unify the three anchored-popover implementations (Header ×2, attachment menu) into one hook | behavior-preserving, needs browser check |
-| next | Split `Header` into `ModelPicker`, `HostConnectionControl`, `ModeToggles` | 19 props today |
 | next | Capability cache is keyed by model name only; clear it when the host changes | stale entries for one fetch cycle; needs browser check |
 
 ## Parked / needs a product decision
