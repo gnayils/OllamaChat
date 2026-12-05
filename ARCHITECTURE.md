@@ -131,7 +131,8 @@ npm run rag:selfcheck
 ```
 
 `tests/verifyGate.test.ts` keeps the two workflows calling `verify` instead of
-restating the commands.
+restating the commands, and keeps the release artifact set to the installable
+zip with `fail_on_unmatched_files: true`.
 
 Layer direction is machine-checked, not just documented — see
 `docs/governance/decisions/0001-layering-and-verification.md`.

@@ -107,6 +107,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 48 | No `dark:` variants | one rule covers palette and `dark:` utilities in every file that writes class names; probe-tested | a26ad07 |
 | 49 | Enforced web-search result range | `clampResultCount` + `SEARCH_CONFIG` min/max feed the tool schema; 4 cases | 67365fb |
 | 50 | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted | 963c049 |
+| 51 | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; contract test; probe-tested | 738d4c6 |
 
 ### Batch 5 behavior notes
 
@@ -799,6 +800,21 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Behavior preserved: identical URLs, headers, user agents, parser calls, log
   lines and error copy. No new test: the move has no branches, and the record is
   type-exhaustive; 134 cases stay green.
+
+### Batch 51 behavior notes
+
+- `release.yml` published the zip plus `dist/*` with
+  `fail_on_unmatched_files: false`. That glob captured 71 top-level files — 60+
+  KaTeX fonts among them — but skipped nested bundle files, so the “extra”
+  assets were a non-installable partial copy; the allowance also let a release
+  succeed without the zip.
+- The release now uploads only `ollama-chat-<tag>.zip` and sets
+  `fail_on_unmatched_files: true`, so packaging failure fails the release.
+- `tests/verifyGate.test.ts` parses the `files:` line and asserts the flag; a
+  probe flipping the flag to `false` failed the case, and the restored workflow
+  keeps all 135 cases green.
+- Deliberate release-surface change: published assets shrink to the zip. The
+  extension is installed from that zip, so no user-facing behavior changes.
 
 ## Known product decisions pending user confirmation
 

@@ -74,12 +74,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | Ban `dark:` variants beside the colour tokens | zero uses today; one lint rule covers palette and `dark:` in App, components and icons; probe-tested (a26ad07) |
 | done | Make the web-search result count one enforced contract | `clampResultCount` and the tool schema both read `SEARCH_CONFIG` min/max; 4 cases (67365fb) |
 | done | One HTML search transport | `api/search.searchHtml` + exhaustive engine record; `bing.ts`, `duckduckgo.ts` and the router's copy deleted (963c049) |
+| done | Release only the installable zip | `dist/*` and the unmatched-file allowance gone; `fail_on_unmatched_files: true`; contract test (738d4c6) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Remove the release workflow's unmatched-file allowance | `release.yml` uploads `dist/*` beside the zip with `fail_on_unmatched_files: false`, so a release can silently ship an incomplete asset set |
+| next | Third dead-export pass | after the search and release cleanups, rescan exports for anything with no importer |
 
 ## Later
 
