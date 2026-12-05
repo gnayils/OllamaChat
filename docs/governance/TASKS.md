@@ -23,12 +23,14 @@ migrated — never when a parallel abstraction merely exists.
 | done | `npm test` runner + first baselines | `scripts/run-tests.mjs`, `tsconfig.test.json`, `tests/` |
 | done | Parameter object for `sendMessage` | `SendMessageRequest` / `ComposerSubmission` in `types/messages.ts` |
 | done | One text-file attachment payload type | `TextFileAttachmentPayload` replaces four inline tuples |
+| done | Structured attachment context | `AttachmentSystemMessage`; no `content.includes(...)` in `useChat` |
+| done | Attachment prompt wordings live only in `contextProcessor` | `tabContext` now parses, never writes prompts |
+| done | Contract tests for `@{id}` tab references | `tests/tabContext.test.ts` |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Structured attachment context | no `content.includes('[Referenced Tab]')` |
 | next | `strict: true` | tsconfig.app.json |
 | next | Import-boundary lint rules | see `eslint.config.js` |
 | next | CI workflow | `.github/workflows/ci.yml` |
@@ -41,7 +43,6 @@ migrated — never when a parallel abstraction merely exists.
 | next | Unify the three anchored-popover implementations (Header ×2, attachment menu) into one hook | behavior-preserving, needs browser check |
 | next | Split `Header` into `ModelPicker`, `HostConnectionControl`, `ModeToggles` | 19 props today |
 | next | `App` notice banners → one `NoticeBanner` component | three copies of the same markup |
-| next | Document/extraction prompt strings: `contextProcessor` and `tabContext` wordings | consolidate after batch 8 |
 | next | Contract tests for `formatRetrievedContext` and `partitionIndexes` | pure functions, cheap to lock |
 
 ## Parked / needs a product decision

@@ -60,8 +60,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 4 | Typed message router | exhaustive handler map, zero `as Extract` casts, tab extraction extracted | 0082441 |
 | 5 | One NDJSON reader | chat + pull share `readNdjson`; one chat failure path; timeout reaches `fetch` | 31ac5a6 |
 | 6 | Stream transport | `AsyncQueue` replaces the 100 ms poll; lossy dedupe removed; `npm test` baseline | d7c0002 |
-| 7 | Outgoing message contract | `SendMessageRequest` replaces 7 positional arguments; one text-file payload type | in progress |
-| 8 | Structured attachment context | string-prefix re-parsing removed | pending |
+| 7 | Outgoing message contract | `SendMessageRequest` replaces 7 positional arguments; one text-file payload type | 9debf55 |
+| 8 | Structured attachment context | `AttachmentSystemMessage` replaces string-prefix classification | in progress |
 | 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | pending |
 | 10 | Model capability ownership | capability cache moved out of `App` | pending |
 
@@ -97,6 +97,19 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `TextFileAttachmentPayload` is the single name for the `{name, content, size}`
   tuple that used to be re-declared inline in four files. `ReferencedTextFile`
   stays separate: it is the display record, not the input contract.
+
+### Batch 8 behavior notes
+
+- `processUserContext` returns `AttachmentSystemMessage[]` tagged with
+  `source: 'tab' | 'pdf' | 'text-file'` and an `ephemeral` flag. `useChat` no
+  longer re-classifies the messages with `content.includes('[Referenced Tab]')`
+  and friends, so the prompt wording can change without breaking the history.
+  The wire prompt text is unchanged.
+- One list replaces the previous `systemMessages` + `transientSystemMessages`
+  pair; `ephemeral` is the only thing that separates them, so attachment order
+  is preserved across both.
+- The `@{id}` tab-reference parser now has contract tests
+  (`tests/tabContext.test.ts`).
 
 ## Known product decisions pending user confirmation
 

@@ -206,33 +206,36 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
 
     // Process attachments (tabs, PDFs, text files)
     const contextResult = await processUserContext(content, pdfs, textFiles);
-    
+
     const processedContent = contextResult.processedContent;
-    const tabSystemMessages = contextResult.systemMessages.filter(msg => msg.content.includes('[Referenced Tab]'));
-    const pdfSystemMessages = contextResult.systemMessages.filter(msg => msg.content.includes('[PDF Document]'));
-    const textFileSystemMessages = contextResult.systemMessages.filter(msg => msg.content.includes('[Text File]'));
     const referencedTabs = contextResult.referencedTabs;
     const referencedPdfs = contextResult.referencedPdfs;
     const referencedTextFiles = contextResult.referencedTextFiles;
-
-    // Hoisted above retrieval so Stop also cancels an in-flight retrieval.
-    const docIds = (pdfs ?? []).map(pdf => pdf.docId).filter((docId): docId is string => !!docId);
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
 
     // Context that is specific to this turn is never written to message state:
     // turn one's excerpts (and indexed-document notice) would otherwise still be
     // in the prompt when turn two asks about a different part of the document.
     const ephemeralSystemMessages: Message[] = [];
+    const attachmentSystemMessages: Message[] = [];
 
-    contextResult.transientSystemMessages.forEach((ctxMsg, idx) => {
-      ephemeralSystemMessages.push({
-        id: `ctx-doc-${Date.now()}-${idx}`,
+    contextResult.systemMessages.forEach((ctxMsg, idx) => {
+      const message: Message = {
+        id: `ctx-${ctxMsg.source}-${Date.now()}-${idx}`,
         role: 'system',
         content: ctxMsg.content,
         timestamp: new Date(),
-      });
+      };
+      if (ctxMsg.ephemeral) {
+        ephemeralSystemMessages.push(message);
+      } else {
+        attachmentSystemMessages.push(message);
+      }
     });
+
+    // Hoisted above retrieval so Stop also cancels an in-flight retrieval.
+    const docIds = (pdfs ?? []).map(pdf => pdf.docId).filter((docId): docId is string => !!docId);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     let retrievedContext: RetrievedChunkRef[] | undefined;
 
@@ -292,42 +295,6 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
       referencedTextFiles: referencedTextFiles.length > 0 ? referencedTextFiles : undefined,
       retrievedContext,
     };
-
-    // Create system messages for attachments to persist in conversation history
-    const attachmentSystemMessages: Message[] = [];
-    
-    if (tabSystemMessages.length > 0) {
-      tabSystemMessages.forEach((ctxMsg, idx) => {
-        attachmentSystemMessages.push({
-          id: `ctx-tab-${Date.now()}-${idx}`,
-          role: 'system',
-          content: ctxMsg.content,
-          timestamp: new Date(),
-        });
-      });
-    }
-    
-    if (pdfSystemMessages.length > 0) {
-      pdfSystemMessages.forEach((ctxMsg, idx) => {
-        attachmentSystemMessages.push({
-          id: `ctx-pdf-${Date.now()}-${idx}`,
-          role: 'system',
-          content: ctxMsg.content,
-          timestamp: new Date(),
-        });
-      });
-    }
-    
-    if (textFileSystemMessages.length > 0) {
-      textFileSystemMessages.forEach((ctxMsg, idx) => {
-        attachmentSystemMessages.push({
-          id: `ctx-text-${Date.now()}-${idx}`,
-          role: 'system',
-          content: ctxMsg.content,
-          timestamp: new Date(),
-        });
-      });
-    }
 
     // Add system messages and user message to state
     setMessages((prev) => [...prev, ...attachmentSystemMessages, userMessage]);
