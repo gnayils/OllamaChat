@@ -103,6 +103,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 44 | Dead exports, second pass | `DEFAULT_OLLAMA_BASE_URL`, `MessageHandler`, `embedOne`, `listIndexes`, `ShowModelRequest`, `TIMEOUTS.EMBED_QUERY` deleted | 0bb9dd4 |
 | 45 | One PDF page walk | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the eval harness both call it; 5 cases | 48c9624 |
 | 46 | One verification gate | `npm run verify` is the only gate list; CI and release call it; 3 contract cases | d610166 |
+| 47 | Semantic colour tokens, finished | palette utilities gone from components; `link*` and `surface-destructive*` added; lint rule | aa2525d |
 
 ### Batch 5 behavior notes
 
@@ -728,6 +729,29 @@ convention. See `decisions/0001-layering-and-verification.md`.
   from `node_modules`, which a worktree shares through a symlink, so resolving
   the project root from a test's own location found the main checkout.
 - Behavior preserved: `npm run verify` runs all four commands green.
+
+### Batch 47 behavior notes
+
+- The design system in `styles/globals.css` has semantic roles with light and
+  dark values, yet the chips, the message attachments and the two markdown link
+  renderers still used raw Tailwind palette classes with hand-written `dark:`
+  variants — 58 occurrences and a second colour vocabulary. They now read
+  `surface-header`, `border-primary`, `text-primary`/`text-secondary`,
+  `status-error-*`, `status-warning-*` and `text-muted`.
+- Two roles had no token: links and the chip remove badge. `--link-text`,
+  `--link-text-hover`, `--surface-destructive` and
+  `--surface-destructive-hover` were added. Light values are unchanged
+  (`blue-600`/`blue-800`, `red-500`/`red-600`); the dark link uses `blue-400`
+  because the old `blue-600` measured ~2.9:1 on the dark surface and its
+  `blue-800` hover was effectively invisible.
+- Both markdown link sites now render one `components/ExternalLink`.
+- `eslint.config.js` rejects numbered palette utilities in `src/components` and
+  `src/App.tsx` (`Literal` and `TemplateElement` selectors), so the palette
+  cannot return. Probe-tested with `bg-red-500` and `text-gray-700` (two
+  errors); the migrated tree lints clean.
+- Light-mode chip values move to the nearest token (`gray-50`→`surface-header`,
+  `gray-200`→`border-primary`); dark mode follows the tokens instead of the
+  ad-hoc `dark:` variants. No browser pass was run for this batch.
 
 ## Known product decisions pending user confirmation
 

@@ -70,12 +70,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | Delete dead exports, second pass | five unused exports and `TIMEOUTS.EMBED_QUERY` deleted (0bb9dd4) |
 | done | One PDF page walk for production and the eval harness | `utils/rag/pdfPages.readPdfPages`; `extractPdfPages` and the harness keep only their transports; 5 cases (48c9624) |
 | done | One verification gate for local runs, CI and releases | `npm run verify` in package.json; both workflows call it; 3 contract cases (d610166) |
+| done | Finish the semantic color-token migration | 58 palette classes replaced by tokens; `ExternalLink` is the one link chrome; palette banned by lint (aa2525d) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Finish the semantic color-token migration | 58 raw Tailwind palette classes remain in `AttachmentChip`, `RagIndexChip`, `ReferencedAttachments` and the two markdown links; the design system in `globals.css` predates them |
+| next | Ban `dark:` variants in component code | zero uses today; without the rule the dark palette can regrow next to the CSS-variable roles |
 
 ## Later
 
