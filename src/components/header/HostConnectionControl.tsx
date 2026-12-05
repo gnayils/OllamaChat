@@ -4,8 +4,8 @@
  */
 
 import { useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
+import { PopoverPanel } from '../PopoverPanel';
 
 export interface HostConnectionControlProps {
   hostUrl: string;
@@ -86,30 +86,23 @@ export default function HostConnectionControl({
         {isConnecting ? 'Connecting...' : isConnected ? 'Connected' : 'Connect'}
       </button>
 
-      {/* Portal to body: backdrop-filter on the header would otherwise clip it. */}
-      {isOpen && hostHistory.length > 0 && createPortal((
-        <div
-          ref={dropdownRef}
-          className="fixed glass border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in min-w-[200px] max-w-[400px] max-h-[400px] flex flex-col"
-          style={{ top: position.top, left: position.left }}
-        >
-          <div className="flex-1 overflow-y-auto">
-            {hostHistory.map((address) => (
-              <button
-                key={address}
-                onClick={() => selectHost(address)}
-                className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
-                  isSameHost(hostUrl, address)
-                    ? 'bg-surface-active text-text-on-active'
-                    : 'text-text-primary hover:bg-surface-hover'
-                }`}
-              >
-                <div className="font-medium truncate">{address}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-      ), document.body)}
+      {isOpen && hostHistory.length > 0 && (
+        <PopoverPanel position={position} surfaceRef={dropdownRef}>
+          {hostHistory.map((address) => (
+            <button
+              key={address}
+              onClick={() => selectHost(address)}
+              className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
+                isSameHost(hostUrl, address)
+                  ? 'bg-surface-active text-text-on-active'
+                  : 'text-text-primary hover:bg-surface-hover'
+              }`}
+            >
+              <div className="font-medium truncate">{address}</div>
+            </button>
+          ))}
+        </PopoverPanel>
+      )}
     </div>
   );
 }

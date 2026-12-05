@@ -4,9 +4,9 @@
  */
 
 import { useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 import type { ModelCapabilities, ModelInfo } from '../../types';
+import { PopoverPanel } from '../PopoverPanel';
 
 export interface ModelPickerProps {
   models: ModelInfo[];
@@ -73,73 +73,66 @@ export default function ModelPicker({
         </svg>
       </button>
 
-      {/* Portal to body: backdrop-filter on the header would otherwise clip it. */}
-      {isOpen && models.length > 0 && createPortal((
-        <div
-          ref={dropdownRef}
-          className="fixed glass border border-border-primary rounded-lg shadow-lg overflow-hidden z-50 animate-fade-in min-w-[200px] max-w-[400px] max-h-[400px] flex flex-col"
-          style={{ top: position.top, left: position.left }}
-        >
-          <div className="flex-1 overflow-y-auto">
-            {isLoading ? (
-              <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
-            ) : (
-              models
-                .filter((model) => {
-                  const capabilities = modelCapabilitiesCache[model.name];
-                  // Models without loaded capabilities stay visible; ones that
-                  // are known to be non-text (embedding-only) do not.
-                  return !capabilities?.capabilities || capabilities.capabilities.includes('completion');
-                })
-                .map((model) => {
-                  const capabilities = modelCapabilitiesCache[model.name];
-                  return (
-                    <button
-                      key={model.name}
-                      onClick={() => select(model.name)}
-                      className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
-                        selectedModel === model.name
-                          ? 'bg-surface-active text-text-on-active'
-                          : 'text-text-primary hover:bg-surface-hover'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="font-medium">{model.name}</div>
-                        {capabilities?.contextLength && (
-                          <span className={`text-xs font-medium whitespace-nowrap ${
-                            selectedModel === model.name
-                              ? 'text-text-on-active/70'
-                              : 'text-text-muted'
-                          }`}>
-                            {contextLabel(capabilities.contextLength)}
-                          </span>
-                        )}
-                      </div>
-                      {capabilities?.capabilities && capabilities.capabilities.some(c => c !== 'completion') && (
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          {capabilities.capabilities
-                            .filter((cap) => cap !== 'completion')
-                            .map((cap) => (
-                              <span
-                                key={cap}
-                                className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${
-                                  selectedModel === model.name
-                                    ? 'bg-white/20 text-text-on-active'
-                                    : 'bg-surface-hover text-text-secondary'
-                                }`}
-                              >
-                                {CAPABILITY_LABELS[cap] ?? cap}
-                              </span>
-                            ))}
-                        </div>
+      {isOpen && models.length > 0 && (
+        <PopoverPanel position={position} surfaceRef={dropdownRef}>
+          {isLoading ? (
+            <div className="px-3 py-2 text-sm text-text-secondary">Loading models...</div>
+          ) : (
+            models
+              .filter((model) => {
+                const capabilities = modelCapabilitiesCache[model.name];
+                // Models without loaded capabilities stay visible; ones that
+                // are known to be non-text (embedding-only) do not.
+                return !capabilities?.capabilities || capabilities.capabilities.includes('completion');
+              })
+              .map((model) => {
+                const capabilities = modelCapabilitiesCache[model.name];
+                return (
+                  <button
+                    key={model.name}
+                    onClick={() => select(model.name)}
+                    className={`block w-full text-left px-3 py-2.5 text-sm transition-colors ${
+                      selectedModel === model.name
+                        ? 'bg-surface-active text-text-on-active'
+                        : 'text-text-primary hover:bg-surface-hover'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-medium">{model.name}</div>
+                      {capabilities?.contextLength && (
+                        <span className={`text-xs font-medium whitespace-nowrap ${
+                          selectedModel === model.name
+                            ? 'text-text-on-active/70'
+                            : 'text-text-muted'
+                        }`}>
+                          {contextLabel(capabilities.contextLength)}
+                        </span>
                       )}
-                    </button>
-                  );
-                })
-            )}
-          </div>
-        </div>
-      ), document.body)}
+                    </div>
+                    {capabilities?.capabilities && capabilities.capabilities.some(c => c !== 'completion') && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        {capabilities.capabilities
+                          .filter((cap) => cap !== 'completion')
+                          .map((cap) => (
+                            <span
+                              key={cap}
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${
+                                selectedModel === model.name
+                                  ? 'bg-white/20 text-text-on-active'
+                                  : 'bg-surface-hover text-text-secondary'
+                              }`}
+                            >
+                              {CAPABILITY_LABELS[cap] ?? cap}
+                            </span>
+                          ))}
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+          )}
+        </PopoverPanel>
+      )}
     </div>
   );
 }
