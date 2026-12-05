@@ -13,6 +13,7 @@
  */
 
 import { TIMEOUTS } from '../constants/timeouts';
+import { streamPortName } from '../shared/streamPort';
 import { AsyncQueue } from '../utils/asyncQueue';
 
 export interface PortStreamOptions {
@@ -63,7 +64,7 @@ export async function* portStream<T extends { requestId?: string }>(
   chrome.runtime.onMessage.addListener(messageListener);
   signal?.addEventListener('abort', abortListener, { once: true });
 
-  const port = chrome.runtime.connect({ name: `ollama-stream-${requestId}` });
+  const port = chrome.runtime.connect({ name: streamPortName(requestId) });
   const keepaliveInterval = setInterval(() => {
     try {
       port.postMessage({ type: 'keepalive' });

@@ -12,6 +12,7 @@ import { searchBing } from '../api/search/bing';
 import { SEARCH_CONFIG } from '../constants/search';
 import { isOversizeRejection } from '../shared/embedContract';
 import { sendStreamMessage } from '../shared/messaging';
+import { streamRequestId } from '../shared/streamPort';
 import { handleChatStream, handleModelPull } from './ollamaService';
 import { StreamJobs } from './streamJobs';
 import { extractTabContent, listTabs } from './tabs';
@@ -171,9 +172,8 @@ export function setupMessageRouter(): void {
   });
 
   chrome.runtime.onConnect.addListener((port) => {
-    if (!port.name.startsWith('ollama-stream-')) return;
-
-    const requestId = port.name.replace('ollama-stream-', '');
+    const requestId = streamRequestId(port.name);
+    if (requestId === null) return;
     logger.log('[Message Router] Port connected for streaming:', requestId);
 
     // The page pings to keep the worker alive; receiving them is the whole point.
