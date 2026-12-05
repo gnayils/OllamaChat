@@ -5,7 +5,7 @@
 
 import { OLLAMA_ENDPOINTS } from '../../constants/ollama';
 import { TIMEOUTS } from '../../constants/timeouts';
-import { ApiError, buildApiUrl, safeFetch, withDeadline } from '../utils';
+import { ApiError, buildApiUrl, safeFetch, toApiError, withDeadline } from '../utils';
 import { readNdjson } from '../ndjson';
 import { logger } from '../../utils/logger';
 import type {
@@ -32,7 +32,7 @@ export async function fetchModels(hostUrl: string, timeoutMs = TIMEOUTS.API_DEFA
     const response = await safeFetch(url, {
       method: 'GET',
       signal,
-    });
+    }, 'Failed to fetch models');
 
     const data: ModelsResponse = await response.json();
     return data.models || [];
@@ -75,7 +75,7 @@ export async function getModelCapabilities(
       method: 'POST',
       body: JSON.stringify({ name: modelName }),
       signal,
-    });
+    }, `Failed to fetch capabilities for ${modelName}`);
 
     return (await response.json()) as ShowModelResponse;
   });
@@ -116,40 +116,6 @@ export async function getModelCapabilities(
     capabilities,
     contextLength
   };
-}
-
-/**
- * Pull Ollama's real reason out of a failed response.
- * safeFetch discards the body, which is exactly where Ollama puts
- * {"error":"model 'x' not found"} — so embed and pull do not use safeFetch.
- */
-function describeOllamaError(body: string): string | undefined {
-  if (!body) return undefined;
-
-  try {
-    const parsed = JSON.parse(body) as { error?: string };
-    if (typeof parsed.error === 'string' && parsed.error.length > 0) {
-      return parsed.error;
-    }
-  } catch {
-    // Not JSON; fall through to the raw-text case.
-  }
-
-  const trimmed = body.trim();
-  return trimmed.length > 0 && trimmed.length <= 500 ? trimmed : undefined;
-}
-
-async function toApiError(response: Response, context: string): Promise<ApiError> {
-  let bodyText = '';
-  try {
-    bodyText = await response.text();
-  } catch {
-    // Body already consumed or unreadable; the status line is still useful.
-  }
-
-  const detail = describeOllamaError(bodyText);
-  const message = detail ? `${context}: ${detail}` : `${context}: HTTP ${response.status} ${response.statusText}`;
-  return new ApiError(message, response.status, bodyText);
 }
 
 /**
