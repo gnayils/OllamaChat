@@ -79,6 +79,8 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 20 | Document routing | `services/rag/documentRoute`; stuff/index/defer + weighted ceiling + docId in one tested rule | cdd6390 |
 | 21 | One origin derivation | composer hands the tab URL to `hostPermission`; `parseHost` contract pinned | 5464d79 |
 | 22 | Enforceable properties | lint rejects React below hooks/, `chrome.*` in api/, `console.*` outside the logger | 7c22f47 |
+| 23 | One request deadline | `api/utils.withDeadline`; four hand-rolled controllers deleted | a72c07c |
+| 24 | Tunable SSOT | search default lives only in `SEARCH_CONFIG`; textarea ceiling named once | 5aa30b5 |
 
 ### Batch 5 behavior notes
 
@@ -319,6 +321,27 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - Each rule was probe-tested with a temporary violating file and confirmed to
   fire; the probes were deleted before the commit. The existing code already
   satisfied all three, so no production file changed.
+
+### Batch 23 behavior notes
+
+- `api/utils.withDeadline` owns the request deadline: it creates the signal,
+  links a caller's signal (including one that aborted before the call), and
+  releases the timer and listener. `fetchModels`, `checkConnection`,
+  `getModelCapabilities` and `embedBatch` no longer hand-roll controllers.
+- Behavior preserved: the deadline still covers response-body parsing, and
+  `embedBatch`'s legacy fallback stays inside the same deadline. The timeout
+  → abort → `AbortError` path is unchanged for every caller.
+- `tests/withDeadline.test.ts` (4 cases) covers the value path, the timeout,
+  a caller abort and a pre-aborted caller.
+
+### Batch 24 behavior notes
+
+- `services/webSearch` had a private `{ maxResults: 5 }` beside
+  `SEARCH_CONFIG.DEFAULT_MAX_RESULTS`, so the default result count had two
+  homes. The private copy is deleted; behavior is identical.
+- `RichTextInputArea` named its 200px grow-then-scroll ceiling once.
+- `constants/chat` referred to `executeChatRounds`, a function that no longer
+  exists after batch 16; the comment now points at `runChatTurn`.
 
 ## Known product decisions pending user confirmation
 

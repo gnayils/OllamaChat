@@ -45,12 +45,14 @@ migrated — never when a parallel abstraction merely exists.
 | done | One routing rule for extracted documents | `services/rag/documentRoute`; `PendingRagDoc` carries its `docId`; 6 cases (cdd6390) |
 | done | One origin derivation for tab permissions | composer passes `tab.url`; `parseHost` contract tested (5464d79) |
 | done | Enforce framework-free lower layers, chrome-free api, logger-only console | three lint rules, probe-tested (7c22f47) |
+| done | One request deadline in `api/` | `withDeadline`; four hand-rolled controllers deleted; 4 cases (a72c07c) |
+| done | One home for the search default and the textarea ceiling | `SEARCH_CONFIG` only; stale `runChatTurn` reference fixed (5aa30b5) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One request-deadline primitive in `api/` | four handlers hand-roll `AbortController` + timer + cleanup |
+| next | One fire-and-forget stream job helper in `messageRouter` | chat and pull repeat the controller/catch/finally scaffolding |
 
 ## Later
 
