@@ -84,6 +84,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 25 | Stream job lifecycle | `background/streamJobs`; the router's controller map is gone | dc1143f |
 | 26 | One failed-response adapter | `api/utils.toApiError`; `safeFetch` stops discarding Ollama's reason | 42ffb96 |
 | 27 | Turn preparation out of React | `services/turnContext`; one per-turn abort signal; dead marker helper deleted | bde8bfe |
+| 28 | One extraction assessment | `documentRoute` assesses once; `docId`/`capability` travel into ingest | e8e11c1 |
 
 ### Batch 5 behavior notes
 
@@ -407,6 +408,27 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `tests/turnContext.test.ts` (8 cases) covers persisted-vs-ephemeral ordering,
   refs, the fallback query, processed-content queries, retrieval skips,
   retrieval failure, and cancellation before and during retrieval.
+
+### Batch 28 behavior notes
+
+- `routeExtractedDocument` now owns the extraction assessment as well as the
+  stuff / index / defer decision, and returns the `capability` it decided on.
+  Previously the composer computed it for the route, `useRagIndex.startIndex`
+  recomputed it to register a blocked document, and `ingestDocument`
+  recomputed it again for the index record — three judgements on the same
+  extract.
+- The route's `docId` was also re-derived inside `ingestDocument`; it now
+  travels through `IndexRequest` and `IngestRequest`, so the attachment and the
+  index cannot disagree about which document they describe.
+- `totalChars` left `IndexRequest`, `PendingRagDoc` and `IngestRequest`: the
+  assessment was its only reader. The route input still carries it, because
+  that is where the assessment reads it.
+- Behavior preserved: the same extractions take the same routes, a blocked
+  document still registers its reason without an embedding model, and a
+  non-blocking warning still rides on the index.
+- `tests/documentRoute.test.ts` now builds real extraction profiles (clean,
+  no-text, heavy glyph loss, warning) instead of passing a fabricated
+  capability, so it exercises the composed route + assessment rule (7 cases).
 
 ## Known product decisions pending user confirmation
 

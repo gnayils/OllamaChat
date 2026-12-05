@@ -50,12 +50,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One lifecycle for fire-and-forget stream jobs | `background/streamJobs.StreamJobs`; router controller map deleted; 6 cases (dc1143f) |
 | done | One failure description for HTTP responses | `api/utils.toApiError` + `safeFetch` context; `NetworkError` deleted; 8 cases (42ffb96) |
 | done | Turn preparation outside React | `services/turnContext`; one per-turn abort signal; dead `isRetrievedContextMessage` deleted; 8 cases (bde8bfe) |
+| done | One extraction assessment and one `docId` | `documentRoute` assesses; `capability`/`docId` travel to ingest; `totalChars` deleted from the requests (e8e11c1) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Audit `useAttachments` for duplicated extraction/install paths | the hook keeps state and side effects; check whether the pending-install effect repeats the addPdf logic |
+| next | Audit the embed-model install path (`useEmbedModel` ↔ `embedModelProvision`) | check whether install-state transitions are duplicated between the hook and the service |
 
 ## Later
 

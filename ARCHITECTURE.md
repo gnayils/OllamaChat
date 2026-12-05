@@ -48,7 +48,7 @@ src/
 │   ├── ollama.ts           chatStream over portStream; request/response helpers
 │   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts
 │   └── rag/                ingest, embedding, embedClient, retrieve, capability,
-│                           documentRoute (stuff/index/defer), embedModelProvision
+│                           documentRoute (assess + stuff/index/defer), embedModelProvision
 ├── hooks/                useChat (state + per-turn abort; assembly is in services),
 │                         useHostConnection, useRagIndex, useEmbedModel,
 │                         useModelSelection (capability cache + gated toggles),
