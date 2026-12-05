@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { fetchModels, checkOllamaConnection } from '../services/ollama';
 import { normalizeHostUrl } from '../api/utils';
-import { requestHostPermission, hasHostPermission } from '../utils/hostPermission';
+import { DEFAULT_OLLAMA_HOST } from '../constants/ollama';
+import { requestHostPermission, hasHostPermission, isLoopbackHost } from '../utils/hostPermission';
 import { getHostHistory, addHostToHistory, getMostRecentHost } from '../utils/hostHistory';
 import type { ModelInfo } from '../types';
 import { logger } from '../utils/logger';
@@ -21,10 +22,8 @@ interface UseHostConnectionReturn {
   clearConnectionError: () => void;
 }
 
-const DEFAULT_HOST = 'localhost:11434';
-
 export function useHostConnection(): UseHostConnectionReturn {
-  const [hostUrl, setHostUrl] = useState<string>(() => getMostRecentHost() ?? DEFAULT_HOST);
+  const [hostUrl, setHostUrl] = useState<string>(() => getMostRecentHost() ?? DEFAULT_OLLAMA_HOST);
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -55,16 +54,14 @@ export function useHostConnection(): UseHostConnectionReturn {
       // Normalize URL using utility function
       const finalUrl = normalizeHostUrl(hostUrl);
 
-      // Check if we need to request permission for this host
-      // Skip permission check for localhost and 127.0.0.1 (already in host_permissions)
-      const isLocalhost = finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1');
-      
-      if (!isLocalhost) {
+      // Check if we need to request permission for this host.
+      // Loopback hosts are already covered by the manifest's host_permissions.
+      if (!isLoopbackHost(finalUrl)) {
         const hasPermission = await hasHostPermission(finalUrl);
         
         if (!hasPermission) {
           logger.log('[useHostConnection] Requesting permission for:', finalUrl);
-          const granted = await requestHostPermission(hostUrl);
+          const granted = await requestHostPermission(finalUrl);
           
           if (!granted) {
             setConnectionError('Permission denied. Please allow access to the Ollama server to continue.');
