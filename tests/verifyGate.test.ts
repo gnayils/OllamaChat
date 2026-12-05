@@ -38,3 +38,17 @@ test('the release verifies before it packages', () => {
     'the release packages before verifying'
   );
 });
+
+test('the release publishes only the installable zip', () => {
+  const release = read(WORKFLOWS[1]);
+  assert.match(
+    release,
+    /^[ \t]*files:[ \t]*ollama-chat-\$\{\{ github\.ref_name \}\}\.zip[ \t]*$/m,
+    'the zip is no longer the only published artifact'
+  );
+  assert.match(
+    release,
+    /fail_on_unmatched_files: true/,
+    'a missing zip must fail the release instead of publishing without an artifact'
+  );
+});
