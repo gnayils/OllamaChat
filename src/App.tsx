@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import Header from './components/Header';
 import MessageList from './components/MessageList';
+import NoticeBanner from './components/NoticeBanner';
 import RichTextInputArea from './components/RichTextInputArea';
 import { useHostConnection } from './hooks/useHostConnection';
 import { useChat } from './hooks/useChat';
@@ -140,46 +141,17 @@ function App() {
         {/* Stacked so simultaneous notices do not overlap on the same line. */}
         <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 flex flex-col">
           {connectionError && (
-            <div className="backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
-              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p className="text-sm">{connectionError}</p>
-              </div>
-            </div>
+            <NoticeBanner tone="warning">{connectionError}</NoticeBanner>
           )}
 
           {embedModelInstall.status === 'error' && (
-            <div className="backdrop-blur-md border-b border-status-warning-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-warning-surface) 40%, var(--surface-glass))' }}>
-              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-warning-text">
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p className="text-sm">Embedding model install failed: {embedModelInstall.error}</p>
-                <button
-                  type="button"
-                  onClick={dismissEmbedModelError}
-                  className="flex-shrink-0 hover:opacity-70 transition-opacity"
-                  title="Dismiss"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-            </div>
+            <NoticeBanner tone="warning" onDismiss={dismissEmbedModelError}>
+              Embedding model install failed: {embedModelInstall.error}
+            </NoticeBanner>
           )}
 
           {chatError && (
-            <div className="backdrop-blur-md border-b border-status-error-border px-4 py-3" style={{ backgroundColor: 'color-mix(in srgb, var(--status-error-surface) 40%, var(--surface-glass))' }}>
-              <div className="max-w-4xl mx-auto flex items-center justify-center gap-2 text-status-error-text">
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p className="text-sm">Chat error: {chatError}</p>
-              </div>
-            </div>
+            <NoticeBanner tone="error">Chat error: {chatError}</NoticeBanner>
           )}
         </div>
 
