@@ -102,16 +102,26 @@ No duplicated capability state.
 
 ## Verification
 
-Every change must keep this gate green; CI (`.github/workflows/ci.yml`) runs the
-same five commands on every push to `main` and every pull request:
+Every change must keep this gate green. The list lives once, in `package.json`'s
+`verify` script; CI runs it on every push to `main` and every pull request, and
+the release workflow runs it before packaging, so a tag cannot ship an
+unverified bundle:
 
 ```
-npx tsc -b          # includes tests; strict everywhere
+npm run verify
+```
+
+What it runs, in order:
+
+```
 npm run lint        # eslint .: layer direction, framework-free lower layers, logger-only console
 npm test            # node:test baselines (tests/*.test.ts)
-npm run build       # page + worker + manifest + KaTeX/PDF assets
+npm run build       # tsc -b (app, worker, tests; strict everywhere) then the Vite bundle
 npm run rag:selfcheck
 ```
+
+`tests/verifyGate.test.ts` keeps the two workflows calling `verify` instead of
+restating the commands.
 
 Layer direction is machine-checked, not just documented — see
 `docs/governance/decisions/0001-layering-and-verification.md`.

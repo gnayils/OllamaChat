@@ -41,5 +41,11 @@ for (const file of files) {
   });
 }
 
-const result = spawnSync(process.execPath, ['--test', ...bundles], { stdio: 'inherit' });
+// Bundles live under node_modules, which a worktree may share through a
+// symlink; tests that read project files use this root rather than resolving
+// paths from their own location.
+const result = spawnSync(process.execPath, ['--test', ...bundles], {
+  stdio: 'inherit',
+  env: { ...process.env, PROJECT_ROOT: root },
+});
 process.exit(result.status ?? 1);
