@@ -7,27 +7,18 @@
  */
 
 import { postExtensionMessage, sendExtensionMessage } from '../../shared/messaging';
+import type { ExtensionStreamResponse } from '../../shared/messaging';
 import { TIMEOUTS } from '../../constants/timeouts';
 import { logger } from '../../utils/logger';
 import { createId } from '../../utils/id';
 import { portStream } from '../portStream';
 
-/** One /api/pull progress line, forwarded from the service worker. */
+/** One /api/pull progress line, as the install state consumes it. */
 export interface PullProgressUpdate {
   status?: string;
   digest?: string;
   total?: number;
   completed?: number;
-}
-
-interface PullStreamMessage {
-  type?: string;
-  requestId?: string;
-  status?: string;
-  digest?: string;
-  total?: number;
-  completed?: number;
-  error?: string;
 }
 
 /**
@@ -91,7 +82,7 @@ export async function pullModelWithProgress(
 
   logger.log('[RAG] Starting model pull:', model, 'requestId:', requestId);
 
-  const messages = portStream<PullStreamMessage>({
+  const messages = portStream<ExtensionStreamResponse>({
     requestId,
     signal,
     abortMessage: 'Model pull aborted',
