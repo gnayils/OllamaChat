@@ -21,10 +21,10 @@ import { RAG_THRESHOLD_CHARS } from '../../constants/rag';
 import { makeDocId } from '../../utils/rag/chunker';
 import { contextWeight } from '../../utils/rag/cjk';
 import { assessExtraction } from './capability';
-import type { DocumentCapability, GlyphLossReport, PdfPage, ScriptCensus } from '../../types';
+import type { DocumentCapability, FileIdentity, GlyphLossReport, PdfPage, ScriptCensus } from '../../types';
 
 export interface ExtractedDocument {
-  file: { name: string; size: number; lastModified: number };
+  file: FileIdentity;
   pages: PdfPage[];
   totalChars: number;
   pageCount: number;

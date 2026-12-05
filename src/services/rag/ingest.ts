@@ -30,6 +30,7 @@ import { embedChildren, type EmbeddedChild } from './embedding';
 import { embedTexts } from './embedClient';
 import type {
   DocumentCapability,
+  FileIdentity,
   GlyphLossReport,
   IndexedChunk,
   IngestOutcome,
@@ -43,7 +44,7 @@ export interface IngestRequest {
   docId: string;
   /** The router's extraction assessment; never re-derived here. */
   capability: DocumentCapability | null;
-  file: { name: string; size: number; lastModified: number };
+  file: FileIdentity;
   pages: PdfPage[];
   pageCount: number;
   census: ScriptCensus;

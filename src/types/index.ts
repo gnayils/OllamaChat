@@ -50,6 +50,7 @@ export type { TabInfo } from './tabs';
 export type {
   PdfPage,
   PdfPageExtractResult,
+  FileIdentity,
   ScriptCensus,
   ScriptTag,
   GlyphLossReport,

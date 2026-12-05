@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { TabInfo } from '../../types';
+import type { PdfPageExtractResult, RagAttachmentState, TabInfo } from '../../types';
 import { extractPdfPages, formatPagesForContext, isValidPdf } from '../../utils/pdfProcessor';
 import { extractTextFileContent, isValidTextFile } from '../../utils/textFileProcessor';
 import { routeExtractedDocument } from '../../services/rag/documentRoute';
+import type { DocumentRoute } from '../../services/rag/documentRoute';
 import { useRagIndex } from '../../hooks/useRagIndex';
-import { EMBED_MODEL } from '../../constants/rag';
 import { logger } from '../../utils/logger';
 import { createId } from '../../utils/id';
-import type { RagAttachmentState } from '../../types';
 import type {
   Attachment,
   ImageAttachment,
@@ -16,6 +15,23 @@ import type {
   RagComposerProps,
   TextFileAttachment,
 } from './types';
+
+/** The index request for a routed document that wants one. */
+function toPendingDoc(
+  route: Extract<DocumentRoute, { kind: 'index' | 'defer' }>,
+  extracted: PdfPageExtractResult,
+  file: File
+): PendingRagDoc {
+  return {
+    docId: route.docId,
+    capability: route.capability,
+    file,
+    pages: extracted.pages,
+    pageCount: extracted.pageCount,
+    census: extracted.census,
+    glyphLoss: extracted.glyphLoss,
+  };
+}
 
 export interface UseAttachmentsReturn {
   attachments: Attachment[];
@@ -110,15 +126,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
         // No model yet: hold the document back and ask for the download.
         // Nothing is attached, so declining leaves the composer untouched.
         setAttachments(prev => prev.filter(att => att.id !== id));
-        setPendingRagDocs(prev => [...prev, {
-          docId: route.docId,
-          capability: route.capability,
-          file,
-          pages: result.pages,
-          pageCount: result.pageCount,
-          census: result.census,
-          glyphLoss: result.glyphLoss,
-        }]);
+        setPendingRagDocs(prev => [...prev, toPendingDoc(route, result, file)]);
         setInstallDialogOpen(true);
         return;
       }
@@ -132,16 +140,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
       });
 
       if (route.kind === 'index') {
-        startIndex({
-          docId: route.docId,
-          capability: route.capability,
-          file,
-          pages: result.pages,
-          pageCount: result.pageCount,
-          census: result.census,
-          glyphLoss: result.glyphLoss,
-          embedModel: EMBED_MODEL,
-        });
+        startIndex(toPendingDoc(route, result, file));
         if (result.emptyPageCount > 0) {
           logger.warn('[useAttachments]', file.name, 'had', result.emptyPageCount, 'pages with no text layer');
         }
@@ -239,16 +238,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
     setAttachments(prev => [...prev, ...added]);
 
     for (const doc of pendingRagDocs) {
-      startIndex({
-        docId: doc.docId,
-        capability: doc.capability,
-        file: doc.file,
-        pages: doc.pages,
-        pageCount: doc.pageCount,
-        census: doc.census,
-        glyphLoss: doc.glyphLoss,
-        embedModel: EMBED_MODEL,
-      });
+      startIndex(doc);
     }
 
     setPendingRagDocs([]);
