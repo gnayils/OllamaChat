@@ -14,6 +14,8 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_MODEL_CAPABILITIES } from '../constants/ollama';
 import { getModelCapabilities } from '../services/ollama';
 import { logger } from '../utils/logger';
+import { capabilitiesForHost, emptyCapabilityCache, withCapabilities } from '../utils/modelCapabilityCache';
+import type { CapabilityCache } from '../utils/modelCapabilityCache';
 import { pickDefaultModel } from '../utils/modelSelection';
 import type { ModelCapabilities, ModelInfo } from '../types';
 
@@ -38,7 +40,16 @@ export function useModelSelection(
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
-  const [capabilitiesByModel, setCapabilitiesByModel] = useState<Record<string, ModelCapabilities>>({});
+  const [capabilityCache, setCapabilityCache] = useState<CapabilityCache>(() => emptyCapabilityCache(fullHostUrl));
+
+  // A capability entry describes a model *on one host*. Reset in render, like
+  // the derived-state adjustments below, so the first render after a host
+  // change cannot expose the previous host's entries.
+  if (capabilityCache.hostUrl !== fullHostUrl) {
+    setCapabilityCache(emptyCapabilityCache(fullHostUrl));
+  }
+
+  const capabilitiesByModel = capabilitiesForHost(capabilityCache, fullHostUrl);
 
   // Fetch each model's capabilities once. A failed fetch leaves the model out
   // of the cache, so the next pass retries it instead of caching the failure.
@@ -62,7 +73,7 @@ export function useModelSelection(
       );
 
       if (!cancelled && Object.keys(updates).length > 0) {
-        setCapabilitiesByModel((prev) => ({ ...prev, ...updates }));
+        setCapabilityCache((prev) => withCapabilities(prev, fullHostUrl, updates));
       }
     };
 
