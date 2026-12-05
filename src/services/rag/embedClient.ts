@@ -9,6 +9,7 @@
 import { sendExtensionMessage } from '../../shared/messaging';
 import { TIMEOUTS } from '../../constants/timeouts';
 import { logger } from '../../utils/logger';
+import { createId } from '../../utils/id';
 import { portStream } from '../portStream';
 
 /** One /api/pull progress line, forwarded from the service worker. */
@@ -86,7 +87,7 @@ export async function pullModelWithProgress(
   options: { signal?: AbortSignal; onProgress?: (progress: PullProgressUpdate) => void } = {}
 ): Promise<void> {
   const { signal, onProgress } = options;
-  const requestId = `pull-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const requestId = createId('pull');
 
   logger.log('[RAG] Starting model pull:', model, 'requestId:', requestId);
 

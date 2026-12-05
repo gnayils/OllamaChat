@@ -4,6 +4,7 @@ import { runChatTurn } from '../services/chatTurn';
 import { prepareTurnContext } from '../services/turnContext';
 import { webSearchToolDefinition } from '../services/webSearch';
 import { logger } from '../utils/logger';
+import { createId } from '../utils/id';
 import { errorMessage, isAbortError } from '../utils/errors';
 
 export interface UseChatOptions {
@@ -96,7 +97,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
     setIsLoading(true);
     setError(null);
 
-    const assistantMessageId = (Date.now() + 1).toString();
+    const assistantMessageId = createId('assistant');
     const assistantMessage: Message = {
       id: assistantMessageId,
       role: 'assistant',

@@ -4,6 +4,7 @@ import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo } from '..
 import { DEFAULT_MODEL_CAPABILITIES } from '../constants/ollama';
 import { TIMEOUTS } from '../constants/timeouts';
 import { logger } from '../utils/logger';
+import { createId } from '../utils/id';
 import { portStream } from './portStream';
 
 /**
@@ -30,7 +31,7 @@ export async function* chatStream(
   hostUrl?: string,
   signal?: AbortSignal
 ): AsyncGenerator<ChatResponse, void, unknown> {
-  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const requestId = createId('chat');
   logger.log('[Ollama] Starting chat stream with requestId:', requestId);
   logger.log('[Ollama] Request model:', request.model);
 

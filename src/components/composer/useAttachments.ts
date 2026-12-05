@@ -6,6 +6,7 @@ import { routeExtractedDocument } from '../../services/rag/documentRoute';
 import { useRagIndex } from '../../hooks/useRagIndex';
 import { EMBED_MODEL } from '../../constants/rag';
 import { logger } from '../../utils/logger';
+import { createId } from '../../utils/id';
 import type { RagAttachmentState } from '../../types';
 import type {
   Attachment,
@@ -15,8 +16,6 @@ import type {
   RagComposerProps,
   TextFileAttachment,
 } from './types';
-
-const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
 export interface UseAttachmentsReturn {
   attachments: Attachment[];
@@ -64,7 +63,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
       const base64 = event.target?.result as string;
       const base64Data = base64.split(',')[1];
       setAttachments(prev => [...prev, {
-        id: newId('image'),
+        id: createId('image'),
         type: 'image',
         name,
         base64: base64Data,
@@ -75,7 +74,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
   };
 
   const addPdf = async (file: File) => {
-    const id = newId('pdf');
+    const id = createId('pdf');
     setAttachments(prev => [...prev, {
       id,
       type: 'pdf',
@@ -154,7 +153,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
   };
 
   const addTextFile = async (file: File) => {
-    const id = newId('textfile');
+    const id = createId('textfile');
     setAttachments(prev => [...prev, {
       id,
       type: 'textFile',
@@ -191,7 +190,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
     setAttachments(prev => {
       if (prev.some(att => att.type === 'tab' && att.tab.id === tab.id)) return prev;
       return [...prev, {
-        id: newId('tab'),
+        id: createId('tab'),
         type: 'tab',
         tab,
         timestamp: Date.now(),
@@ -227,7 +226,7 @@ export function useAttachments(supportsImages: boolean, rag: RagComposerProps): 
 
     const now = Date.now();
     const added: Attachment[] = pendingRagDocs.map(doc => ({
-      id: newId('pdf'),
+      id: createId('pdf'),
       type: 'pdf',
       name: doc.file.name,
       file: doc.file,

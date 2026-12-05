@@ -12,6 +12,7 @@
  */
 
 import { logger } from '../utils/logger';
+import { createId } from '../utils/id';
 import { contextBudgetChars, formatRetrievedContext, retrieveContext } from './rag/retrieve';
 import { processUserContext } from './contextProcessor';
 import type {
@@ -85,9 +86,9 @@ export async function prepareTurnContext(
   const attachmentSystemMessages: Message[] = [];
   const ephemeralSystemMessages: Message[] = [];
 
-  contextResult.systemMessages.forEach((ctxMsg, idx) => {
+  contextResult.systemMessages.forEach((ctxMsg) => {
     const message: Message = {
-      id: `ctx-${ctxMsg.source}-${Date.now()}-${idx}`,
+      id: createId(`ctx-${ctxMsg.source}`),
       role: 'system',
       content: ctxMsg.content,
       timestamp: new Date(),
@@ -128,7 +129,7 @@ export async function prepareTurnContext(
       });
       retrievedContext = formatted.refs.length > 0 ? formatted.refs : undefined;
       ephemeralSystemMessages.push({
-        id: `ctx-rag-${Date.now()}`,
+        id: createId('ctx-rag'),
         role: 'system',
         content: formatted.text,
         timestamp: new Date(),
@@ -146,7 +147,7 @@ export async function prepareTurnContext(
   }
 
   const userMessage: Message = {
-    id: Date.now().toString(),
+    id: createId('user'),
     role: 'user',
     content: contextResult.processedContent,
     images: images && images.length > 0 ? images : undefined,
