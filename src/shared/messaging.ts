@@ -3,7 +3,7 @@
  * Type-safe discriminated unions for all extension message passing
  */
 
-import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchResult, TabInfo } from '../types';
+import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchEngine, SearchResult, TabInfo } from '../types';
 import { TIMEOUTS } from '../constants/timeouts';
 import { logger } from '../utils/logger';
 import { toError } from '../utils/errors';
@@ -16,7 +16,7 @@ export interface WebSearchRequest {
   type: 'WEB_SEARCH';
   query: string;
   maxResults: number;
-  engine: string;
+  engine: SearchEngine;
 }
 
 export interface OllamaFetchModelsRequest {

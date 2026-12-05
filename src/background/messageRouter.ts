@@ -17,12 +17,25 @@ import { handleChatStream, handleModelPull } from './ollamaService';
 import { StreamJobs } from './streamJobs';
 import { extractTabContent, listTabs } from './tabs';
 import type { ExtensionRequest, ResponseByRequestType } from '../shared/messaging';
-import type { SearchEngine } from '../types/search';
+import type { SearchEngine, SearchResult } from '../types/search';
 import { logger } from '../utils/logger';
 import { errorMessage } from '../utils/errors';
 
 // Stream jobs live until their port disconnects; the map is owned by StreamJobs.
 const streamJobs = new StreamJobs();
+
+/**
+ * One entry per engine: the parser and the name its failure copy uses. The
+ * record makes the vocabulary exhaustive — a third engine fails type-checking
+ * until it is handled here.
+ */
+const SEARCH_ENGINES: Record<
+  SearchEngine,
+  { label: string; search: (query: string, maxResults: number) => Promise<SearchResult[]> }
+> = {
+  bing: { label: 'Bing', search: searchBing },
+  duckduckgo: { label: 'DuckDuckGo', search: searchDuckDuckGo },
+};
 
 type RequestOf<K extends ExtensionRequest['type']> = Extract<ExtensionRequest, { type: K }>;
 
@@ -33,18 +46,14 @@ type Handler<K extends ExtensionRequest['type']> = (
 
 const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
   WEB_SEARCH: async ({ query, maxResults, engine }) => {
-    const searchEngine: SearchEngine = (engine as SearchEngine) || SEARCH_CONFIG.DEFAULT_ENGINE;
+    const { label, search } = SEARCH_ENGINES[engine || SEARCH_CONFIG.DEFAULT_ENGINE];
 
     try {
-      const results =
-        searchEngine === 'bing'
-          ? await searchBing(query, maxResults)
-          : await searchDuckDuckGo(query, maxResults);
-      return { results };
+      return { results: await search(query, maxResults) };
     } catch (error) {
       const message = errorMessage(error, 'Unknown error');
       throw new Error(
-        `Web search failed: ${message}. ${searchEngine === 'bing' ? 'Bing' : 'DuckDuckGo'} may be blocking automated requests. Please try again later or use a different search query.`
+        `Web search failed: ${message}. ${label} may be blocking automated requests. Please try again later or use a different search query.`
       );
     }
   },
