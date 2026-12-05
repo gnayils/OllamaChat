@@ -52,7 +52,7 @@ import {
   putIndex,
   searchIndexes,
 } from '../utils/rag/vectorStore';
-import { contextBudgetChars, formatRetrievedContext } from '../services/rag/retrieve';
+import { RETRIEVED_CONTEXT_MARKER, contextBudgetChars, formatRetrievedContext } from '../services/rag/retrieve';
 import type { GlyphLossReport, IndexedChunk, PdfPage, RetrievalResult, VectorIndex } from '../types';
 
 let failures = 0;
@@ -639,11 +639,11 @@ function checkBudget(): void {
     formatted.refs.length > 0 && formatted.refs.length < results.length,
     'the character budget must actually drop chunks'
   );
-  check(formatted.text.startsWith('[Retrieved Context]'), 'the injected block must start with its anchor marker');
+  check(formatted.text.startsWith(RETRIEVED_CONTEXT_MARKER), 'the injected block must start with its anchor marker');
 
   const noMatch = formatRetrievedContext([], 2500, { bestScore: 0.21 });
   check(noMatch.refs.length === 0, 'an empty result set must produce no refs');
-  check(noMatch.text.startsWith('[Retrieved Context]'), 'the no-match block must still start with its anchor marker');
+  check(noMatch.text.startsWith(RETRIEVED_CONTEXT_MARKER), 'the no-match block must still start with its anchor marker');
   check(noMatch.text.includes('0.21'), 'the no-match block must report the best score');
   check(noMatch.text.includes(String(RAG_MIN_SCORE)), 'the no-match block must name the score threshold');
 
