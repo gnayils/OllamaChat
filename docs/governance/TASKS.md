@@ -65,12 +65,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | Remove dead surface from `useRagIndex` | `clearStatus` and `IndexRequest.embedModel` deleted; `PendingRagDoc = IndexRequest` (10102ec) |
 | done | One search-engine vocabulary | `WebSearchRequest.engine` is `SearchEngine`; one exhaustive `SEARCH_ENGINES` map; probe-tested (a9606d5) |
 | done | One cancellation representation per turn | `ChatTurnParams.isCancelled` deleted; the signal is the only source (783f74c) |
+| done | One way to link a caller's abort | `utils/abort.linkAbort`; `withDeadline` and both jobs share it; 4 cases (5644397) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One way to link a caller's abort | `withDeadline` and both `ollamaService` jobs hand-roll the same "abort this controller when the caller's signal aborts" block; one `utils/abort` helper with a dispose function |
+| next | One stream message union for pulls | `embedClient` declares a local `PullStreamMessage` that re-lists the pull members of `ExtensionStreamResponse`; `chatStream` already uses the shared union |
 
 ## Later
 

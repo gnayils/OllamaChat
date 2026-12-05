@@ -98,6 +98,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 39 | Dead surface removed | `useRagIndex.clearStatus` and the never-set `IndexRequest.embedModel` deleted; `PendingRagDoc = IndexRequest` | 10102ec |
 | 40 | One search-engine vocabulary | `WebSearchRequest.engine` is `SearchEngine`; one exhaustive map replaces the cast and ternary | a9606d5 |
 | 41 | One cancellation representation | `ChatTurnParams.isCancelled` deleted; the turn's signal drives both the stream and the loop checks | 783f74c |
+| 42 | One abort link | `utils/abort.linkAbort`; `withDeadline` and both worker jobs share it; 4 cases | 5644397 |
 
 ### Batch 5 behavior notes
 
@@ -648,6 +649,21 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - The two cancellation tests now abort a real `AbortController` from the update
   callback instead of counting predicate calls; probe-tested by ignoring the
   signal (116 pass / 2 fail).
+
+### Batch 42 behavior notes
+
+- "Cancel this request when the caller cancels, including a caller that
+  cancelled before the call" was hand-rolled three times: in `withDeadline`,
+  in each `handleChatStream` attempt and in `handleModelPull`. `utils/abort`
+  now owns it as `linkAbort(controller, signal)`, which also handles the
+  already-aborted case and returns a disposer that is safe to run
+  unconditionally in `finally`.
+- Behavior preserved: a closed port still prevents an attempt from reaching the
+  wire with a live signal, and every cleanup still runs on success, failure and
+  cancellation.
+- `tests/abort.test.ts` (4 cases) pins propagation, the pre-aborted caller, the
+  disposer and the no-signal case. Probe-tested by removing the pre-aborted
+  branch (119 pass / 3 fail, including the existing `withDeadline` case).
 
 ## Known product decisions pending user confirmation
 
