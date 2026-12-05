@@ -10,6 +10,7 @@
 
 import { createPortal } from 'react-dom';
 import type { FC, PointerEventHandler, ReactNode, Ref } from 'react';
+import { POPOVER_MAX_SIZE } from '../constants/ui';
 import type { PopoverPlacement } from '../utils/popoverPosition';
 
 const ROUNDING = {
@@ -43,8 +44,14 @@ export const PopoverPanel: FC<{
     ref={surfaceRef}
     onPointerDown={onPointerDown}
     className={`fixed glass border border-border-primary ${ROUNDING[rounding]} shadow-lg overflow-hidden
-                z-50 flex flex-col max-w-[400px] max-h-[400px] ${fadeIn ? 'animate-fade-in' : ''}`}
-    style={{ top: position.top, left: position.left, minWidth }}
+                z-50 flex flex-col ${fadeIn ? 'animate-fade-in' : ''}`}
+    style={{
+      top: position.top,
+      left: position.left,
+      minWidth,
+      maxWidth: POPOVER_MAX_SIZE,
+      maxHeight: POPOVER_MAX_SIZE,
+    }}
   >
     <div className="flex-1 overflow-y-auto">{children}</div>
   </div>,

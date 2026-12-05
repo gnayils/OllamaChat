@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sendExtensionMessage } from '../../shared/messaging';
 import type { TabInfo } from '../../types';
+import { POPOVER_MAX_SIZE } from '../../constants/ui';
 import { logger } from '../../utils/logger';
 
 export function useAttachmentMenu(
@@ -58,12 +59,10 @@ export function useAttachmentMenu(
       const buttonRect = buttonRectRef.current;
       const viewportHeight = window.innerHeight;
       const viewportWidth = window.innerWidth;
-      const dropdownMaxHeight = 400;
-      const dropdownMaxWidth = 400;
 
       const menuRect = menuRef.current.getBoundingClientRect();
-      const actualHeight = menuRect.height || Math.min(dropdownMaxHeight, (tabs.length + 3) * 44 + 20); // +3 for separator and file option
-      const actualWidth = menuRect.width || dropdownMaxWidth;
+      const actualHeight = menuRect.height || Math.min(POPOVER_MAX_SIZE, (tabs.length + 3) * 44 + 20); // +3 for separator and file option
+      const actualWidth = menuRect.width || POPOVER_MAX_SIZE;
 
       const spaceAbove = buttonRect.top;
       const spaceBelow = viewportHeight - buttonRect.bottom;
