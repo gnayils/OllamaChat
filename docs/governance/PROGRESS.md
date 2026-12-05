@@ -66,7 +66,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 7 | Outgoing message contract | `SendMessageRequest` replaces 7 positional arguments; one text-file payload type | 9debf55 |
 | 8 | Structured attachment context | `AttachmentSystemMessage` replaces string-prefix classification | 07e249d |
 | 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | f7a2208 |
-| 10 | Model capability ownership | capability cache + selection moved out of `App` | this batch |
+| 10 | Model capability ownership | capability cache + selection moved out of `App` | 2c775e8 |
 
 ### Batch 5 behavior notes
 
