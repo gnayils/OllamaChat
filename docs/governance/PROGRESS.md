@@ -873,6 +873,26 @@ convention. See `decisions/0001-layering-and-verification.md`.
 - `ARCHITECTURE.md` records the rule beside the source layout, and
   `npm run verify` stays green (137 tests).
 
+## Convergence audit (after batch 55)
+
+Checked against the tree at `c300288` (batch 55 tip) with `npm run verify`
+green: 137 tests, the build and the RAG self-check. Each acceptance criterion
+was re-verified from the current files, not from the batch log.
+
+| Criterion | Evidence in the tree |
+| --- | --- |
+| One authoritative implementation per concept | `ARCHITECTURE.md` names the owner per flow (protocol, turn, attachments, capabilities, vector store, routing, colour roles); duplicate scans found no duplicate exported type names and only the intentional page/worker legs `fetchModels` and `getModelCapabilities` |
+| Clear responsibilities and interfaces per module | Layered `src/` map with per-file header docs; every layer's allowed imports are lint rules, so an interface cannot leak upward |
+| No unexplained parallel implementations | Batch 55 removed the last second path (deep type imports); `fetch(` appears only under `src/api/`; the RAG eval harness loads the production modules (`scripts/rag-eval/load-production.js`) instead of reimplementing them |
+| No unapproved cycles | `tests/moduleGraph.test.ts` walks the import graph from both build entries and rejects any strongly connected component over size one |
+| Business logic decoupled from UI, storage, framework and services | ESLint layer boundaries; React banned below hooks; `chrome` banned in `api/`; `console` only in the logger; colour only through `globals.css` tokens |
+| New work fits module boundaries | A request type cannot resolve without its response entry and router handler (typed maps); a search engine is one `SEARCH_ENGINES` entry; a tunable has one constants home |
+| Key norms are machine-enforced | `npm run verify` = lint + 137 tests + build + self-check; CI and release call it; `verifyGate`, `moduleGraph` and `webSearch` pin the gate, the graph and the search range |
+| Features and contracts preserved | `public/manifest.json`, `index.html` and `vite.config.ts` are unchanged since the baseline commit; tests cover chat turns, streaming, RAG routing, tools and error mapping; build and RAG self-check green |
+
+No unblocked refactor was found in this pass. The only open items are the
+product decisions below, each already recorded with the reason it was parked.
+
 ## Known product decisions pending user confirmation
 
 1. **HTTPS hosts are silently rewritten to `http://`.** `normalizeHostUrl`

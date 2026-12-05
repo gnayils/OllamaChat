@@ -83,7 +83,9 @@ migrated — never when a parallel abstraction merely exists.
 ## High value / next
 
 No unblocked task remains: the batch 55 import-surface rule closed the last
-outlier. Everything left below is parked or needs a product decision.
+outlier and the convergence audit in PROGRESS.md re-checked every acceptance
+criterion against the tree. Everything left below is parked or needs a product
+decision.
 
 ## Later
 
