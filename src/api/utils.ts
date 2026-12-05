@@ -1,5 +1,6 @@
 /**
- * URL Building and Validation Utilities
+ * API plumbing shared by every endpoint: error types, safe fetch, URL building
+ * and the request deadline.
  */
 
 import { normalizeHostUrl } from '../utils/hostUrl';
@@ -67,4 +68,29 @@ export function buildApiUrl(hostUrl: string, endpoint: string): string {
   const normalizedHost = normalizeHostUrl(hostUrl);
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   return `${normalizedHost}${cleanEndpoint}`;
+}
+
+/**
+ * Run `work` with a signal that aborts after `timeoutMs`, optionally linked to a
+ * caller's signal. The timer and listener are always released, and a caller
+ * that is already aborted reaches the request before it starts.
+ */
+export async function withDeadline<T>(
+  timeoutMs: number,
+  work: (signal: AbortSignal) => Promise<T>,
+  callerSignal?: AbortSignal
+): Promise<T> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const propagateAbort = () => controller.abort();
+
+  if (callerSignal?.aborted) controller.abort();
+  callerSignal?.addEventListener('abort', propagateAbort, { once: true });
+
+  try {
+    return await work(controller.signal);
+  } finally {
+    clearTimeout(timeoutId);
+    callerSignal?.removeEventListener('abort', propagateAbort);
+  }
 }

@@ -5,7 +5,7 @@
 
 import { OLLAMA_ENDPOINTS } from '../../constants/ollama';
 import { TIMEOUTS } from '../../constants/timeouts';
-import { ApiError, buildApiUrl, safeFetch } from '../utils';
+import { ApiError, buildApiUrl, safeFetch, withDeadline } from '../utils';
 import { readNdjson } from '../ndjson';
 import { logger } from '../../utils/logger';
 import type {
@@ -27,21 +27,16 @@ import type {
  */
 export async function fetchModels(hostUrl: string, timeoutMs = TIMEOUTS.API_DEFAULT): Promise<ModelInfo[]> {
   const url = buildApiUrl(hostUrl, OLLAMA_ENDPOINTS.MODELS);
-  
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  
-  try {
+
+  return withDeadline(timeoutMs, async (signal) => {
     const response = await safeFetch(url, {
       method: 'GET',
-      signal: controller.signal,
+      signal,
     });
 
     const data: ModelsResponse = await response.json();
     return data.models || [];
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  });
 }
 
 /**
@@ -49,18 +44,15 @@ export async function fetchModels(hostUrl: string, timeoutMs = TIMEOUTS.API_DEFA
  */
 export async function checkConnection(hostUrl: string): Promise<boolean> {
   const url = buildApiUrl(hostUrl, OLLAMA_ENDPOINTS.MODELS);
-  
+
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), TIMEOUTS.CONNECTION_CHECK);
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      signal: controller.signal,
+    return await withDeadline(TIMEOUTS.CONNECTION_CHECK, async (signal) => {
+      const response = await fetch(url, {
+        method: 'GET',
+        signal,
+      });
+      return response.ok;
     });
-    
-    clearTimeout(timeoutId);
-    return response.ok;
   } catch (error) {
     logger.error('[Ollama API] Connection check failed:', error);
     return false;
@@ -77,58 +69,53 @@ export async function getModelCapabilities(
   timeoutMs = TIMEOUTS.API_DEFAULT
 ): Promise<ModelCapabilities> {
   const url = buildApiUrl(hostUrl, OLLAMA_ENDPOINTS.SHOW_MODEL);
-  
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  
-  try {
+
+  const data = await withDeadline(timeoutMs, async (signal) => {
     const response = await safeFetch(url, {
       method: 'POST',
       body: JSON.stringify({ name: modelName }),
-      signal: controller.signal,
+      signal,
     });
 
-    const data: ShowModelResponse = await response.json();
-    
-    // Get capabilities from Ollama API response
-    const capabilities = data.capabilities || [];
-    const supportsImages = capabilities.includes('vision');
-    const supportsTools = capabilities.includes('tools');
-    const supportsThinking = capabilities.includes('thinking');
-    const supportsEmbedding = capabilities.includes('embedding');
-    
-    // Extract context length from model_info
-    // Look for any field ending with .context_length (model-specific)
-    let contextLength: number | undefined;
-    if (data.model_info) {
-      const contextLengthKey = Object.keys(data.model_info).find(key => 
-        key.endsWith('.context_length')
-      );
-      if (contextLengthKey) {
-        contextLength = data.model_info[contextLengthKey] as number;
-      }
+    return (await response.json()) as ShowModelResponse;
+  });
+
+  // Get capabilities from Ollama API response
+  const capabilities = data.capabilities || [];
+  const supportsImages = capabilities.includes('vision');
+  const supportsTools = capabilities.includes('tools');
+  const supportsThinking = capabilities.includes('thinking');
+  const supportsEmbedding = capabilities.includes('embedding');
+
+  // Extract context length from model_info
+  // Look for any field ending with .context_length (model-specific)
+  let contextLength: number | undefined;
+  if (data.model_info) {
+    const contextLengthKey = Object.keys(data.model_info).find(key =>
+      key.endsWith('.context_length')
+    );
+    if (contextLengthKey) {
+      contextLength = data.model_info[contextLengthKey] as number;
     }
-
-    logger.log(`[Ollama API] Model capabilities for ${modelName}:`, { 
-      supportsImages, 
-      supportsTools, 
-      supportsThinking,
-      supportsEmbedding,
-      capabilities,
-      contextLength
-    });
-
-    return { 
-      supportsImages, 
-      supportsTools, 
-      supportsThinking,
-      supportsEmbedding,
-      capabilities,
-      contextLength
-    };
-  } finally {
-    clearTimeout(timeoutId);
   }
+
+  logger.log(`[Ollama API] Model capabilities for ${modelName}:`, {
+    supportsImages,
+    supportsTools,
+    supportsThinking,
+    supportsEmbedding,
+    capabilities,
+    contextLength
+  });
+
+  return {
+    supportsImages,
+    supportsTools,
+    supportsThinking,
+    supportsEmbedding,
+    capabilities,
+    contextLength
+  };
 }
 
 /**
@@ -211,16 +198,8 @@ export async function embedBatch(
   }
 
   const url = buildApiUrl(hostUrl, OLLAMA_ENDPOINTS.EMBED);
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  const propagateAbort = () => controller.abort();
 
-  if (signal?.aborted) {
-    controller.abort();
-  }
-  signal?.addEventListener('abort', propagateAbort, { once: true });
-
-  try {
+  return withDeadline(timeoutMs, async (deadline) => {
     // `truncate: false` is the contract: an input that will not fit the model's
     // window must come back as a 400 so the caller can split it, instead of a
     // vector of its first characters that looks like a successful embedding.
@@ -233,24 +212,21 @@ export async function embedBatch(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
-      signal: controller.signal,
+      signal: deadline,
     });
 
     if (!response.ok) {
       // Only a 404 means the server predates /api/embed; degrade to the
       // deprecated single-text endpoint rather than failing outright.
       if (response.status === 404) {
-        return await embedBatchLegacy(texts, model, hostUrl, controller.signal);
+        return await embedBatchLegacy(texts, model, hostUrl, deadline);
       }
       throw await toApiError(response, 'Embedding request failed');
     }
 
     const data = (await response.json()) as EmbedResponse;
     return parseEmbeddings(data, texts.length);
-  } finally {
-    clearTimeout(timeoutId);
-    signal?.removeEventListener('abort', propagateAbort);
-  }
+  }, signal);
 }
 
 /**
