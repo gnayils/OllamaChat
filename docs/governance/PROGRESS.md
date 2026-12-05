@@ -86,6 +86,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 27 | Turn preparation out of React | `services/turnContext`; one per-turn abort signal; dead marker helper deleted | bde8bfe |
 | 28 | One extraction assessment | `documentRoute` assesses once; `docId`/`capability` travel into ingest | e8e11c1 |
 | 29 | One install owner, one stream cleanup | `useEmbedModel` ownership rule; dead install-abort copy deleted; pull cleanup in `finally` | 3c72ab3 |
+| 30 | One chrome for attachment chips | `components/AttachmentChip`; shell tone, remove badge, spinner and warning icon exist once | 1625247 |
 
 ### Batch 5 behavior notes
 
@@ -456,6 +457,25 @@ convention. See `decisions/0001-layering-and-verification.md`.
   text.
 - `tests/streamCancellation.test.ts` (1 case) pins the closed-port contract and
   was probe-tested by removing the pre-abort check (112 pass / 1 fail).
+
+### Batch 30 behavior notes
+
+- `components/AttachmentChip` now owns the chrome every attachment chip shares:
+  the status-tinted shell, the four-value `ChipTone` vocabulary
+  (`ready`/`busy`/`error`/`degraded`), the hover-revealed remove badge and the
+  spinner / warning icons. The file chip, tab chip, PDF chip and image
+  thumbnail all render through it; the shell and tone classes previously
+  existed twice, byte for byte, in `AttachmentChips` and `RagIndexChip`.
+- Each chip still decides its own tone precedence (extraction before error for
+  a text file; failure, then degraded, then busy for a PDF), so the refactor
+  changes composition, not judgement.
+- Visually equivalent by construction: every class string moved verbatim into
+  the tone map. The image thumbnail's remove badge gained the `title` and
+  `type="button"` its sibling chips already had. No browser check was run; the
+  build is the strongest evidence this batch has for layout.
+- Deleted: the private `RemoveButton` and inline spinner in
+  `AttachmentChips`, and the private `Spinner` and warning icon copy in
+  `RagIndexChip`.
 
 ## Known product decisions pending user confirmation
 

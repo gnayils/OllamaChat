@@ -52,12 +52,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | Turn preparation outside React | `services/turnContext`; one per-turn abort signal; dead `isRetrievedContextMessage` deleted; 8 cases (bde8bfe) |
 | done | One extraction assessment and one `docId` | `documentRoute` assesses; `capability`/`docId` travel to ingest; `totalChars` deleted from the requests (e8e11c1) |
 | done | Audit the embed-model install path | `useEmbedModel` has one ownership rule; unreachable cancellation copy deleted from `embedModelProvision` (3c72ab3) |
+| done | One attachment-chip chrome | `components/AttachmentChip`; tone map, remove badge, spinner and warning icon exist once (1625247) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | One attachment-chip chrome | shell, tone map, remove badge, spinner and warning icon are duplicated between `AttachmentChips` and `RagIndexChip` |
+| next | One anchored-menu surface | model picker, host history and attachment picker repeat the body portal, panel classes and scroll body |
 
 ## Later
 
