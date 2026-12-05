@@ -39,12 +39,13 @@ migrated — never when a parallel abstraction merely exists.
 | done | One anchored-popover hook for the header dropdowns | `hooks/useAnchoredPopover` + `utils/popoverPosition`, 7 cases (c5a75f6); attachment menu keeps its flip-above rule |
 | done | `Header` split by control group | `header/ModelPicker`, `HostConnectionControl`, `ModeToggles`; 424 → 64 lines (c282f5b) |
 | done | One chat turn loop outside React | `services/chatTurn.runChatTurn`; 7 contract cases with fake stream/tools (9acf712) |
+| done | Capability cache keyed by host | `utils/modelCapabilityCache`; late responses cannot cross hosts (ac8057d) |
 
 ## High value / next
 
 | Status | Task | Notes |
 | --- | --- | --- |
-| next | Key the capability cache by host | stale entries today: switching hosts reuses the old host's capabilities until each fetch returns |
+| next | One way to detect cancellation and read a thrown value | `AbortError` and `error instanceof Error ? ... : ...` are spelled out at ~20 sites with three fallback variants |
 
 ## Later
 

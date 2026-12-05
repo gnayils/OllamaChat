@@ -48,7 +48,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | RAG index statuses | `hooks/useRagIndex` | queue of one-at-a-time ingest jobs |
 | vector indexes | `utils/rag/vectorStore` | module-level Map, page-side only |
 | embed-model install | `hooks/useEmbedModel` | server identity invalidates progress |
-| model capability cache + selection | `hooks/useModelSelection` | owns the cache, the selected model and the capability-gated toggles |
+| model capability cache + selection | `hooks/useModelSelection` | cache is keyed by host; owns the selected model and the capability-gated toggles |
 | chat messages / stream | `hooks/useChat` | ephemeral turn context never persisted |
 | host + model list | `hooks/useHostConnection` | history in localStorage |
 
@@ -73,6 +73,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 14 | One anchored popover | header menus share `useAnchoredPopover` + tested placement math | c5a75f6 |
 | 15 | Header split | 424 → 64-line layout; three control components | c282f5b |
 | 16 | One chat turn loop | `services/chatTurn`; `useChat` keeps only React state | 9acf712 |
+| 17 | Per-host capability cache | `utils/modelCapabilityCache`; no cross-host stale entries | ac8057d |
 
 ### Batch 5 behavior notes
 
@@ -225,6 +226,20 @@ convention. See `decisions/0001-layering-and-verification.md`.
   content/thinking assembly, the next request's history after a tool call,
   per-call tool failures, cancellation before and during a round, the round
   budget and stream error propagation without a DOM or a server.
+
+### Batch 17 behavior notes
+
+- A capability entry describes a model *on one server*, so
+  `utils/modelCapabilityCache` stores the host the cache was filled for.
+  Reads for any other host return nothing, and an update for a previous host
+  is ignored instead of resurrecting its entries.
+- This fixes a stale first render after switching hosts: the model picker and
+  the thinking/web-search gates could briefly use the old host's answer, so an
+  auto-selected model or an enabled toggle could be wrong until every fetch
+  returned. `useModelSelection` resets the cache during render, matching the
+  existing derived-state adjustments.
+- `tests/modelCapabilityCache.test.ts` (6 cases) covers visibility, merging
+  and the late-response race. No other behavior changed.
 
 ## Known product decisions pending user confirmation
 
