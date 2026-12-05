@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runChatTurn } from '../src/services/chatTurn.ts';
 import type { ChatTurnDeps, ChatTurnParams, ChatTurnUpdate } from '../src/services/chatTurn.ts';
+import type { ToolExecutionOptions } from '../src/services/toolExecutor.ts';
 import { MAX_TOOL_ROUNDS } from '../src/constants/chat.ts';
 import type {
   ChatMessage,
@@ -49,6 +50,7 @@ function params(overrides: Partial<ChatTurnParams> = {}): ChatTurnParams {
 function fakeDeps(rounds: ChatResponse[][], results: ToolResult[] = []) {
   const requests: ChatRequest[] = [];
   const executions: ToolCall[][] = [];
+  const options: ToolExecutionOptions[] = [];
   let next = 0;
 
   const deps: ChatTurnDeps = {
@@ -62,8 +64,9 @@ function fakeDeps(rounds: ChatResponse[][], results: ToolResult[] = []) {
         }
       })();
     },
-    executeTools: async (calls) => {
+    executeTools: async (calls, executionOptions) => {
       executions.push(calls);
+      options.push(executionOptions);
       return calls.map((call) =>
         results.find((result) => result.name === call.function.name)
           ?? { name: call.function.name, content: 'ok' }
@@ -71,7 +74,7 @@ function fakeDeps(rounds: ChatResponse[][], results: ToolResult[] = []) {
     },
   };
 
-  return { deps, requests, executions };
+  return { deps, requests, executions, options };
 }
 
 function collect() {
@@ -248,4 +251,72 @@ test('propagates a stream failure to the caller', async () => {
 
   await assert.rejects(runChatTurn(params(), seen.onUpdate, deps), /network down/);
   assert.equal(seen.updates.length, 1);
+});
+
+test('passes the page-read options to the tool executor', async () => {
+  const search = toolCall('web_search', { query: 'ollama' });
+  const { deps, options } = fakeDeps(
+    [[chunk({ tool_calls: [search] }, true)], [chunk({ content: 'done' }, true)]],
+    [{ name: 'web_search', content: 'result text' }]
+  );
+  const seen = collect();
+
+  await runChatTurn(
+    params({ tools: [webSearchTool], readPages: true, contextLength: 8_192 }),
+    seen.onUpdate,
+    deps
+  );
+
+  assert.equal(options.length, 1);
+  assert.equal(options[0].readPages, true);
+  assert.equal(options[0].contextLength, 8_192);
+  assert.equal(options[0].maxPages, 3);
+});
+
+test('page reading stays off unless the caller asks for it', async () => {
+  const search = toolCall('web_search', { query: 'ollama' });
+  const { deps, options } = fakeDeps(
+    [[chunk({ tool_calls: [search] }, true)], [chunk({ content: 'done' }, true)]],
+    [{ name: 'web_search', content: 'result text' }]
+  );
+  const seen = collect();
+
+  await runChatTurn(params({ tools: [webSearchTool] }), seen.onUpdate, deps);
+
+  assert.equal(options[0].readPages, false);
+  assert.equal(options[0].maxPages, 0);
+});
+
+test('the progress entry shows display content while the model sees the full content', async () => {
+  const search = toolCall('web_search', { query: 'ollama' });
+  const { deps, requests } = fakeDeps(
+    [[chunk({ tool_calls: [search] }, true)], [chunk({ content: 'done' }, true)]],
+    [{ name: 'web_search', content: 'full extracts', displayContent: 'snippet summary' }]
+  );
+  const seen = collect();
+
+  const result = await runChatTurn(params({ tools: [webSearchTool] }), seen.onUpdate, deps);
+
+  assert.equal(result.toolProgressBlocks[0].entries[1].result, 'snippet summary');
+  assert.deepEqual(requests[1].messages[2], {
+    role: 'tool',
+    name: 'web_search',
+    content: 'full extracts',
+  });
+});
+
+test('the six-page turn cap stops page reads on later rounds', async () => {
+  const search = toolCall('web_search');
+  const rounds = Array.from({ length: MAX_TOOL_ROUNDS + 1 }, () => [
+    chunk({ tool_calls: [search] }, true),
+  ]);
+  const { deps, options } = fakeDeps(rounds, [
+    { name: 'web_search', content: 'ok', pagesRead: 3 },
+  ]);
+  const seen = collect();
+
+  await runChatTurn(params({ tools: [webSearchTool], readPages: true }), seen.onUpdate, deps);
+
+  assert.deepEqual(options.map((option) => option.maxPages), [3, 3, 0]);
+  assert.equal(options.every((option) => option.readPages === true), true);
 });

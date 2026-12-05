@@ -65,6 +65,7 @@ export async function handleChatStream(
       }, TIMEOUTS.CHAT_REQUEST);
 
       let deliveredChunks = 0;
+      let endedWithDone = false;
 
       try {
         const response = await ollamaApi.streamChat(request, hostUrl || '', controller.signal);
@@ -80,7 +81,10 @@ export async function handleChatStream(
             response: chunk,
           });
 
-          if (chunk.done) break;
+          if (chunk.done) {
+            endedWithDone = true;
+            break;
+          }
         }
 
         if (deliveredChunks === 0) {
@@ -89,7 +93,12 @@ export async function handleChatStream(
           );
         }
 
-        await sendStreamMessage({ type: 'OLLAMA_STREAM_COMPLETE', requestId });
+        // The page returns as soon as it sees the terminal chunk and then tears
+        // down its listener and port, so a completion sent afterwards has no
+        // receiver. It is only needed when the response ended without one.
+        if (!endedWithDone) {
+          await sendStreamMessage({ type: 'OLLAMA_STREAM_COMPLETE', requestId });
+        }
         return;
       } catch (error) {
         lastError = toError(error);

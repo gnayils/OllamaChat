@@ -73,6 +73,7 @@ export interface SendMessageRequest {
   model: string;
   enableThinking: boolean;
   enableWebSearch: boolean;
+  enablePageReading: boolean;
   images?: string[];
   pdfs?: PdfAttachmentPayload[];
   textFiles?: TextFileAttachmentPayload[];
@@ -84,5 +85,5 @@ export interface SendMessageRequest {
  */
 export type ComposerSubmission = Omit<
   SendMessageRequest,
-  'model' | 'enableThinking' | 'enableWebSearch'
+  'model' | 'enableThinking' | 'enableWebSearch' | 'enablePageReading'
 >;

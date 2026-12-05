@@ -3,74 +3,11 @@
  */
 
 import type { SearchResult } from '../types';
+import { cleanHtmlText } from './htmlText';
+import { normalizeResultUrl } from './searchUrl';
 import { logger } from './logger';
 
-/**
- * HTML entity map for common named entities
- */
-const HTML_ENTITIES: Record<string, string> = {
-  // Spacing entities
-  '&nbsp;': '\u00A0',
-  '&ensp;': '\u2002',
-  '&emsp;': '\u2003',
-  '&thinsp;': '\u2009',
-  
-  // Basic entities
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-  
-  // Punctuation and symbols
-  '&middot;': '\u00B7',
-  '&bull;': '\u2022',
-  '&hellip;': '\u2026',
-  '&ndash;': '\u2013',
-  '&mdash;': '\u2014',
-  '&lsquo;': '\u2018',
-  '&rsquo;': '\u2019',
-  '&ldquo;': '\u201C',
-  '&rdquo;': '\u201D',
-  '&copy;': '\u00A9',
-  '&reg;': '\u00AE',
-  '&trade;': '\u2122',
-  '&deg;': '\u00B0',
-  '&times;': '\u00D7',
-  '&divide;': '\u00F7',
-  '&plusmn;': '\u00B1',
-};
-
-/**
- * Clean HTML entities and tags from text
- * 
- * Handles all HTML entities including:
- * - Named entities (like &ensp;, &amp;, &middot;)
- * - Numeric character references (like &#0183; for middle dot)
- * - Hex character references (like &#x2002; for en-space)
- * 
- * @param text - HTML text to clean
- * @returns Cleaned plain text
- */
-export function cleanHtmlText(text?: string): string {
-  if (!text) return '';
-  
-  return text
-    .replace(/<[^>]+>/g, '')
-    .replace(/&#(\d+);/g, (_, code) => {
-      const num = Number(code);
-      return num > 0 && num < 0x10FFFF ? String.fromCharCode(num) : '';
-    })
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
-      const num = Number.parseInt(hex, 16);
-      return num > 0 && num < 0x10FFFF ? String.fromCharCode(num) : '';
-    })
-    .replace(/&([a-zA-Z0-9]+);/g, (_, entity) => {
-      const fullEntity = `&${entity};`;
-      return HTML_ENTITIES[fullEntity] || fullEntity;
-    })
-    .trim();
-}
+export { cleanHtmlText } from './htmlText';
 
 /**
  * Parse Bing search results from HTML
@@ -100,7 +37,9 @@ export function parseBingResults(html: string, maxResults: number): SearchResult
     const snippetMatch = resultHtml.match(snippetRegex);
     
     if (titleMatch) {
-      const url = cleanHtmlText(titleMatch[1]);
+      const url = normalizeResultUrl(titleMatch[1], 'bing');
+      if (!url || results.some((result) => result.url === url)) continue;
+
       const title = cleanHtmlText(titleMatch[2]);
       
       // Extract snippet with multiple fallback strategies
@@ -164,6 +103,7 @@ export function parseDuckDuckGoResults(html: string, maxResults: number): Search
   const resultRegex = /<div[^>]*class="[^"]*result[^"]*"[^>]*>([\s\S]*?)(?:<div class="clear"><\/div>|$)/g;
   const titleRegex = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*>([\s\S]*?)<\/a>/i;
   const urlRegex = /<a[^>]*class="[^"]*result__url[^"]*"[^>]*>([\s\S]*?)<\/a>/i;
+  const hrefRegex = /\bhref=["']([^"']+)["']/i;
   // More flexible snippet regex - DDG sometimes wraps snippet in <a>, sometimes in other tags
   const snippetRegex = /<(?:a|div|p)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div|p)>/i;
   
@@ -179,9 +119,11 @@ export function parseDuckDuckGoResults(html: string, maxResults: number): Search
     
     if (titleMatch) {
       const title = cleanHtmlText(titleMatch[1]);
-      // Extract URL from DuckDuckGo result (decode HTML entities)
-      const url = urlMatch ? cleanHtmlText(urlMatch[1]) : '';
-      
+      const hrefMatch = titleMatch[0].match(hrefRegex);
+      const displayUrl = urlMatch ? cleanHtmlText(urlMatch[1]) : '';
+      const url = normalizeResultUrl(hrefMatch?.[1] ?? displayUrl, 'duckduckgo');
+      if (!url || results.some((result) => result.url === url)) continue;
+
       // Extract snippet with multiple fallback strategies
       let snippet = '';
       

@@ -55,3 +55,23 @@ export function contextWeight(text: string): number {
   }
   return weight;
 }
+
+/**
+ * Cut a string at a CJK-weighted limit without splitting a surrogate pair.
+ * The returned slice costs at most `maxWeight` against `contextWeight`.
+ */
+export function truncateByContextWeight(text: string, maxWeight: number): string {
+  if (maxWeight <= 0) return '';
+
+  let weight = 0;
+  let end = 0;
+
+  for (const character of text) {
+    const cost = isCjkCodePoint(character.codePointAt(0) ?? 0) ? CJK_CONTEXT_WEIGHT : 1;
+    if (weight + cost > maxWeight) break;
+    weight += cost;
+    end += character.length;
+  }
+
+  return text.slice(0, end);
+}

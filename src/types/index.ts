@@ -40,6 +40,9 @@ export type {
   SearchResult,
   ToolResult,
   SearchEngine,
+  PageReadPage,
+  PageReadSummary,
+  PageReadErrorCode,
 } from './search';
 
 // Tab Types

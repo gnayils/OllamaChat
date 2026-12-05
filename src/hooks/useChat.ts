@@ -63,7 +63,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
   );
 
   const sendMessage = useCallback(async (request: SendMessageRequest) => {
-    const { content, model, enableThinking, enableWebSearch, images, pdfs, textFiles } = request;
+    const { content, model, enableThinking, enableWebSearch, enablePageReading, images, pdfs, textFiles } = request;
 
     // Allow sending if there's content OR if there are attachments (images, PDFs, text files)
     const hasAttachments = (images && images.length > 0) || (pdfs && pdfs.length > 0) || (textFiles && textFiles.length > 0);
@@ -116,6 +116,9 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
           conversationHistory: turn.conversationHistory,
           enableThinking,
           tools,
+          // Page reading needs the search tool: without it there is nothing to read.
+          readPages: enablePageReading === true && tools !== undefined,
+          contextLength,
           hostUrl,
           signal: controller.signal,
         },

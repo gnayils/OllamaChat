@@ -6,6 +6,7 @@
  */
 
 import { MAX_TOOL_ROUNDS } from '../constants/chat';
+import { PAGE_READ_MAX_PAGES, PAGE_READ_MAX_PAGES_PER_TURN } from '../constants/pageReader';
 import type {
   ChatMessage,
   ChatRequest,
@@ -20,12 +21,17 @@ import type {
 import { logger } from '../utils/logger';
 import { chatStream } from './ollama';
 import { executeToolCalls } from './toolExecutor';
+import type { ToolExecutionOptions } from './toolExecutor';
 
 export interface ChatTurnParams {
   model: string;
   conversationHistory: ChatMessage[];
   enableThinking: boolean;
   tools: Tool[] | undefined;
+  /** When true, web_search may read its top result pages. */
+  readPages?: boolean;
+  /** Selected model's context window, used to size page extracts. */
+  contextLength?: number;
   hostUrl?: string;
   /** Aborts the stream and stops the loop at its next cancellation check. */
   signal?: AbortSignal;
@@ -44,7 +50,7 @@ export type ChatTurnUpdate = (
 
 export interface ChatTurnDeps {
   stream: (request: ChatRequest, hostUrl?: string, signal?: AbortSignal) => AsyncIterable<ChatResponse>;
-  executeTools: (toolCalls: ToolCall[]) => Promise<ToolResult[]>;
+  executeTools: (toolCalls: ToolCall[], options: ToolExecutionOptions) => Promise<ToolResult[]>;
 }
 
 const defaultDeps: ChatTurnDeps = {
@@ -66,14 +72,25 @@ export async function runChatTurn(
   onUpdate: ChatTurnUpdate,
   deps: ChatTurnDeps = defaultDeps
 ): Promise<ChatTurnResult> {
-  const { model, conversationHistory: initialHistory, enableThinking, tools, hostUrl, signal } = params;
+  const {
+    model,
+    conversationHistory: initialHistory,
+    enableThinking,
+    tools,
+    readPages,
+    contextLength,
+    hostUrl,
+    signal,
+  } = params;
   // Cancellation has one representation: the turn's signal. Stop and New Chat
   // abort it, and the stream under this loop reads the same one.
   const isCancelled = (): boolean => signal?.aborted === true;
+  const pageReadingEnabled = readPages === true && tools !== undefined;
 
   const conversationHistory = [...initialHistory];
   let thinkingBlocks: ThinkingBlock[] = [];
   let toolProgressBlocks: ToolProgressBlock[] = [];
+  let remainingPages = PAGE_READ_MAX_PAGES_PER_TURN;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     let content = '';
@@ -161,14 +178,33 @@ export async function runChatTurn(
 
     onUpdate(content, [...thinkingBlocks], [...toolProgressBlocks]);
 
-    const toolResults = await deps.executeTools(toolCalls);
-    logger.log('Tool results:', toolResults);
+    const maxPages = pageReadingEnabled ? Math.min(PAGE_READ_MAX_PAGES, remainingPages) : 0;
+    const toolResults = await deps.executeTools(toolCalls, {
+      readPages: pageReadingEnabled,
+      contextLength,
+      maxPages,
+    });
+
+    if (pageReadingEnabled) {
+      remainingPages = Math.max(
+        0,
+        remainingPages - toolResults.reduce((sum, result) => sum + (result.pagesRead ?? 0), 0)
+      );
+    }
+
+    // Log counts, never page text: the content can carry a whole page extract.
+    logger.log('Tool results:', toolResults.map((result) => ({
+      name: result.name,
+      error: result.error,
+      chars: result.content.length,
+      pagesRead: result.pagesRead,
+    })));
 
     for (const result of toolResults) {
       toolEntries.push({
         type: 'result',
         toolName: result.name,
-        result: result.error ? undefined : result.content,
+        result: result.error ? undefined : (result.displayContent ?? result.content),
         error: result.error,
       });
 

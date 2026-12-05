@@ -39,6 +39,10 @@ function App() {
     setThinkingEnabled,
     webSearchEnabled,
     setWebSearchEnabled,
+    pageReadingEnabled,
+    togglePageReading,
+    pageReadingError,
+    dismissPageReadingError,
     capabilities: modelCapabilities,
     capabilitiesByModel: allModelCapabilities,
   } = useModelSelection(models, isConnected, fullHostUrl);
@@ -75,6 +79,9 @@ function App() {
       model: selectedModel,
       enableThinking: thinkingEnabled,
       enableWebSearch: webSearchEnabled,
+      // Page reading is only meaningful while search is on; the worker re-checks
+      // the broad grant before fetching anything.
+      enablePageReading: webSearchEnabled && pageReadingEnabled,
     });
   };
 
@@ -129,6 +136,8 @@ function App() {
           onThinkingToggle: setThinkingEnabled,
           webSearchEnabled,
           onWebSearchToggle: setWebSearchEnabled,
+          pageReadingEnabled,
+          onPageReadingToggle: () => void togglePageReading(),
           supportsTools: modelCapabilities.supportsTools,
           supportsThinking: modelCapabilities.supportsThinking,
           hasModels: models.length > 0,
@@ -142,6 +151,12 @@ function App() {
         <div className="fixed top-[var(--header-height)] left-0 right-0 z-30 flex flex-col">
           {connectionError && (
             <NoticeBanner tone="warning">{connectionError}</NoticeBanner>
+          )}
+
+          {pageReadingError && (
+            <NoticeBanner tone="warning" onDismiss={dismissPageReadingError}>
+              {pageReadingError}
+            </NoticeBanner>
           )}
 
           {embedModelInstall.status === 'error' && (

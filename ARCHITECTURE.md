@@ -41,17 +41,19 @@ src/
 │   ├── ollama/client.ts    fetchModels, checkConnection, getModelCapabilities,
 │   │                       embedBatch (legacy fallback), pullModel, streamChat
 │   ├── search.ts           HTML search: one transport, per-engine parser map
+│   ├── pageContent.ts      page fetch (SSRF guard, byte cap, charset) and HTML→text
 │   ├── ndjson.ts           the one NDJSON stream reader
 │   └── utils.ts            ApiError, toApiError/safeFetch, buildApiUrl, withDeadline
-├── background/           Service worker: routing, stream jobs (start/cancel), DNR setup
-├── shared/               Typed messaging protocol, stream-port naming, and embed
-│                         contract (page ↔ worker)
+├── background/           Service worker: routing, stream jobs, page reads, DNR setup
+├── shared/               Typed messaging protocol (WEB_SEARCH, READ_PAGES, …),
+│                         stream-port naming, and embed contract (page ↔ worker)
 ├── services/             Page-side domain: turn assembly, tools, context, RAG
 │   ├── portStream.ts       worker-stream transport: keepalive, watchdog, abort
 │   ├── turnContext.ts      one turn's prompt: attachments, excerpts, history
 │   ├── chatTurn.ts         one user turn: stream, run tools, repeat
 │   ├── ollama.ts           chatStream over portStream; request/response helpers
-│   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts
+│   ├── webSearch.ts, toolExecutor.ts, contextProcessor.ts, pageReader.ts
+│   │                       (READ_PAGES → mapped, budgeted page extracts)
 │   └── rag/                ingest, embedding, embedClient, retrieve, capability,
 │                           documentRoute (assess + stuff/index/defer), embedModelProvision
 ├── hooks/                useChat (state + per-turn abort; assembly is in services),
@@ -67,13 +69,15 @@ src/
 │   │                     ThinkingSection, ToolProgressSection
 │   └── *.tsx             App-level components compose the above (Header is layout only)
 ├── utils/                Leaf helpers (host URL/permissions, PDF/text extraction, …)
+│   ├── pageBudget.ts     CJK-weighted context share and fair-share page trimming
+│   ├── searchUrl.ts      result href → fetchable URL (duckduckgo uddg, bing ck/a)
 │   └── rag/              chunker, cjk, vectorStore (in-memory), blocks, pdfText,
 │                         pdfPages (page walk shared with the eval harness),
 │                         scriptCensus, glyphLoss, tokenCost, embedModelSelector
 ├── dev/                  Dev-only harness (RAG self-check); nothing imports it
 │                         except main.tsx behind a debug flag
 ├── constants/            One definition per constant (endpoints, timeouts,
-│                         search, RAG, tabs, DNR, UI)
+│                         search, page reading, RAG, tabs, DNR, UI)
 └── types/                api.ts, messages.ts, search.ts, rag.ts, tabs.ts
                           (`index.ts` is the only import surface; lint rejects
                           deep imports so a shape never has two paths)
@@ -127,10 +131,28 @@ that remain are in `docs/rag-retrieval-strategy.md`.
 
 ### Model capabilities
 `hooks/useModelSelection` owns the whole protocol: the per-host capability
-cache keyed by model, the selected model, and the thinking/web-search toggles
-gated by the selection. `App` only reads the result; `pickDefaultModel`
+cache keyed by model, the selected model, and the thinking/web-search/page-read
+toggles gated by the selection. `App` only reads the result; `pickDefaultModel`
 (`utils/modelSelection.ts`) is the one rule for which model starts selected.
 No duplicated capability state.
+
+### Search page reading
+The page-reading toggle requests the optional `https://*/*` and `http://*/*`
+origins directly in its click handler (`utils/hostPermission`), because Chrome
+only shows that prompt inside a user gesture; a denial keeps the toggle off and
+shows a notice instead of failing. With the toggle on, `useChat` passes
+`readPages` and `contextLength` into `chatTurn`, which spends a per-turn cap of
+six pages and hands `toolExecutor` the remaining budget. `toolExecutor` calls
+`WEB_SEARCH`, then `services/pageReader` sends `READ_PAGES` with the top three
+URLs. The worker (`background/pageReader`) re-checks the grant, filters private
+and non-html targets, fetches in parallel under per-page and total deadlines,
+and returns text per URL; `api/pageContent` does the chrome-free fetch and
+extraction, `utils/pageBudget` trims extracts to a CJK-weighted 15% of the
+context window. `webSearch.formatSearchResultsForLLM` fences the extracts in
+`<untrusted_web_page>` and `formatSearchResultsForDisplay` reduces them to a
+per-page character count for the chat UI, so page text never reaches the
+renderer, the logs, or a persisted message. Any failure — permission, fetch,
+content type, empty page — leaves that result on its snippet.
 
 ### Color roles
 Every color role is a CSS variable in `styles/globals.css` with its light and

@@ -3,7 +3,7 @@
  * Type-safe discriminated unions for all extension message passing
  */
 
-import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, SearchEngine, SearchResult, TabInfo } from '../types';
+import type { ChatRequest, ChatResponse, ModelCapabilities, ModelInfo, PageReadPage, SearchEngine, SearchResult, TabInfo } from '../types';
 import { TIMEOUTS } from '../constants/timeouts';
 import { logger } from '../utils/logger';
 import { toError } from '../utils/errors';
@@ -70,6 +70,12 @@ export interface TabContentRequest {
   tabId: number;
 }
 
+export interface ReadPagesRequest {
+  type: 'READ_PAGES';
+  urls: string[];
+  maxCharsPerPage: number;
+}
+
 export type ExtensionRequest =
   | WebSearchRequest
   | OllamaFetchModelsRequest
@@ -79,7 +85,8 @@ export type ExtensionRequest =
   | OllamaEmbedRequest
   | OllamaPullRequest
   | TabQueryRequest
-  | TabContentRequest;
+  | TabContentRequest
+  | ReadPagesRequest;
 
 // ============================================================================
 // Stream Messages (Background -> Popup/Content)
@@ -181,6 +188,11 @@ export interface TabContentResponse {
   url: string;
 }
 
+export interface ReadPagesResponse {
+  pages: PageReadPage[];
+  permissionGranted: boolean;
+}
+
 /**
  * The one request-to-response contract. `sendExtensionMessage` is typed by this
  * map and the router's handlers must return their entry, so the page and the
@@ -196,6 +208,7 @@ export interface ResponseByRequestType {
   OLLAMA_PULL: StreamStartAck;
   TAB_QUERY: TabQueryResponse;
   TAB_CONTENT: TabContentResponse;
+  READ_PAGES: ReadPagesResponse;
 }
 
 type AssertTrue<T extends true> = T;
@@ -270,6 +283,14 @@ export function postExtensionMessage(message: ExtensionRequest): void {
 }
 
 /**
+ * Chrome's wording when no page is listening for the message. A stream message
+ * can legitimately arrive after the consumer stopped — it disconnects as soon
+ * as it sees the terminal chunk — so this is the normal end of a stream, not a
+ * failure. The match is case-insensitive because Chrome capitalizes it.
+ */
+const NO_RECEIVER = /could not establish connection|receiving end does not exist/i;
+
+/**
  * Send a streaming response message to the popup/content script
  */
 export async function sendStreamMessage(
@@ -279,7 +300,7 @@ export async function sendStreamMessage(
     await chrome.runtime.sendMessage(message);
   } catch (err) {
     const error = toError(err);
-    if (!error.message.includes('could not establish connection')) {
+    if (!NO_RECEIVER.test(error.message)) {
       logger.error('[Stream] Failed to send message:', error);
     }
   }

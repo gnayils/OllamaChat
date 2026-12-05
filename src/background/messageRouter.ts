@@ -15,6 +15,7 @@ import { streamRequestId } from '../shared/streamPort';
 import { handleChatStream, handleModelPull } from './ollamaService';
 import { StreamJobs } from './streamJobs';
 import { extractTabContent, listTabs } from './tabs';
+import { readPages } from './pageReader';
 import type { ExtensionRequest, ResponseByRequestType } from '../shared/messaging';
 import { logger } from '../utils/logger';
 import { errorMessage } from '../utils/errors';
@@ -100,6 +101,8 @@ const handlers: { [K in ExtensionRequest['type']]: Handler<K> } = {
   TAB_QUERY: async ({ filter }) => ({ tabs: await listTabs(filter) }),
 
   TAB_CONTENT: async ({ tabId }) => extractTabContent(tabId),
+
+  READ_PAGES: async ({ urls, maxCharsPerPage }) => readPages(urls, { maxCharsPerPage }),
 };
 
 /**
@@ -128,6 +131,8 @@ function dispatch(request: ExtensionRequest): Promise<unknown> | unknown {
       return handlers.TAB_QUERY(request);
     case 'TAB_CONTENT':
       return handlers.TAB_CONTENT(request);
+    case 'READ_PAGES':
+      return handlers.READ_PAGES(request);
   }
 }
 
