@@ -67,6 +67,7 @@ convention. See `decisions/0001-layering-and-verification.md`.
 | 8 | Structured attachment context | `AttachmentSystemMessage` replaces string-prefix classification | 07e249d |
 | 9 | Enforceable architecture | `strict`, import boundaries, `npm test`, CI workflow | f7a2208 |
 | 10 | Model capability ownership | capability cache + selection moved out of `App` | 2c775e8 |
+| 11 | One notice banner | three `App` banner copies → `NoticeBanner` | 099a885 |
 
 ### Batch 5 behavior notes
 
@@ -149,6 +150,14 @@ convention. See `decisions/0001-layering-and-verification.md`.
   switched off. One pre-existing limitation is recorded in TASKS.md: the
   cache is keyed by model name, so switching hosts keeps stale entries until
   each fetch returns.
+
+### Batch 11 behavior notes
+
+- The three page-level banners in `App` (connection error, embedding-install
+  error, chat error) now render through `NoticeBanner`. Their markup was
+  identical apart from tone and the optional dismiss button, so the component
+  is now the only place that owns the icon, spacing and color tokens. Rendered
+  output is unchanged; the build still emits all four status classes.
 
 ## Known product decisions pending user confirmation
 
