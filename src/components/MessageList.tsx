@@ -1,52 +1,105 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import MessageBubble from './MessageBubble';
 import type { Message } from '../types';
+import { shouldFollowAfterScroll } from '../utils/scrollFollow';
 
 interface MessageListProps {
   messages: Message[];
   isLoading?: boolean;
 }
 
-const BOTTOM_THRESHOLD = 100;
-
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const isAtBottomRef = useRef(true);
+  const shouldFollowOutputRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
   const [showScrollButton, setShowScrollButton] = useState(false);
 
-  const checkIsAtBottom = useCallback(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
-    isAtBottomRef.current = atBottom;
-    setShowScrollButton(!atBottom && !!isLoading);
+  const setOutputFollowing = useCallback((following: boolean) => {
+    shouldFollowOutputRef.current = following;
+    setShowScrollButton(!following && !!isLoading);
   }, [isLoading]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
+    if (behavior === 'auto') {
+      const el = containerRef.current;
+      if (el) lastScrollTopRef.current = el.scrollTop;
+    }
   }, []);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const handleScroll = () => checkIsAtBottom();
-    el.addEventListener('scroll', handleScroll);
-    return () => el.removeEventListener('scroll', handleScroll);
-  }, [checkIsAtBottom]);
+
+    let touchStartY: number | null = null;
+    const handleScroll = () => {
+      const following = shouldFollowAfterScroll({
+        previousScrollTop: lastScrollTopRef.current,
+        scrollTop: el.scrollTop,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        following: shouldFollowOutputRef.current,
+      });
+      lastScrollTopRef.current = el.scrollTop;
+      setOutputFollowing(following);
+    };
+
+    // Wheel and touch intent arrives before the browser's scroll event. Stop
+    // following immediately so a fast token stream cannot pull the view back
+    // down between the gesture and the first scroll update.
+    const handleWheel = (event: WheelEvent) => {
+      if (event.deltaY < 0) setOutputFollowing(false);
+    };
+    const handleTouchStart = (event: TouchEvent) => {
+      touchStartY = event.touches[0]?.clientY ?? null;
+    };
+    const handleTouchMove = (event: TouchEvent) => {
+      const currentY = event.touches[0]?.clientY;
+      if (touchStartY !== null && currentY !== undefined && currentY > touchStartY) {
+        setOutputFollowing(false);
+        touchStartY = null;
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowUp' || event.key === 'PageUp' || event.key === 'Home') {
+        setOutputFollowing(false);
+      }
+    };
+
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    el.addEventListener('wheel', handleWheel, { passive: true });
+    el.addEventListener('touchstart', handleTouchStart, { passive: true });
+    el.addEventListener('touchmove', handleTouchMove, { passive: true });
+    el.addEventListener('keydown', handleKeyDown);
+    return () => {
+      el.removeEventListener('scroll', handleScroll);
+      el.removeEventListener('wheel', handleWheel);
+      el.removeEventListener('touchstart', handleTouchStart);
+      el.removeEventListener('touchmove', handleTouchMove);
+      el.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [setOutputFollowing]);
 
   useEffect(() => {
-    if (isAtBottomRef.current) {
+    if (messages.length === 0) {
+      lastScrollTopRef.current = 0;
+      shouldFollowOutputRef.current = true;
+      return;
+    }
+
+    // Sending a new message is an explicit request to return to the live edge.
+    if (messages[messages.length - 1]?.role === 'user') {
+      shouldFollowOutputRef.current = true;
+    }
+
+    if (shouldFollowOutputRef.current) {
       scrollToBottom('auto');
     }
-    requestAnimationFrame(() => {
-      checkIsAtBottom();
-    });
-  }, [messages, scrollToBottom, checkIsAtBottom]);
+  }, [messages, scrollToBottom]);
 
   const handleScrollToBottom = () => {
-    isAtBottomRef.current = true;
-    setShowScrollButton(false);
+    setOutputFollowing(true);
     scrollToBottom('smooth');
   };
 
@@ -93,7 +146,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
         <div ref={messagesEndRef} />
       </div>
 
-      {showScrollButton && (
+      {showScrollButton && isLoading && (
         <div className="fixed inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: `calc(var(--composer-height) + 2rem)` }}>
           <button
             onClick={handleScrollToBottom}
