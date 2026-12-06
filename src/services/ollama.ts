@@ -22,9 +22,9 @@ export async function fetchModels(hostUrl?: string): Promise<ModelInfo[]> {
  * Send chat message to Ollama with streaming support.
  *
  * `portStream` owns the worker transport (port keepalive, watchdog, abort,
- * teardown); this function only maps stream events to chunks. The chunk that
- * carries `done: true` is not yielded: it repeats content the caller has
- * already received.
+ * teardown); this function only maps stream events to chunks. A terminal chunk
+ * normally repeats no new content and is filtered out, but some models put the
+ * requested tool calls only on that chunk, so those must reach the turn loop.
  */
 export async function* chatStream(
   request: ChatRequest,
@@ -56,7 +56,12 @@ export async function* chatStream(
   for await (const message of messages) {
     switch (message.type) {
       case 'OLLAMA_STREAM_CHUNK':
-        if (message.response.done) return;
+        if (message.response.done) {
+          if (message.response.message?.tool_calls?.length) {
+            yield message.response;
+          }
+          return;
+        }
         yield message.response;
         break;
       case 'OLLAMA_STREAM_COMPLETE':
